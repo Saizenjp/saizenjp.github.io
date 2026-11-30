@@ -1123,7 +1123,17 @@ async function run(){
         member_div:String(r['회원구분']||'').trim()||null
       });
     });
-    stat['passengers'] = await upsertChunked('passengers', paxRows, 'id');
+    //  여권번호·여권만료·전화·생년월일은 전용 저장 함수(passenger_private_set)로 따로 쓴다 — 명단 표 저장(upsert)에서는 뺀다.
+    //  함수가 없으면(DB 쪽 적용 전) 예전처럼 한 번에 저장한다.
+    const PII=['passport_no','passport_exp','phone','birth'];
+    let privSet=false; { const t=await supa.rpc('passenger_private_set',{p_rows:[]}); privSet=!t.error || (t.error.code!=='PGRST202' && t.error.code!=='42883'); }
+    stat['passengers'] = await upsertChunked('passengers', privSet ? paxRows.map(r=>{ const o=Object.assign({},r); PII.forEach(k=>delete o[k]); return o; }) : paxRows, 'id');
+    if(privSet){
+      for(let i=0;i<paxRows.length;i+=500){
+        const rows=paxRows.slice(i,i+500).map(r=>({id:r.id, passport_no:r.passport_no, passport_exp:r.passport_exp, phone:r.phone, birth:r.birth}));
+        await sbTry(`passengers(private) ${Math.min(i+500,paxRows.length)}/${paxRows.length}`, ()=>supa.rpc('passenger_private_set',{p_rows:rows}));
+      }
+    }
 
     // ── 원본 명단(passengers) 유령행 정리 ──────────────────────────────────
     //   엠클릭이 같은 사람에게 **No(pkgPsgrSeq)를 다시 부여**해 내려주는 일이 있다.
