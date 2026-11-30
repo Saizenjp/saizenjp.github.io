@@ -169,6 +169,9 @@
       ix_fuOpen: 'フロントで'+r('対応','たいおう')+' →',
       ix_loginH: 'ログインが'+r('必要','ひつよう')+'です',
       ix_loginP: r('右上','みぎうえ')+'の<b>[ログイン]</b>から'+r('入','はい')+'ってください。<br>アカウントはマスターが'+r('発行','はっこう')+'します。',
+      ix_hmEdit: 'メニュー'+r('整理','せいり'), ix_hmDone: r('完了','かんりょう'), ix_hmShowAll: 'すべて'+r('表示','ひょうじ'),
+      ix_hmHint: r('使','つか')+'わないメニューを'+r('押','お')+'すと'+r('隠','かく')+'れます。もう'+r('一度','いちど')+r('押','お')+'すと'+r('戻','もど')+'ります。'+r('権限','けんげん')+'は'+r('変','か')+'わりません(この'+r('端末','たんまつ')+'に'+r('保存','ほぞん')+')。',
+      ix_hmHidden: r('非表示','ひひょうじ')+'のメニュー', ix_hmHide: r('隠','かく')+'す', ix_hmShow: r('表示','ひょうじ')+'する',
       ix_noPermH: r('表示','ひょうじ')+'できる'+r('権限','けんげん')+'がありません',
       ix_noPermP: 'アクセス'+r('可能','かのう')+'なセクションが'+r('割','わ')+'り'+r('当','あ')+'てられていません。<br>マスター(管理者)に'+r('権限','けんげん')+'の'+r('付与','ふよ')+'を'+r('依頼','いらい')+'してください。',
 
@@ -584,6 +587,9 @@
       ix_fuOpen: '프론트에서 처리 →',
       ix_loginH: '로그인이 필요합니다',
       ix_loginP: '상단 우측 <b>[로그인]</b> 으로 로그인하세요.<br>계정은 마스터(관리자)가 발급합니다.',
+      ix_hmEdit: '메뉴 정리', ix_hmDone: '완료', ix_hmShowAll: '모두 보이기',
+      ix_hmHint: '안 쓰는 메뉴를 누르면 숨겨집니다. 다시 누르면 돌아옵니다. 권한은 바뀌지 않습니다(이 기기에 저장).',
+      ix_hmHidden: '숨긴 메뉴', ix_hmHide: '숨기기', ix_hmShow: '보이기',
       ix_noPermH: '표시할 권한이 없습니다',
       ix_noPermP: '접근 가능한 섹션이 지정되지 않았습니다.<br>마스터(관리자)에게 권한 부여를 요청하세요.',
 
@@ -997,6 +1003,9 @@
       ix_fuOpen: 'Handle at front →',
       ix_loginH: 'Login required',
       ix_loginP: 'Log in via <b>[Login]</b> at top right.<br>Accounts are issued by the master.',
+      ix_hmEdit: 'Arrange menu', ix_hmDone: 'Done', ix_hmShowAll: 'Show all',
+      ix_hmHint: 'Tap a menu you do not use to hide it. Tap again to bring it back. Your access does not change (saved on this device).',
+      ix_hmHidden: 'Hidden menus', ix_hmHide: 'Hide', ix_hmShow: 'Show',
       ix_noPermH: 'No sections available',
       ix_noPermP: 'No accessible sections are assigned to your account.<br>Please ask the master (admin) to grant permissions.',
 
