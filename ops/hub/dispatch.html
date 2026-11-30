@@ -483,11 +483,20 @@ async function load(){
       let pg=0;
       for(;;){
         const {data,error}=await supa.from('passengers')
-          .select('id,event_seq,seq_in_team,name_kr,name_en,gender,birth,birth_yymmdd,passport_no,phone,dep_flight,ret_flight,dep_time,loc_arr_time,ret_dep_time,kor_arr_time,airline,origin,member_grade,member_class,member_div')
+          .select('id,event_seq,seq_in_team,name_kr,name_en,gender,birth_yymmdd,dep_flight,ret_flight,dep_time,loc_arr_time,ret_dep_time,kor_arr_time,airline,origin,member_grade,member_class,member_div')
           .in('event_seq',chunk).order('event_seq').order('seq_in_team').range(pg,pg+999);
         if(error)throw error;
         (data||[]).forEach(p=>{ (PAX[p.event_seq]=PAX[p.event_seq]||[]).push(p); });
         if(!data||data.length<1000)break; pg+=1000;
+      }
+      // 생년월일은 手配書 RPC(passenger_private)로 받는다 — 여권·전화는 手配書에 싣지 않으므로 받지 않는다(MASK).
+      //   RPC 가 없으면 표에서 생년월일만 읽고, 받지 못하면 생년 6자리로 보인다.
+      { const byId={}; Object.values(PAX).forEach(l=>l.forEach(p=>{ byId[p.id]=p; }));
+        const r=await supa.rpc('passenger_private',{p_seqs:chunk});
+        if(!r.error) (r.data||[]).forEach(x=>{ if(byId[x.id]) byId[x.id].birth=x.birth; });
+        else if(r.error.code==='PGRST202'||r.error.code==='42883'){
+          let bp=0; for(;;){ const q=await supa.from('passengers').select('id,birth').in('event_seq',chunk).order('id').range(bp,bp+999); if(q.error) break;
+            (q.data||[]).forEach(x=>{ if(byId[x.id]) byId[x.id].birth=x.birth; }); if(!q.data||q.data.length<1000) break; bp+=1000; } }
       }
       // guest_members (대표 tag·is_rep → passenger_id)
       let mg=0;
