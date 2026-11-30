@@ -95,9 +95,16 @@
   .hm-bar .hm-hint{color:var(--text2);font-weight:700}
   body.hm-edit .hm-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:30;margin:0;width:max-content;max-width:min(760px,calc(100% - 110px));background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:9px 12px;box-shadow:0 4px 18px rgba(0,0,0,.14)}   /* 정리 중에는 아래에 띄워 둔다 — 스크롤해도 [완료]가 보이게 */
   body.hm-edit .card{cursor:pointer}
+  body.hm-edit .card .go{display:none}   /* 정리 중에는 들어가지 않는다 — 그 자리에 정리 버튼이 온다 */
   .card.hm-off{opacity:.45;border-style:dashed}
   .card .hm-tag{position:absolute;right:10px;bottom:9px;font-size:10.5px;font-weight:800;border-radius:5px;padding:2px 8px;background:var(--surface3);border:1px solid var(--border2);color:var(--text2)}
   .card.hm-off .hm-tag{background:var(--accent);border-color:var(--accent);color:#fff}
+  .card .hm-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;align-items:center;margin-top:8px}
+  .card .hm-tools .hm-tag{position:static;white-space:nowrap}
+  .card .hm-tools button{font-size:10.5px;font-weight:800;border-radius:5px;padding:2px 7px;background:var(--surface);border:1px solid var(--border2);color:var(--text2);cursor:pointer;font-family:inherit;line-height:1.4;white-space:nowrap}
+  .card .hm-tools button.on{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  .card .hm-tools button:disabled{opacity:.35;cursor:default}
+  #my-group .cards{min-height:0}
 
   /* 폰(≤600px) — 카드 36장이 한 줄로 서면 화면 여섯 장 길이가 된다(Min: 모바일도 자주 씀).
      두 열로 세우고 카드 안 여백·글씨를 한 단계 줄인다. 데이터 등록 카드만 한 열 유지. */
@@ -135,7 +142,7 @@
   .gnav.side a.on{background:var(--accentSoft);color:var(--accent)}
   body.gnav-side .wrap .group{scroll-margin-top:70px}
 </style>
-<link rel="stylesheet" href="assets/saizen-ops.css?v=43.6">
+<link rel="stylesheet" href="assets/saizen-ops.css?v=43.7">
 </head>
 <body>
 <div class="topbar so-bar">
@@ -200,6 +207,12 @@
   </div>
 
   <div id="hm-bar" class="hm-bar" style="display:none"></div>
+
+  <!-- 내 화면(개인 고정) — 「메뉴 정리」에서 [고정]한 카드가 원래 묶음에서 여기로 올라온다(이 기기 · 사용자별) -->
+  <div class="group" id="my-group" style="display:none">
+    <h3><span data-i18n="ix_hmMine"></span> <span class="desc" data-i18n="ix_hmMineDesc"></span></h3>
+    <div class="cards" id="my-cards"></div>
+  </div>
 
   <!-- 데이터 등록 — 시스템의 출발점(최상단 강조) -->
   <div class="group foundation">
@@ -585,7 +598,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/saizen-core.js?v=84"></script>
-<script src="assets/saizen-ops.js?v=43.6"></script>
+<script src="assets/saizen-ops.js?v=43.7"></script>
 <script>
 // ── 랜딩 게이트: 미로그인=안내 / 로그인=허용 카드만 표시 ──
 (function(){
@@ -685,7 +698,7 @@
           : areas.some(function(a){ return wr.indexOf(a)>=0 || rd.indexOf(a)>=0; }));
         card.dataset.perm = ok ? '1' : '0';   // 권한(마스터가 연 것) — 실제 표시는 hmApply 가 개인 숨김과 함께 정한다
       });
-      document.querySelectorAll('#admin-group .card').forEach(function(card){ card.dataset.perm = acc.role==='admin' ? '1' : '0'; });
+      document.querySelectorAll('.wrap .group .card:not([data-area])').forEach(function(card){ card.dataset.perm = acc.role==='admin' ? '1' : '0'; });   // 관리 카드(마스터 전용) — 「내 화면」으로 옮겨져도 같은 판정
       HM.admin = acc.role==='admin';
       // 띠·부서 공지 링크도 카드와 같은 규칙 — 대상 화면 권한이 없으면 링크를 끈다(내용은 그대로 보이고, 눌러서 「접근 권한이 없습니다」로 가지 않게)
       var canGo=function(ks){ return all || !(window.SZCore && SZCore.areaAllowed) || !!SZCore.areaAllowed(acc, ks); };
@@ -708,35 +721,62 @@
       });
     });
   }
-  // ── 메뉴 정리(개인 숨김) — Min 2026-11-30 「나한테 필요 없다고 생각하는 메뉴는 닫고」 ──
-  //   마스터가 연 카드(data-perm=1) 안에서만 숨긴다. 권한·페이지 가드는 그대로(숨겨도 주소로는 열린다).
-  //   저장 = 이 기기 localStorage saizen_home_hide {사용자 id: [카드 제목 키]} — 공용 PC 에서 사람마다 따로.
+  // ── 메뉴 정리(개인) — Min 2026-11-30 「나한테 필요 없다고 생각하는 메뉴는 닫고」 → 「권장하는 방식으로 모두 진행해」 ──
+  //   마스터가 연 카드(data-perm=1) 안에서만: ① 숨기기 ② 고정(맨 위 「내 화면」으로 올림) ③ 고정한 카드 순서(◀ ▶).
+  //   권한·페이지 가드는 그대로(숨겨도 주소로는 열린다). 저장 = 이 기기 localStorage — 공용 PC 에서 사람마다 따로
+  //     saizen_home_hide {사용자 id: [카드 제목 키]} · saizen_home_pin {사용자 id: [카드 제목 키(순서대로)]}
+  //   고정 = 카드 요소를 「내 화면」으로 옮긴다(복제 아님 — 뱃지·클릭 처리가 그대로 따라간다). 원래 자리는 주석 표식으로 기억해 되돌린다.
   var HM={uid:'_',edit:false,admin:false};
   function hmUid(){
     var c=window.__so_authClient&&__so_authClient();
     if(!c||!c.auth) return Promise.resolve();
     return c.auth.getSession().then(function(r){ var u=r&&r.data&&r.data.session&&r.data.session.user; HM.uid=(u&&u.id)||'_'; }, function(){});
   }
-  function hmAll(){ try{ var o=JSON.parse(localStorage.getItem('saizen_home_hide')||'{}'); return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; }catch(e){ return {}; } }
-  function hmLoad(){ var l=hmAll()[HM.uid]; return Array.isArray(l)?l:[]; }
-  function hmSave(list){ var o=hmAll(); if(list.length) o[HM.uid]=list; else delete o[HM.uid]; try{ localStorage.setItem('saizen_home_hide',JSON.stringify(o)); }catch(e){} }
+  function hmAll(key){ try{ var o=JSON.parse(localStorage.getItem(key)||'{}'); return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; }catch(e){ return {}; } }
+  function hmGet(key){ var l=hmAll(key)[HM.uid]; return Array.isArray(l)?l.filter(function(x){ return typeof x==='string'; }):[]; }
+  function hmPut(key,list){ var o=hmAll(key); if(list.length) o[HM.uid]=list; else delete o[HM.uid]; try{ localStorage.setItem(key,JSON.stringify(o)); }catch(e){} }
+  var HK='saizen_home_hide', PK='saizen_home_pin';
   function hmKey(card){ var h=card.querySelector('h4[data-i18n]'); return h?h.getAttribute('data-i18n'):(card.getAttribute('href')||''); }
+  function hmCards(){ return [].slice.call(document.querySelectorAll('.wrap .group .card')); }
+  function hmHome(card){ if(!card._hmPh){ card._hmPh=document.createComment('hm'); card.parentNode.insertBefore(card._hmPh,card); } }
+  function hmPlace(){
+    var box=document.getElementById('my-cards'); if(!box) return;
+    var pins=hmGet(PK), byKey={};
+    hmCards().forEach(function(c){ if(c.dataset.perm!=null){ hmHome(c); byKey[hmKey(c)]=c; } });
+    pins.forEach(function(k){ var c=byKey[k]; if(c && c.dataset.perm==='1') box.appendChild(c); });   // 고정 순서대로
+    [].slice.call(box.children).forEach(function(c){   // 고정이 풀렸거나 권한이 없어진 카드는 원래 자리로
+      if(pins.indexOf(hmKey(c))<0 || c.dataset.perm!=='1'){ if(c._hmPh&&c._hmPh.parentNode) c._hmPh.parentNode.insertBefore(c,c._hmPh.nextSibling); }
+    });
+  }
   function hmApply(){
-    var hid=hmLoad(), n=0;
+    hmPlace();
+    var hid=hmGet(HK), pins=hmGet(PK), n=0;
+    var mineBox=document.getElementById('my-cards'), mineList=mineBox?[].map.call(mineBox.children,hmKey):[];   // 지금 「내 화면」에 올라온 순서
     document.body.classList.toggle('hm-edit',HM.edit);
-    document.querySelectorAll('.wrap .group .card').forEach(function(card){
+    hmCards().forEach(function(card){
       if(card.dataset.perm==null) return;   // 권한 판정 전(미로그인 등) — 건드리지 않는다
-      var perm=card.dataset.perm==='1', off=perm && hid.indexOf(hmKey(card))>=0;
+      var perm=card.dataset.perm==='1', k=hmKey(card), off=perm && hid.indexOf(k)>=0, pi=pins.indexOf(k), mine=!!card.closest('#my-group');
       if(off) n++;
       card.classList.toggle('hm-off', off && HM.edit);
       card.style.display = (perm && (!off || HM.edit)) ? '' : 'none';
-      var tag=card.querySelector('.hm-tag');
-      if(HM.edit && perm){ if(!tag){ tag=document.createElement('span'); tag.className='hm-tag'; card.appendChild(tag); } tag.innerHTML=t(off?'ix_hmShow':'ix_hmHide'); }
-      else if(tag) tag.remove();
+      var tools=card.querySelector('.hm-tools'); if(tools) tools.remove();
+      if(!(HM.edit && perm)) return;
+      tools=document.createElement('span'); tools.className='hm-tools';
+      var mi=mineList.indexOf(k);
+      var html='';
+      if(mine){
+        html+='<button type="button" data-hmact="left" aria-label="left"'+(mi<=0?' disabled':'')+'>◀</button>'
+            + '<button type="button" data-hmact="right" aria-label="right"'+(mi<0||mi>=mineList.length-1?' disabled':'')+'>▶</button>'
+            + '<button type="button" data-hmact="pin" class="on">'+t('ix_hmUnpin')+'</button>';
+      } else html+='<button type="button" data-hmact="pin">'+t('ix_hmPin')+'</button>';
+      html+='<span class="hm-tag">'+t(off?'ix_hmShow':'ix_hmHide')+'</span>';
+      tools.innerHTML=html; card.appendChild(tools);
     });
-    // 보이는 카드가 없는 묶음은 머리글째 숨긴다(관리 묶음은 마스터만)
+    // 보이는 카드가 없는 묶음은 머리글째 숨긴다(관리 묶음은 마스터만 · 「내 화면」은 고정한 카드가 있을 때만)
     document.querySelectorAll('.wrap .group').forEach(function(g){
-      var cards=g.querySelectorAll('.card'); if(!cards.length) return;
+      var cards=g.querySelectorAll('.card');
+      if(g.id==='my-group'){ g.style.display=[].some.call(cards,function(c){ return c.style.display!=='none'; })?'':'none'; return; }
+      if(!cards.length){ if(g.querySelector('.cards')) g.style.display='none'; return; }   // 카드가 모두 「내 화면」으로 올라간 묶음
       if(g.id==='admin-group' && !HM.admin){ g.style.display='none'; return; }
       g.style.display=[].some.call(cards,function(c){ return c.style.display!=='none'; })?'':'none';
     });
@@ -754,14 +794,25 @@
   document.addEventListener('click',function(e){
     var btn=e.target.closest&&e.target.closest('#hm-bar button[data-hm]');
     if(btn){ var a=btn.getAttribute('data-hm');
-      if(a==='edit') HM.edit=true; else if(a==='done') HM.edit=false; else if(a==='all') hmSave([]);
+      if(a==='edit') HM.edit=true; else if(a==='done') HM.edit=false; else if(a==='all') hmPut(HK,[]);
       hmRelayout(); return; }
     if(!HM.edit) return;
     var card=e.target.closest&&e.target.closest('.wrap .group .card[data-perm="1"]'); if(!card) return;
     e.preventDefault(); e.stopPropagation();   // 정리 중에는 카드를 눌러도 화면으로 가지 않는다
-    var k=hmKey(card), l=hmLoad(), i=l.indexOf(k);
-    if(i>=0) l.splice(i,1); else l.push(k);
-    hmSave(l); hmRelayout();
+    var k=hmKey(card), act=e.target.closest('[data-hmact]');
+    if(act){
+      if(act.disabled) return;
+      var pins=hmGet(PK), i=pins.indexOf(k), w=act.getAttribute('data-hmact');
+      if(w==='pin'){ if(i>=0) pins.splice(i,1); else pins.push(k); }
+      else {   // 순서 — 화면에 실제로 올라와 있는 고정 카드끼리 자리를 바꾼다(권한이 없어진 키는 건너뛴다)
+        var box=document.getElementById('my-cards'), seq=[].map.call(box.children,hmKey), j=seq.indexOf(k), o=seq[w==='left'?j-1:j+1];
+        if(o!=null){ var a1=pins.indexOf(k), a2=pins.indexOf(o); pins[a1]=o; pins[a2]=k; }
+      }
+      hmPut(PK,pins); hmRelayout(); return;
+    }
+    var l=hmGet(HK), x=l.indexOf(k);
+    if(x>=0) l.splice(x,1); else l.push(k);
+    hmPut(HK,l); hmRelayout();
   },true);
   // ── 확인 필요(후속 조치) 미완료 건수 → 프론트데스크 딥링크 ──
   function loadFollowupStrip(){
