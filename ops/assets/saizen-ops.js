@@ -1620,6 +1620,8 @@
   }
   function authLogout() {
     var c = authClient(); if (!c) return;
+    //  공용 PC(프론트 등) — 로그아웃하면 다음 사람에게 앞사람 이름이 남지 않게 담당자 이름을 지운다(보안 검토 2026-11-30). 아이디 기억(saizen_last_email)은 본인이 고른 것이라 둔다.
+    try { localStorage.removeItem('saizen_ops_user'); localStorage.removeItem('saizen_op_name'); } catch (e) {}
     c.auth.signOut().then(function () { location.reload(); }).catch(function () { location.reload(); });
   }
 

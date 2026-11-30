@@ -11,7 +11,7 @@
 /ops/assets/           saizen-ops.js(공통 chrome·i18n·권한·헬퍼) · saizen-ops.css · saizen-core.js(순수 도메인 규칙, Node 테스트 공유) · qrcode-generator.js
 /ops/hub/sql/          Supabase SQL 기록 01~171(번호순 · Min 승인 뒤 MCP/SQL Editor 로 적용) · 00_VERIFY.sql(적용 상태 점검) · 00_DATA_AUDIT.sql
                        새 파일은 멱등하게 쓴다. 이미 적용된 옛 번호 파일은 다시 실행하지 않는다(05·06 은 객실 마스터·방배정을 지우고, 뒤 번호가 같은 함수·정책을 다시 정의했다)
-/ops/edge-functions/   translate-remarks/index.ts — 비고 일본어 번역(DeepL) 함수의 소스(시즈 예약표가 부른다). 배포는 Supabase 쪽에서 따로 한다(CI 는 함수를 배포하지 않는다) · DEEPL_API_KEY 가 없으면 화면은 원문을 그대로 보인다
+/supabase/functions/   translate-remarks/index.ts — 비고 일본어 번역(DeepL) 함수의 소스(시즈 예약표가 부른다). 배포는 Supabase 쪽에서 따로 한다(CI 는 함수를 배포하지 않는다) · DEEPL_API_KEY 가 없으면 화면은 원문을 그대로 보인다
 /assets/               로고 SVG
 /docs/                 기술 문서(00_README.md 에 목록) · 설계 명세(04 현장정산 · 06 정산 보강) · 규칙(방배정) · 매뉴얼
 /scripts/              check-syntax(문법: 전 HTML 인라인 스크립트·저장소의 .js/.mjs 파일 + 공용 헬퍼(esc·tx·lang·toast) 정의 범위·주석에 먹힌 속성·정적 on*= 핸들러·색(HEX 등) 폴백(ops 아래 파일))

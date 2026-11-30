@@ -871,6 +871,9 @@ test('.gitignore 의 목록은 추적 파일 검사의 이름 목록과 같다',
   assert.ok(set, 'check-tracked.mjs 에서 BAD_EXT 를 찾지 못했습니다');
   const exts = [...set[1].replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
   const ignore = readFileSync(join(ROOT, '.gitignore'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  assert.deepEqual(ignore.filter((l) => /^\*\.[a-z0-9]+$/.test(l) && l !== '*.env').map((l) => l.slice(2)).sort(), exts, '.gitignore 의 *.확장자 줄 = BAD_EXT');
+  //  확장자 줄은 대소문자를 가리지 않는 [xX] 꼴로 적는다(Linux git 은 대소문자를 가린다 — 2026-11-30) → 소문자 확장자로 되돌려 대조한다. 소문자 그대로 적은 줄은 대문자 확장자를 놓치므로 실패시킨다.
+  const extLine = /^\*\.((?:\[[a-z][A-Z]\]|[0-9])+)$/;
+  assert.deepEqual(ignore.filter((l) => /^\*\.[a-z0-9]+$/.test(l) && l !== '*.env'), [], '.gitignore 의 확장자는 [xX] 꼴로(대문자 확장자도 걸리게)');
+  assert.deepEqual(ignore.filter((l) => extLine.test(l)).map((l) => extLine.exec(l)[1].replace(/\[([a-z])[A-Z]\]/g, '$1')).sort(), exts, '.gitignore 의 *.확장자 줄 = BAD_EXT');
   for (const name of ['.env', '.env.*', '*.env', '.envrc', '.dev.vars', '.netrc', '.pgpass', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'node_modules/']) assert.ok(ignore.includes(name), `.gitignore 에 ${name} 줄이 없습니다`);
 });
