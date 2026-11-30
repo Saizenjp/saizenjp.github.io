@@ -131,7 +131,7 @@
   .toast.ok{ border-left-color:#3f7d4e; background:#e7efe1; color:#234d2f }
   .toast.warn{ border-left-color:#b8860b; background:#fbf3e2; color:#7a5a16 }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=43.7">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=43.8">
 </head>
 <body data-so-area="inv_fnb inv_room inv_hk inv_golf inv_proshop inv_front inv_shizu settle">
 <!-- 페이지 가드 = 위 여섯 재고 영역(inv_*) 또는 정산(settle) 가운데 하나라도 있으면 통과(OR). 탭은 볼 수 있는 부서만(그 부서 inv_* 수정·보기 또는 정산·관리자 · Min 2026-11-25 「재고는 막고」), 쓰기 버튼은 그 부서 수정 권한이 있을 때만 보인다 — 아래 canWrite(). 이전에는 주소(?dept=)의 부서 키 하나로 좁혀 심어, 권한 없는 부서가 탭으로는 보이고 주소로는 막혔다(Min 2026-11-20). -->
@@ -238,7 +238,7 @@
 <div class="ov" id="imp-ov" hidden><div class="ov-box" id="imp-box"></div></div>
 
 <script src="../assets/saizen-core.js?v=84"></script>
-<script src="../assets/saizen-ops.js?v=43.7"></script>
+<script src="../assets/saizen-ops.js?v=43.8"></script>
 <script>
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
@@ -430,7 +430,7 @@ const DEPTS={
   shizu: { area:'shizu',   ico:'♨', cats:['객실비품','어메니티','린넨','청소용품','기타'] }
 };
 const DEPT_KEYS=Object.keys(DEPTS);
-const state={ dept:'fnb', catFilter:'__all', items:[], txns:[], sups:[], spend:[], conn:'none' };
+const state={ dept:'fnb', deptSet:false, catFilter:'__all', items:[], txns:[], sups:[], spend:[], conn:'none' };
 //  부서별 권한 — 탭은 볼 수 있는 부서만(그 부서 inv_* 수정·보기 또는 정산(settle)·관리자), 쓰기 버튼(입고·사용·실사·수정·삭제·추가·거래처)은 그 부서 수정 권한이 있을 때만(Min 2026-11-20 · 11-25).
 //   키 = 화면 단위 inv_<부서>(홈 카드·페이지 가드와 같은 키). 서버(RLS, SQL 120)가 실제로 막는다 — 여기는 버튼을 감추는 것뿐이다.
 //   권한을 아직 못 읽었으면 감추지 않는다(눌러도 서버가 막고 noPerm 으로 알린다 — cart·room 의 isReadOnly 와 같은 기본값).
@@ -508,6 +508,8 @@ async function connect(){
     if(error) throw error;
     state.conn='ok'; refreshConn(); toast(tx('connectedToast'),'ok'); btn.disabled=false;
     await loadAcc();   /* 부서별 보기·쓰기 권한 — 첫 그리기 전에 읽는다(가드가 이미 받은 me_access 캐시) */
+    //  주소·마지막 부서가 없으면 내 부서(계정 프로필: 프론트·식음·골프)로 연다(Min 2026-11-30 「내 부서로 바로 열기」)
+    if(!state.deptSet && ACC && ACC.dept && DEPTS[ACC.dept] && readDepts().includes(ACC.dept)) state.dept=ACC.dept;
     renderDeptTabs(); renderAddCats();   /* 볼 수 있는 부서 탭만 · 지금 부서가 안 보이면 첫 부서로 */
     if(!readDepts().length){ state.items=[]; state.txns=[]; state.sups=[]; state.spend=[]; try{ render(); }catch(e){} return; }
     await load();
@@ -622,7 +624,7 @@ function renderDeptTabs(){
   box.innerHTML=ds.map(d=>`<button type="button" data-dept="${d}">${DEPTS[d].ico} ${esc(deptLabel(d))}</button>`).join('')
     ||`<span class="inv-ro" style="display:block">${esc(tx('noDept'))}</span>`;   // 볼 수 있는 부서가 없다(매니저·권한 미지정) — 서버도 0행을 돌려준다
   box.querySelectorAll('[data-dept]').forEach(b=>b.addEventListener('click',()=>{
-    state.dept=b.dataset.dept; state.catFilter='__all';
+    state.dept=b.dataset.dept; state.catFilter='__all'; state.deptSet=true; if(window.__so_view) __so_view.set('inventory:dept',state.dept);
     //  부서마다 권한영역이 달라 주소(?dept=)도 같이 바꾼다 — 새로고침·즐겨찾기해도 그 부서로 열린다
     try{ const u=new URL(location.href); u.searchParams.set('dept',state.dept); history.replaceState(null,'',u); }catch(e){}
     if(supa) load(); else { setDeptBtns(); renderAddCats(); }
@@ -1041,7 +1043,9 @@ $('#btn-imp').addEventListener('click',()=>{ const f=$('#imp-file'); f.value='';
 $('#imp-file').addEventListener('change',e=>onImpFile(e.target.files&&e.target.files[0]));
 renderDeptTabs();
 (function init(){
-  const d=new URLSearchParams(location.search).get('dept'); if(d&&DEPTS[d]) state.dept=d;
+  //  처음 여는 부서: 주소(?dept= — 홈 카드) → 이 기기에서 마지막으로 본 부서 → (연결 뒤) 내 부서 → 첫 부서
+  const d=new URLSearchParams(location.search).get('dept'), last=window.__so_view?__so_view.get('inventory:dept',Object.keys(DEPTS)):null;
+  if(d&&DEPTS[d]){ state.dept=d; state.deptSet=true; } else if(last){ state.dept=last; state.deptSet=true; }
   applyStatic(); setDeptBtns(); renderAddCats();
   loadCreds();
   if($('#sb-url').value && $('#sb-key').value) connect();

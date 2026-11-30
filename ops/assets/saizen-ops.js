@@ -40,6 +40,7 @@
       so_netOff: '⚠ ネットワークが切れています — 注文・保存はできません。紙に控えて、つながってから入力してください',
       so_netOn: 'ネットワークが回復しました',
       // 로그인·권한 안내(공용 카드) — 2026-11 검수: 한국어 고정이던 문구를 3개 언어로. 텍스트 자리(placeholder·textContent)에도 쓰므로 후리가나(ruby)는 넣지 않는다.
+      so_fs: r('文字','もじ'), so_fsT: r('文字','もじ')+'の'+r('大','おお')+'きさ(この'+r('端末','たんまつ')+'に'+r('保存','ほぞん')+') — '+r('押','お')+'すたびに 100 → 115 → 130%',
       au_login: 'ログイン', au_logout: 'ログアウト', au_email: 'メールアドレス', au_pw: 'パスワード', au_remember: 'メールアドレスを保存', au_logging: 'ログイン中…',
       au_forgot: 'パスワードをお忘れですか？', au_issued: 'アカウントはマスター(管理者)が発行します。', au_reqLink: '初めての方 — アカウント申請 →',
       au_noConn: '接続情報がありません。', au_needEmPw: 'メールアドレスとパスワードを入力してください。', au_loginFail: 'ログインできませんでした: ', au_loginErr: 'ログインエラー: ',
@@ -460,6 +461,7 @@
       so_netOff: '⚠ 인터넷이 끊겼습니다 — 주문·저장이 안 됩니다. 종이에 적어 두고 연결되면 입력하세요',
       so_netOn: '인터넷이 다시 연결되었습니다',
       // 로그인·권한 안내(공용 카드) — 2026-11 검수: 3개 언어 사전으로
+      so_fs: '글자', so_fsT: '글자 크기(이 기기에 저장) — 누를 때마다 100 → 115 → 130%',
       au_login: '로그인', au_logout: '로그아웃', au_email: '이메일', au_pw: '비밀번호', au_remember: '아이디 기억', au_logging: '로그인 중…',
       au_forgot: '비밀번호를 잊으셨나요?', au_issued: '계정은 마스터(관리자)가 발급합니다.', au_reqLink: '처음이세요? 가입(계정) 요청 →',
       au_noConn: '연결 정보가 없습니다.', au_needEmPw: '이메일과 비밀번호를 입력하세요.', au_loginFail: '로그인 실패: ', au_loginErr: '로그인 오류: ',
@@ -876,6 +878,7 @@
       so_netOff: '⚠ You are offline — orders and saves will not go through. Write it down and enter it once you are back online',
       so_netOn: 'Back online',
       // login / permission notices (shared cards) — in three languages since the 2026-11 audit
+      so_fs: 'Text', so_fsT: 'Text size (saved on this device) — each tap: 100 → 115 → 130%',
       au_login: 'Log in', au_logout: 'Log out', au_email: 'Email', au_pw: 'Password', au_remember: 'Remember my email', au_logging: 'Logging in…',
       au_forgot: 'Forgot your password?', au_issued: 'Accounts are issued by the master (admin).', au_reqLink: 'New here? Request an account →',
       au_noConn: 'No connection info.', au_needEmPw: 'Enter your email and password.', au_loginFail: 'Login failed: ', au_loginErr: 'Login error: ',
@@ -1471,6 +1474,45 @@
   global.__so_DEPTS = SO_DEPTS;
   global.__so_deptLabel = deptLabelOf;
 
+  // ── 개인 보기 설정(이 기기) — Min 2026-11-30 「넣을 만한 것은 바로 적용해」 ──
+  //  ① 마지막 보기 기억: 화면마다 탭·보기 방식·숙소 필터 같은 「보는 방식」만 남긴다(날짜·팀·검색어·숫자 기준은 남기지 않는다).
+  //     __so_view.get('페이지:키', [허용값]) → 저장값(허용값 밖이면 null) · __so_view.set('페이지:키', 값). 주소 인자(?dept= 등)가 언제나 우선.
+  //  ② 글자 크기: 100 / 115 / 130 % — html[data-fs] (saizen-ops.css). 터치·TV·손님 화면은 제외.
+  var VIEW_KEY = 'saizen_view';
+  function viewAll() { try { var o = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; } }
+  function viewGet(k, allowed) {
+    var v = viewAll()[k];
+    if (v == null) return null;
+    if (allowed && allowed.indexOf(v) < 0) return null;
+    return v;
+  }
+  function viewSet(k, v) {
+    var o = viewAll();
+    if (v == null || v === '') delete o[k]; else o[k] = v;
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  global.__so_view = { get: viewGet, set: viewSet };
+
+  var FS_STEPS = ['100', '115', '130'];
+  function fsSkip() {
+    var pth = location.pathname || '', q = location.search || '';
+    return /\/(pos|kitchen|signage|bill|pos_customer)\.html$/.test(pth) || /[?&]tv=1\b/.test(q);
+  }
+  function fsGet() { var v = null; try { v = localStorage.getItem('saizen_fs'); } catch (e) {} return FS_STEPS.indexOf(v) >= 0 ? v : '100'; }
+  function fsApply() {
+    var v = fsSkip() ? '100' : fsGet();
+    if (v === '100') document.documentElement.removeAttribute('data-fs'); else document.documentElement.setAttribute('data-fs', v);
+  }
+  function fsNext() {
+    var v = FS_STEPS[(FS_STEPS.indexOf(fsGet()) + 1) % FS_STEPS.length];
+    try { if (v === '100') localStorage.removeItem('saizen_fs'); else localStorage.setItem('saizen_fs', v); } catch (e) {}
+    fsApply();
+    var b = document.getElementById('so-fs'); if (b) b.textContent = fsLabel();
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}   // 배율에 맞춰 자리를 다시 잡는 화면(홈 바로가기 등)
+  }
+  function fsLabel() { return stripRuby(t('so_fs')) + ' ' + fsGet() + '%'; }
+  fsApply();
+
   var _sessionName = '';
   function getUser() { return _sessionName || localStorage.getItem('saizen_ops_user') || ''; }
   global.__so_getUser = getUser;
@@ -1566,8 +1608,10 @@
       var honor = LANG === 'ja' ? '様' : (LANG === 'en' ? '' : ' 님');
       wrap.innerHTML = '<span class="so-auth-ic"></span>'
         + '<span class="so-auth-email"><b>' + escU(label) + '</b>' + honor + sub + '</span>'
+        + (fsSkip() ? '' : '<button type="button" class="so-user-btn" id="so-fs" title="' + escU(stripRuby(t('so_fsT'))) + '">' + escU(fsLabel()) + '</button>')
         + '<button type="button" class="so-user-btn" id="so-auth-out">' + escU(stripRuby(t('au_logout'))) + '</button>';
       wrap.querySelector('#so-auth-out').addEventListener('click', authLogout);
+      var fsb = wrap.querySelector('#so-fs'); if (fsb) fsb.addEventListener('click', fsNext);
     } else {
       // 로그인은 가운데 카드(게이트)에서만 받는다 — 상단 [로그인] 버튼 제거
       wrap.innerHTML = '';
