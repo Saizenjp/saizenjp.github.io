@@ -2571,8 +2571,124 @@
     return { sur: sur, given: given };
   }
 
+  // ── 弥生会計 取込用 仕訳(Min 2026-12-01 「일본 관리 담당들은 야요이 카이케를 사용」) ──
+  //  settle_report 월보 → 仕訳日記帳 1행 분개(識別フラグ 2000 · 25열 A〜Y · 머리글 없음).
+  //  매출 = 売掛金 / 売上高(税込経理 · 세율별 税区分 · 소비세 = 보고서와 같은 값 — 다시 계산하지 않는다),
+  //  입금 = 現金·카드·기타 / 売掛金(対象外). 음수는 차대를 바꿔 양수로 쓴다.
+  //  세율이 둘 이상인 달은 날짜별 세율 나눔(d.by_rate)이 있으면 날마다, 없으면 달 끝 날짜로 세율별 1줄(경고).
+  //  계정·세구분 문자열은 회사의 弥生 설정에 맞춰야 한다 — 기본값은 弥生 표준 이름, 경리와 시험 가져오기로 확인한다.
+  var YAYOI_DEFAULTS = {
+    ar: '売掛金', arSub: '', sales: '売上高', salesSub: '',
+    cash: '現金', cashSub: '', card: '未収入金', cardSub: '', other: '普通預金', otherSub: '',
+    tax10: '課税売上込10%', tax8: '課税売上込軽減8%', taxEx: '非課売上', taxOut: '対象外',
+    memo: '現場'
+  };
+  function _yN(v) { var n = Number(v); return isFinite(n) ? Math.round(n) : 0; }
+  function _yDate(ds) { return String(ds || '').slice(0, 10).replace(/-/g, '/'); }
+  function yayoiTaxKubun(cls, rate, cfg) {
+    cfg = cfg || YAYOI_DEFAULTS;
+    var c = cls || 'taxable', r = Number(rate);
+    if (c === 'taxable') { if (r === 10) return cfg.tax10; if (r === 8) return cfg.tax8; return ''; }
+    if (c === 'exempt') return cfg.taxEx;
+    return cfg.taxOut;
+  }
+  function _yRow(date, dAcct, dSub, dTax, dAmt, dTaxAmt, cAcct, cSub, cTax, cAmt, cTaxAmt, memo) {
+    return ['2000', '', '', date, dAcct, dSub, '', dTax, dAmt, dTaxAmt, cAcct, cSub, '', cTax, cAmt, cTaxAmt, memo, '', '', '0', '', '', '0', '0', 'no'];
+  }
+  function yayoiJournal(rep, opt) {
+    var cfg = {}, k;
+    for (k in YAYOI_DEFAULTS) cfg[k] = YAYOI_DEFAULTS[k];
+    if (opt) for (k in opt) if (Object.prototype.hasOwnProperty.call(YAYOI_DEFAULTS, k) && opt[k] != null) cfg[k] = String(opt[k]).trim();
+    rep = rep || {};
+    var days = rep.days || [], groups = (rep.by_rate || []).filter(function (b) { return _yN(b.gross) !== 0 || _yN(b.tax) !== 0; });
+    var perDay = days.some(function (d) { return Array.isArray(d.by_rate); });
+    var mode = (perDay || groups.length <= 1) ? 'daily' : 'monthly';
+    var rows = [], warn = [], chk = { gross: 0, tax: 0, pay: 0 }, badRate = {};
+    function sale(ds, cls, rate, g, t, memoTail) {
+      g = _yN(g); t = _yN(t); if (!g && !t) return;
+      var kb = yayoiTaxKubun(cls, rate, cfg);
+      if (!kb) { badRate[cls + ' ' + rate] = 1; kb = cfg.tax10; }
+      var rl = (cls || 'taxable') === 'taxable' ? (Number(rate) + '%') : (cls === 'exempt' ? '非課税' : '対象外');
+      var memo = cfg.memo + '売上 ' + rl + ' ' + memoTail;
+      chk.gross += g; chk.tax += t;
+      if (g >= 0) rows.push(_yRow(_yDate(ds), cfg.ar, cfg.arSub, cfg.taxOut, g, 0, cfg.sales, cfg.salesSub, kb, g, t, memo));
+      else rows.push(_yRow(_yDate(ds), cfg.sales, cfg.salesSub, kb, -g, -t, cfg.ar, cfg.arSub, cfg.taxOut, -g, 0, memo));
+    }
+    function pay(ds, acct, sub, label, a) {
+      a = _yN(a); if (!a) return;
+      chk.pay += a;
+      var memo = cfg.memo + '入金 ' + label + ' ' + _yDate(ds);
+      if (a > 0) rows.push(_yRow(_yDate(ds), acct, sub, cfg.taxOut, a, 0, cfg.ar, cfg.arSub, cfg.taxOut, a, 0, memo));
+      else rows.push(_yRow(_yDate(ds), cfg.ar, cfg.arSub, cfg.taxOut, -a, 0, acct, sub, cfg.taxOut, -a, 0, memo));
+    }
+    var g0 = groups[0] || { cls: 'taxable', rate: 10 };
+    if (mode === 'daily') {
+      days.forEach(function (d) {
+        if (Array.isArray(d.by_rate)) d.by_rate.forEach(function (b) { sale(d.d, b.cls, b.rate, b.gross, b.tax, _yDate(d.d)); });
+        else sale(d.d, g0.cls, g0.rate, d.gross, d.tax, _yDate(d.d));
+        var c = _yN(d.cash), cd = _yN(d.card), o = _yN(d.pay) - c - cd;
+        pay(d.d, cfg.cash, cfg.cashSub, '現金', c);
+        pay(d.d, cfg.card, cfg.cardSub, 'カード', cd);
+        pay(d.d, cfg.other, cfg.otherSub, 'その他', o);
+      });
+    } else {
+      var to = (rep.range && rep.range.to) || (days.length ? days[days.length - 1].d : '');
+      var ym = String(to).slice(0, 7);
+      groups.forEach(function (b) { sale(to, b.cls, b.rate, b.gross, b.tax, ym.slice(0, 4) + '年' + Number(ym.slice(5, 7)) + '月分'); });
+      days.forEach(function (d) {
+        var c = _yN(d.cash), cd = _yN(d.card), o = _yN(d.pay) - c - cd;
+        pay(d.d, cfg.cash, cfg.cashSub, '現金', c);
+        pay(d.d, cfg.card, cfg.cardSub, 'カード', cd);
+        pay(d.d, cfg.other, cfg.otherSub, 'その他', o);
+      });
+      warn.push('monthly');
+    }
+    Object.keys(badRate).forEach(function (x) { warn.push('rate:' + x); });
+    return { rows: rows, mode: mode, check: chk, warn: warn, cfg: cfg };
+  }
+  function yayoiCsv(rows) {
+    return (rows || []).map(function (r) {
+      return r.map(function (v) {
+        var s = v == null ? '' : String(v);
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    }).join('\r\n') + ((rows && rows.length) ? '\r\n' : '');
+  }
+  // Shift_JIS(Windows-31J) 바이트 — 브라우저·Node 의 TextDecoder('shift_jis') 로 역표를 한 번 만든다(새 라이브러리 없이).
+  var _sjisMap = null;
+  function _sjisBuild() {
+    var m = {}, dec = new TextDecoder('shift_jis'), a, b, ch;
+    for (a = 0xA1; a <= 0xDF; a++) { ch = dec.decode(Uint8Array.of(a)); if (ch.length === 1 && ch !== '�') m[ch] = [a]; }
+    for (a = 0x81; a <= 0xFC; a++) {
+      if (a > 0x9F && a < 0xE0) continue;
+      for (b = 0x40; b <= 0xFC; b++) {
+        if (b === 0x7F) continue;
+        ch = dec.decode(Uint8Array.of(a, b));
+        if (ch.length === 1 && ch !== '�' && !m[ch]) m[ch] = [a, b];
+      }
+    }
+    return m;
+  }
+  function sjisEncode(str) {
+    if (!_sjisMap) _sjisMap = _sjisBuild();
+    var out = [], bad = [], s = String(str || ''), i, ch, cp, e;
+    for (i = 0; i < s.length; i++) {
+      cp = s.codePointAt(i); ch = String.fromCodePoint(cp); if (cp > 0xFFFF) i++;
+      if (cp < 0x80) { out.push(cp); continue; }
+      e = _sjisMap[ch];
+      if (e) { out.push(e[0]); if (e.length > 1) out.push(e[1]); }
+      else { out.push(0x3F); if (bad.indexOf(ch) < 0) bad.push(ch); }
+    }
+    return { bytes: Uint8Array.from(out), bad: bad };
+  }
+
   return {
     looksMember: looksMember,
+    YAYOI_DEFAULTS: YAYOI_DEFAULTS,
+    yayoiTaxKubun: yayoiTaxKubun,
+    yayoiJournal: yayoiJournal,
+    yayoiCsv: yayoiCsv,
+    sjisEncode: sjisEncode,
     isMember: isMember,
     ACCOM_LABEL: ACCOM_LABEL,
     accomLabel: accomLabel,

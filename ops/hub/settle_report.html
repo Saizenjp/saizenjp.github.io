@@ -119,7 +119,7 @@
   .box .bd h4.sub{margin:12px 0 6px;font-size:12.5px;font-weight:800;color:var(--text2)}
   .box .bd .note{margin-top:8px;font-size:11px;color:var(--muted);line-height:1.5}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.1">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.2">
 <style>
   @page{size:A4;margin:12mm}
   @media print{
@@ -186,6 +186,7 @@
     <button class="btn ghost sm" id="btn-print" type="button" disabled>인쇄</button>
     <button class="btn ghost sm" id="btn-xlsx" type="button" disabled>엑셀</button>
     <button class="btn sm" id="btn-book" type="button" disabled style="display:none">경리 제출용 엑셀</button>
+    <button class="btn sm" id="btn-yayoi" type="button" disabled style="display:none">야요이 가져오기 CSV</button>
     <button class="btn sm" id="btn-reload" type="button" disabled>새로고침</button>
   </div>
   <div class="phead"><h1 id="ph-title"></h1><div class="m" id="ph-meta"></div></div>
@@ -196,8 +197,8 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-core.js?v=85"></script>
-<script src="../assets/saizen-ops.js?v=44.1"></script>
+<script src="../assets/saizen-core.js?v=86"></script>
+<script src="../assets/saizen-ops.js?v=44.2"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let supa=null;
@@ -237,6 +238,8 @@ const L={
     noteRules:'日付は日本時間基準。売上＝請求(取消除外・税込)、入金＝決済(現金/カード)、精算完了＝その日に締め(settled)た伝票、未収期末＝その日までの累計請求−累計入金。チェックイン/アウト/在室は予約基準(待機予約除外)。',
     xlsxDone:'Excel をダウンロードしました', xlsxFail:'Excel 作成失敗: ',
     btnBook:'経理提出用 Excel', btnBookT:'月報だけ — 経理(最終精算担当)に渡す月次締めの Excel。言語に関係なく日本語で作ります(表紙・検算・日別・区分別・税率別・店舗別・未精算・B2B)',
+    btnYayoi:'弥生会計 取込CSV', btnYayoiT:'月報だけ — 弥生会計の仕訳日記帳にそのまま取り込める CSV(Shift-JIS・見出しなし)。売上=売掛金/売上高(税率別・税込)、入金=現金・カード・その他/売掛金。科目名と税区分は「権限管理 → 弥生会計 取込設定」で会社の設定に合わせます。最初は経理と一緒に試し取り込みしてください',
+    yyDone:(n,g,p)=>`弥生会計 取込CSV をダウンロードしました — 仕訳 ${n}行 · 売上 ${g} · 入金 ${p}(月報と一致)`, yyNg:(a,b)=>`CSV の合計が月報と合いません(CSV ${a} / 月報 ${b}) — ダウンロードを止めました`, yyEmpty:'この月は売上も入金もありません', yyMonthly:'税率が2つ以上あるため、売上は月末日付で税率別に1行ずつにしました', yyBad:c=>`Shift-JIS にない文字を ? にしました: ${c}`, yyRate:r=>`弥生の税区分が決まっていない税率: ${r}(10% として出力)`,
     bookDone:'経理提出用 Excel をダウンロードしました', bookMid:(d,n,pre)=>`${pre?'月の開始前':'月の途中'}(${Number(d.slice(5,7))}月${Number(d.slice(8,10))}日 時点)— ${pre?'全':'残り'} ${n} 日は未締め`, bookWarn:n=>`経理提出用 Excel をダウンロードしました — 要確認 ${n}件(表紙の検算を見てください)`,
     wd:['日','月','火','水','木','金','土'], weekRange:(a,b)=>`${a} 〜 ${b}`, monthLbl:ym=>`${ym.slice(0,4)}年${Number(ym.slice(5,7))}月`, yearLbl:y=>`${y}年`,
     printedAt:'印刷', printedBy:'担当' },
@@ -267,6 +270,8 @@ const L={
     noteRules:'날짜는 일본 시간 기준. 매출=청구(취소 제외, 税込) · 입금=결제(현금/카드) · 정산 완료=그날 마감(settled)한 계산서 · 미수 기말=그날까지 누적 청구−누적 입금. 체크인/체크아웃/재실은 예약 기준(대기 예약 제외).',
     xlsxDone:'엑셀을 내려받았습니다', xlsxFail:'엑셀 생성 실패: ',
     btnBook:'경리 제출용 엑셀', btnBookT:'월보 전용 — 경리(최종 정산 담당자)에게 넘기는 월 마감 엑셀. 화면 언어와 관계없이 일본어로 만듭니다(표지·검산·일별·구분별·세율별·매장별·미정산·B2B)',
+    btnYayoi:'야요이 가져오기 CSV', btnYayoiT:'월보 전용 — 야요이 회계(弥生会計) 분개장에 그대로 가져올 수 있는 CSV(Shift-JIS·머리글 없음). 매출=売掛金/売上高(세율별·세금 포함), 입금=현금·카드·기타/売掛金. 계정 이름과 세구분은 「권한 관리 → 야요이 가져오기 설정」에서 회사 설정에 맞춥니다. 처음에는 경리와 함께 시험 가져오기를 해 주세요',
+    yyDone:(n,g,p)=>`야요이 가져오기 CSV 를 내려받았습니다 — 분개 ${n}줄 · 매출 ${g} · 입금 ${p}(월보와 일치)`, yyNg:(a,b)=>`CSV 합계가 월보와 맞지 않습니다(CSV ${a} / 월보 ${b}) — 내려받기를 멈췄습니다`, yyEmpty:'이 달은 매출도 입금도 없습니다', yyMonthly:'세율이 둘 이상이라 매출은 달 끝 날짜로 세율별 1줄씩 만들었습니다', yyBad:c=>`Shift-JIS 에 없는 글자를 ? 로 바꿨습니다: ${c}`, yyRate:r=>`야요이 세구분이 정해지지 않은 세율: ${r}(10% 로 출력)`,
     bookDone:'경리 제출용 엑셀을 내려받았습니다', bookMid:(d,n,pre)=>`${pre?'달이 시작되기 전':'달이 끝나기 전'}(${Number(d.slice(5,7))}월 ${Number(d.slice(8,10))}일 기준) — ${pre?'전체':'남은'} ${n}일은 마감 전`, bookWarn:n=>`경리 제출용 엑셀을 내려받았습니다 — 확인 필요 ${n}건(표지의 검산을 보세요)`,
     wd:['일','월','화','수','목','금','토'], weekRange:(a,b)=>`${a} ~ ${b}`, monthLbl:ym=>`${ym.slice(0,4)}년 ${Number(ym.slice(5,7))}월`, yearLbl:y=>`${y}년`,
     printedAt:'인쇄', printedBy:'담당' },
@@ -297,6 +302,8 @@ const L={
     noteRules:'Dates are Japan time. Sales = charges (voids excluded, tax incl.) · Receipts = payments (cash/card) · Settled = folios settled that day · Outstanding (end) = cumulative charges − cumulative receipts up to that day. Check-in/out/in-house are booking based (waitlist excluded).',
     xlsxDone:'Excel downloaded', xlsxFail:'Excel failed: ',
     btnBook:'Excel for accountant', btnBookT:'Monthly view only — month-end workbook for the accountant (final settlement). Always written in Japanese (cover · checks · daily · categories · tax rates · outlets · unsettled · B2B)',
+    btnYayoi:'Yayoi import CSV', btnYayoiT:'Monthly view only — CSV that Yayoi Kaikei imports straight into its journal (Shift-JIS, no header). Sales = 売掛金/売上高 by tax rate (tax-inclusive), payments = cash · card · other / 売掛金. Account names and tax categories are set in Access → Yayoi import settings. Do a test import with the accountant first',
+    yyDone:(n,g,p)=>`Yayoi import CSV downloaded — ${n} journal line(s) · sales ${g} · payments ${p} (matches the report)`, yyNg:(a,b)=>`CSV totals do not match the report (CSV ${a} / report ${b}) — download stopped`, yyEmpty:'No sales or payments this month', yyMonthly:'More than one tax rate — sales are one line per rate dated the last day of the month', yyBad:c=>`Characters not in Shift-JIS were replaced with ?: ${c}`, yyRate:r=>`Tax rate without a Yayoi tax category: ${r} (written as 10%)`,
     bookDone:'Accountant workbook downloaded', bookMid:(d,n,pre)=>`${pre?'Month not started':'Month in progress'} (as of ${d}) — ${pre?'all '+n+' day(s)':n+' day(s) left'} are not closed yet`, bookWarn:n=>`Accountant workbook downloaded — ${n} check(s) to review (see the cover sheet)`,
     wd:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], weekRange:(a,b)=>`${a} – ${b}`, monthLbl:ym=>ym, yearLbl:y=>String(y),
     printedAt:'Printed', printedBy:'By' }
@@ -346,7 +353,7 @@ function srcLabel(s){ const v=tx('src_'+s); return v==='src_'+s?s:v; }
 function applyStatic(){
   $('#t-step').textContent=tx('step'); $('#t-connHint').textContent=tx('connHint');
   $('#u-day').textContent=tx('uDay'); $('#u-week').textContent=tx('uWeek'); $('#u-month').textContent=tx('uMonth'); $('#u-year').textContent=tx('uYear');
-  $('#nav-today').textContent=tx('today'); $('#btn-print').textContent=tx('print'); $('#btn-xlsx').textContent=tx('xlsx'); $('#btn-book').textContent=tx('btnBook'); $('#btn-book').title=tx('btnBookT'); $('#btn-reload').textContent=tx('reload');
+  $('#nav-today').textContent=tx('today'); $('#btn-print').textContent=tx('print'); $('#btn-xlsx').textContent=tx('xlsx'); $('#btn-book').textContent=tx('btnBook'); $('#btn-book').title=tx('btnBookT'); $('#btn-yayoi').textContent=tx('btnYayoi'); $('#btn-yayoi').title=tx('btnYayoiT'); $('#btn-reload').textContent=tx('reload');
   const e=$('#t-empty'); if(e) e.textContent=tx('emptyConnect');
   $('#t-note').textContent=tx('noteRules');
   const cb=$('#btn-connect'); if(cb&&!supa) cb.textContent=tx('connectBtn');
@@ -376,7 +383,7 @@ async function load(){
   if(!supa){ return; }
   const r=rangeOf(UNIT,BASE);
   LOADING=true; $('#report').innerHTML=`<div class="empty">${esc(tx('loading'))}</div>`;
-  $('#btn-print').disabled=true; $('#btn-xlsx').disabled=true; $('#btn-book').disabled=true; $('#btn-book').style.display=UNIT==='month'?'':'none';
+  $('#btn-print').disabled=true; $('#btn-xlsx').disabled=true; $('#btn-book').disabled=true; $('#btn-book').style.display=UNIT==='month'?'':'none'; $('#btn-yayoi').disabled=true; $('#btn-yayoi').style.display=UNIT==='month'?'':'none';
   const my=++LOAD_SEQ;
   const {data,error}=await supa.rpc('settle_report',{p_from:r.from, p_to:r.to});
   if(my!==LOAD_SEQ) return;   // 낡은 응답(기다리는 사이 다른 단위·날짜를 다시 요청함) — 버린다
@@ -408,7 +415,7 @@ function render(){
   if(UNIT==='month'||UNIT==='year') html+=b2bHTML(DATA.b2b||{});
   $('#report').innerHTML=html;
   wire();
-  $('#btn-print').disabled=false; $('#btn-xlsx').disabled=false; $('#btn-book').style.display=UNIT==='month'?'':'none'; $('#btn-book').disabled=UNIT!=='month';
+  $('#btn-print').disabled=false; $('#btn-xlsx').disabled=false; $('#btn-book').style.display=UNIT==='month'?'':'none'; $('#btn-book').disabled=UNIT!=='month'; $('#btn-yayoi').style.display=UNIT==='month'?'':'none'; $('#btn-yayoi').disabled=UNIT!=='month';
   $('#ph-title').textContent=`${titleOf()} · ${rangeText(r)}`;
   const u=curUser(); $('#ph-meta').textContent=`${tx('printedAt')} ${tsShort(new Date().toISOString())}${u?' · '+tx('printedBy')+' '+u:''}`;
 }
@@ -776,6 +783,33 @@ async function downloadCloseBook(){
   }catch(e){ toast(tx('xlsxFail')+String(e.message||e),'err'); }
 }
 
+// ── 弥生会計 取込 CSV(Min 2026-12-01 「일본 관리 담당들은 야요이 카이케를 사용」) ──
+//   행 만들기는 SZCore.yayoiJournal(단위테스트) — 여기서는 설정(org_settings 'yayoi_map', 권한 관리에서 고친다)을 읽고,
+//   CSV 합계를 월보 totals 와 다른 모양으로 한 번 더 대조한 뒤(§3-3) 맞을 때만 내려받는다. 파일명 영문.
+async function downloadYayoi(){
+  if(!DATA||UNIT!=='month'||LOADING) return;
+  try{
+    let cfg=null;
+    if(supa){ const {data}=await supa.from('org_settings').select('value').eq('key','yayoi_map').maybeSingle(); if(data&&data.value){ try{ cfg=JSON.parse(data.value); }catch(e){ cfg=null; } } }
+    const D=DATA, t=D.totals||{};
+    const j=SZCore.yayoiJournal(D,cfg);
+    if(!j.rows.length){ toast(tx('yyEmpty'),'warn'); return; }
+    const N=v=>Math.round(Number(v||0));
+    const pairs=[[j.check.gross,N(t.gross)],[j.check.tax,N(t.tax)],[j.check.pay,N(t.pay)]];
+    const bad=pairs.find(p=>p[0]!==p[1]);
+    if(bad){ toast(tx('yyNg',yen(bad[0]),yen(bad[1])),'err',10000); return; }
+    const enc=SZCore.sjisEncode(SZCore.yayoiCsv(j.rows));
+    const blob=new Blob([enc.bytes],{type:'text/csv'});
+    const ym=D.range.from.slice(0,7).replace('-','');
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`yayoi_import_${ym}.csv`; document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+    const notes=[]; if(j.mode==='monthly') notes.push(tx('yyMonthly'));
+    j.warn.filter(w=>w.startsWith('rate:')).forEach(w=>notes.push(tx('yyRate',w.slice(5))));
+    if(enc.bad.length) notes.push(tx('yyBad',enc.bad.join(' ')));
+    toast(tx('yyDone',j.rows.length,yen(j.check.gross),yen(j.check.pay))+(notes.length?' · '+notes.join(' · '):''), notes.length?'warn':'ok', notes.length?10000:0);
+  }catch(e){ toast(tx('xlsxFail')+String(e.message||e),'err'); }
+}
+
 function loadCreds(){ $('#sb-url').value=localStorage.getItem('saizen_sb_url')||''; $('#sb-key').value=localStorage.getItem('saizen_sb_key')||''; }
 async function connect(){
   const url=$('#sb-url').value.trim(), key=$('#sb-key').value.trim();
@@ -807,6 +841,7 @@ $('#p-year').addEventListener('change',e=>{ const y=String(e.target.value||'').t
 $('#btn-print').addEventListener('click',printReport);
 $('#btn-xlsx').addEventListener('click',downloadXlsx);
 $('#btn-book').addEventListener('click',downloadCloseBook);
+$('#btn-yayoi').addEventListener('click',downloadYayoi);
 $('#btn-reload').addEventListener('click',load);
 $('#btn-connect').addEventListener('click',connect);
 
