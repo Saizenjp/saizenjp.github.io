@@ -197,17 +197,26 @@
   // ── B2B(메리트↔사이젠 선계약) 정산 ──────────────────────────────────────
   //  ⚠ 현장 추가요금(추가라운드·미니바 등)과 별개. settle_merit·exec_stats 가 같은 식.
   //  숙소별 1인1박 단가. 미등록(빈값·미매칭)=0 → 호출부가 '단가 미등록' 경고/기본값 처리.
-  function accomRate(accom) {
+  //  2027 입국(dep ≥ 2027-01-01)부터 시즈노야도·쿠쥬 프라이빗 타운은 메리트투어에 1인1박 1,000엔을 두지 않고 지상비 전액을 송금한다(Min 2026-12-01):
+  //   시즈노야도 본관 17,000 · 별채 19,000(엠클릭 룸타입 「별채」 = roomTypeAnnex) · 쿠주 15,000. 송영비는 6,000 그대로(전액). 2026 입국·다른 숙소는 종전.
+  //   ⚠ 같은 식이 SQL 에도 있다 — settle_report(B2B 참고)·exec_stats. 단가를 바꾸면 그 둘도 같이(SQL 200).
+  function accomRate(accom, dep, roomType) {
     var s = String(accom == null ? '' : accom);
-    if (/쿠주|久住|구주|장기숙박|별장전용/.test(s)) return 14000;
+    var y27 = String(dep == null ? '' : dep).slice(0, 10) >= '2027-01-01';
+    if (/쿠주|久住|구주|장기숙박|별장전용/.test(s)) return y27 ? 15000 : 14000;
     if (/간지/.test(s)) return 16000;
-    if (/시즈|료칸/.test(s)) return 16000;
+    if (/시즈|료칸/.test(s)) return y27 ? (roomTypeAnnex(roomType, dep) ? 19000 : 17000) : 16000;
     if (/야마나미|돔하우스|별장|소보|아소/.test(s)) return 14000;
     return 0;
   }
+  //  전액 송금 대상인가(2027 입국의 시즈노야도·쿠주) — 정산표에 표시를 붙이는 데 쓴다.
+  function b2bFullRemit(accom, dep) {
+    var s = String(accom == null ? '' : accom);
+    return String(dep == null ? '' : dep).slice(0, 10) >= '2027-01-01' && /쿠주|久住|구주|장기숙박|별장전용|시즈|료칸/.test(s);
+  }
   // 숙박비 = 인원×박수×단가 / 송영비 = 인원×6,000. {rate,lodge,transport,total}.
-  function b2bFees(pax, nights, accom) {
-    var p = Number(pax) || 0, n = Number(nights) || 0, rate = accomRate(accom);
+  function b2bFees(pax, nights, accom, dep, roomType) {
+    var p = Number(pax) || 0, n = Number(nights) || 0, rate = accomRate(accom, dep, roomType);
     var lodge = p * n * rate, transport = p * 6000;
     return { rate: rate, lodge: lodge, transport: transport, total: lodge + transport };
   }
@@ -2576,6 +2585,7 @@
     overlaps: overlaps,
     nightsBetween: nightsBetween,
     accomRate: accomRate,
+    b2bFullRemit: b2bFullRemit,
     b2bFees: b2bFees,
     accomFromProduct: accomFromProduct,
     saleTypeFromProduct: saleTypeFromProduct,

@@ -217,7 +217,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=43.9">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.0">
 </head>
 <body data-so-area="frontdesk">
 <div class="topbar so-bar">
@@ -266,8 +266,8 @@
 </main>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=84"></script>
-<script src="../assets/saizen-ops.js?v=43.9"></script>
+<script src="../assets/saizen-core.js?v=85"></script>
+<script src="../assets/saizen-ops.js?v=44.0"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null;
@@ -1051,7 +1051,7 @@ async function addPaymentFD(t,btn){
 //   収入印紙 판정에 **현금 수령액**이 필요해 payments 를 그때 읽는다(목록엔 합계만 있다).
 async function openReceiptFD(t){
   if(!window.__so_receipt){ toast(tx('rcLoadFail'),'err'); return; }
-  let paid=Math.round(Number(t.paid)||0), cash=0, unk=false;
+  let paid=Math.round(Number(t.paid)||0), cash=0, unk=false, TB=null;
   try{
     const {data:fs,error:fe}=await supa.from('folios').select('id').eq('event_seq',t.seq); if(fe) throw fe;
     const ids=(fs||[]).map(f=>f.id);
@@ -1060,9 +1060,12 @@ async function openReceiptFD(t){
       const live=(ps||[]).filter(p=>!p.voided);
       paid=Math.round(live.reduce((s,p)=>s+Number(p.amount||0),0));
       cash=Math.round(live.filter(p=>p.method==='현금').reduce((s,p)=>s+Number(p.amount||0),0));
+      //  세율별 내역(적격간이청구서 — Min 2026-12-01 「프론트에서도 세율별로」): 정산 화면과 같은 SZCore.taxByRate. 팀의 모든 계산서 청구를 합친 것이라
+      //  받은 금액이 그 합계와 같을 때만 세율별로 찍히고(공용 __so_receipt 판정), 다르면 종전처럼 한 줄. 청구를 못 읽으면 내역 없이 발행.
+      try{ const {data:cs,error:ce}=await supa.from('charges').select('*').in('folio_id',ids); if(!ce && window.SZCore && SZCore.taxByRate) TB=SZCore.taxByRate((cs||[]).filter(c=>!c.voided)); }catch(_){}
     }
   }catch(e){ unk=true; toast(tx('rcLoadFail'),'warn'); }   // 합계(t.paid)로라도 진행 — 발행 자체는 막지 않는다
-  __so_receipt({ tag:t.tag||t.tagOrig||'', repName:t.rep||'', no:t.no!=null?t.no:t.seq, paid, cash, payUnknown:unk });
+  __so_receipt(Object.assign({ tag:t.tag||t.tagOrig||'', repName:t.rep||'', no:t.no!=null?t.no:t.seq, paid, cash, payUnknown:unk }, TB?{buckets:TB.buckets, grand:TB.gross}:{}));
 }
 // ── 당일 골프 손님(워크인) 접수 ─────────────────────────────────────────
 //  Min 확인: 워크인은 전부 골프를 치러 오는 손님이다(밥만 먹고 가는 손님은 없다).
