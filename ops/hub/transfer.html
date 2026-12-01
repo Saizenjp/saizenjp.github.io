@@ -866,7 +866,7 @@ function trAccomGroups(rows, saved, o){
   const used=new Set();
   const body=ks.map(k=>{
     const rs=m[k], pax=rs.reduce((t,r)=>t+r.pax,0);
-    const sv=saved.filter((d,i)=>{ const hit=destIs(d.dest,k)||(ks.length===1&&!String(d.dest||'').trim()); if(hit) used.add(i); return hit; });
+    const sv=saved.filter((d,i)=>{ const blank=!String(d.dest||'').trim(); const hit=destIs(d.dest,k)||(blank&&ks.length===1&&o.blankOk!==false); if(hit) used.add(i); return hit; });
     return `<div class="ag">${leftBox(o.label(k),pax,rs.length,sv)}<div class="tw">${o.right(rs)}</div></div>`;
   }).join('');
   const rest=saved.filter((d,i)=>!used.has(i)).map(d=>`<div class="dp">
@@ -874,7 +874,7 @@ function trAccomGroups(rows, saved, o){
       <span>車両 <i>차량</i></span>${d.vehicle?filled(d.vehicle):'<em class="v"></em>'}
       <span>ドライバー <i>기사</i></span>${d.driver?filled(d.driver):'<em class="dr"></em>'}
       <span>出発 <i>출발</i></span>${d.depart?filled(d.depart):'<em class="s"></em>'}</div>`).join('');
-  return rest+body;
+  return (o.strict?'':rest)+body;   // strict = 다른 숙소 배차 줄은 이 장에 찍지 않는다(미팅 명단표는 숙소마다 장이 따로)
 }
 // 왼쪽 칸 CSS — 두 인쇄물이 같이 쓴다(--fs 는 각 장의 글자배율)
 const TR_AG_CSS=`
@@ -1139,14 +1139,17 @@ function printMeet(){
   const SHORT={'간지호텔':'ガンジー','야마나미리조트':'やまなみ','구주고원CC':'九重高原'};
   const shortJa=a=>SHORT[String(a||'').trim()]||accomJa(a);
 
-  // ── 장 나누기: 도착·출발 = 便마다 / 체류중 = 숙소마다 ──
+  // ── 장 나누기: 도착·출발 = 便 × 숙소마다(Min 2026-12-01 「숙소별로 장 나누는 방식」) / 체류중 = 숙소마다 ──
+  //   한 장 = 한 숙소라 인원이 많은 날도 단이 적고 글씨가 크다. 배차(dispRows)는 便 단위로 저장돼 있어 키는 便 그대로(accom 은 고르기만).
   const PAGES=[];
   ['in','out'].forEach(dir=>{
     const m={};
-    vis.filter(r=>r.dir===dir).forEach(r=>{ const k=(r.early?'E|':'')+(r.flight||'-')+'|'+(r.time||'');
-      (m[k]=m[k]||{dir, early:!!r.early, flight:r.flight||'', time:r.time||'', rows:[]}).rows.push(r); });
-    Object.values(m).sort((a,b)=>tmv(a.time)-tmv(b.time)).forEach(g=>PAGES.push(g));
+    vis.filter(r=>r.dir===dir).forEach(r=>{ const k=(r.early?'E|':'')+(r.flight||'-')+'|'+(r.time||'')+'|'+(r.accom||'');
+      (m[k]=m[k]||{dir, early:!!r.early, flight:r.flight||'', time:r.time||'', accom:r.accom||'', rows:[]}).rows.push(r); });
+    Object.values(m).sort((a,b)=>tmv(a.time)-tmv(b.time)||String(a.flight).localeCompare(String(b.flight))||accomOrd(a.accom)-accomOrd(b.accom)).forEach(g=>PAGES.push(g));
   });
+  //  같은 便의 전체 인원(장 머리에 「便 전체」로 함께 적는다)
+  const FLPAX={}; PAGES.forEach(p=>{ if(p.dir==='stay') return; const k=p.dir+'|'+p.flight+'|'+p.time+'|'+(p.early?1:0); FLPAX[k]=(FLPAX[k]||0)+p.rows.reduce((t,r)=>t+r.pax,0); });
   { const m={};
     vis.filter(r=>r.dir==='stay').forEach(r=>{ if(m['x'+r.seq]) return; m['x'+r.seq]=r; });
     const byAc={};
@@ -1196,10 +1199,11 @@ function printMeet(){
         <div class="dir">${esc(dirBig(p))}</div>
         <div class="place">${esc(placeLabel(p)[0])}<i>${esc(placeLabel(p)[1])}</i></div>
         <div class="date">${mdw(DATE)}</div>
-        <div class="pax"><b>${pax}</b>名<span>${rows.length}チーム</span></div>
+        <div class="pax"><b>${pax}</b>名<span>${rows.length}チーム</span>${p.dir!=='stay'&&FLPAX[p.dir+'|'+p.flight+'|'+p.time+'|'+(p.early?1:0)]!==pax?`<span class="all">便全体 ${FLPAX[p.dir+'|'+p.flight+'|'+p.time+'|'+(p.early?1:0)]}名</span>`:''}</div>
         <div class="fl">${esc(flightLine(p))}</div>
       </div>
-      <div class="box">${trAccomGroups(rows, dispRows(p), {shortJa,
+      <div class="box">${trAccomGroups(rows, dispRows(p), {shortJa, strict:true,
+        blankOk:p.dir==='stay'||PAGES.filter(q=>q.dir===p.dir&&q.flight===p.flight&&q.time===p.time&&q.early===p.early).length===1,
         label:k=>k?`<b style="color:${accomColor(k)}">${esc(shortJa(k))}</b>`:'—',
         right:rs=>`<div class="cols">${rs.map(r=>teamBlock(r,p.dir)).join('')}</div>`})}</div>
     </div>`;
@@ -1224,6 +1228,7 @@ function printMeet(){
   .hd .pax{font-size:11pt;font-weight:700}
   .hd .pax b{font-size:21pt;font-weight:800;font-family:Consolas,'SZJpMono',monospace}
   .hd .pax span{font-size:10pt;color:#444;margin-left:4px}
+  .hd .pax span.all{margin-left:3mm;padding:0.3mm 1.6mm;border:0.6pt solid #777;border-radius:2mm;font-weight:700}
   .hd .fl{margin-left:auto;font-size:14pt;font-weight:800;font-family:Consolas,'SZJpMono',monospace}
   /* column-fill:auto 는 높이를 정해 줘야 나뉜다 → balance 로 두어 단 수만큼 고르게 흐르게 한다 */
   .cols{column-count:var(--cols);column-gap:4mm;column-fill:balance;padding:calc(1.6mm * var(--fs)) 2mm 0}
