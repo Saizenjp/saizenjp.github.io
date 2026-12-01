@@ -89,6 +89,7 @@
   .card.feature .req{display:inline-block;margin-bottom:6px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--accent);border-radius:4px;padding:2px 8px}
   .card.feature .go{font-size:12.5px}
   /* 메뉴 정리(개인) — 마스터가 열어 준 카드 중 안 쓰는 것을 내 홈에서만 숨긴다(권한은 그대로 · 이 기기에 저장) */
+  .group.gflash > h3{background:var(--accentSoft);border-radius:6px;transition:background .3s}   /* 묶음 바로가기로 온 묶음을 잠깐 표시 */
   .hm-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px;font-size:12px;color:var(--muted)}
   .hm-bar button{border:1px solid var(--border2);background:var(--surface);color:var(--text2);font-weight:700;border-radius:6px;padding:4px 12px;cursor:pointer;font-family:inherit;font-size:12px}
   .hm-bar button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -842,7 +843,8 @@
       var h=g.querySelector('h3'), src=h.querySelector('span')||h, lab=src.cloneNode(true);
       [].forEach.call(lab.querySelectorAll('rt,rp'),function(x){ x.remove(); });
       var a=document.createElement('a'); a.href='#'+g.id; a.textContent=(lab.textContent||'').trim(); a.dataset.g=g.id;
-      a.addEventListener('click',function(e){ e.preventDefault(); g.scrollIntoView({behavior:'smooth',block:'start'}); });
+      a.addEventListener('click',function(e){ e.preventDefault(); __gnavPick=g.id; g.scrollIntoView({behavior:'smooth',block:'start'}); markGroupNav();
+        g.classList.remove('gflash'); void g.offsetWidth; g.classList.add('gflash'); setTimeout(function(){ g.classList.remove('gflash'); },1300); });   // 더 내려갈 수 없는 맨 아래 묶음도 「여기」라고 잠깐 표시
       nav.appendChild(a);
     });
     layoutGroupNav(); markGroupNav();
@@ -861,10 +863,16 @@
   }
   var __gnavR=0; window.addEventListener('resize',function(){ clearTimeout(__gnavR); __gnavR=setTimeout(function(){ layoutGroupNav(); markGroupNav(); },120); });
   // 지금 보이는 묶음에 표시(스크롤 위치 기준) — 칩 줄은 표시된 칩이 보이게 옆으로 맞춘다
+  //  누른 묶음(__gnavPick)은 그대로 표시한다 — 맨 아래 묶음(경영·관리)은 더 내려갈 자리가 없어 스크롤 위치로는 그 위 묶음이 표시돼 「눌리지 않는 것」처럼 보였다(Min 2026-12-01).
+  //  사람이 직접 스크롤(휠·터치·키)하면 다시 위치 기준으로. 맨 아래까지 내려왔으면 화면에 보이는 마지막 묶음.
+  var __gnavPick=null;
+  ['wheel','touchmove','keydown'].forEach(function(ev){ window.addEventListener(ev,function(){ __gnavPick=null; },{passive:true}); });
   function markGroupNav(){
     var nav=document.getElementById('gnav'); if(!nav||nav.hidden) return;
     var cur=null, y=window.innerHeight*0.3;
-    [].forEach.call(nav.querySelectorAll('a'),function(a){ var g=document.getElementById(a.dataset.g); if(g && g.getBoundingClientRect().top<=y) cur=a; });
+    var bottom=(window.innerHeight+window.scrollY)>=document.documentElement.scrollHeight-4;
+    [].forEach.call(nav.querySelectorAll('a'),function(a){ var g=document.getElementById(a.dataset.g); if(!g) return; var t=g.getBoundingClientRect().top; if(t<=y || (bottom && t<window.innerHeight*0.85)) cur=a; });
+    if(__gnavPick){ var pk=nav.querySelector('a[data-g="'+__gnavPick+'"]'); if(pk) cur=pk; }
     if(!cur) cur=nav.querySelector('a');
     [].forEach.call(nav.querySelectorAll('a'),function(a){ a.classList.toggle('on',a===cur); });
     if(cur && nav.scrollWidth>nav.clientWidth){ var l=cur.offsetLeft-nav.clientWidth/2+cur.offsetWidth/2; nav.scrollLeft=Math.max(0,l); }
