@@ -205,7 +205,8 @@
     var y27 = String(dep == null ? '' : dep).slice(0, 10) >= '2027-01-01';
     if (/쿠주|久住|구주|장기숙박|별장전용/.test(s)) return y27 ? 15000 : 14000;
     if (/간지/.test(s)) return 16000;
-    if (/시즈|료칸/.test(s)) return y27 ? (roomTypeAnnex(roomType, dep) ? 19000 : 17000) : 16000;
+    //  별채·본관이 같이 적힌 팀(개인별 룸타입은 파일에 없다) = 절반씩 → 1인 평균 18,000(Min 2026-12-01 「권장안대로」)
+    if (/시즈|료칸/.test(s)) return y27 ? (roomTypeAnnex(roomType, dep) ? (/본관|本館/.test(String(roomType == null ? '' : roomType)) ? 18000 : 19000) : 17000) : 16000;
     if (/야마나미|돔하우스|별장|소보|아소/.test(s)) return 14000;
     return 0;
   }
@@ -214,11 +215,38 @@
     var s = String(accom == null ? '' : accom);
     return String(dep == null ? '' : dep).slice(0, 10) >= '2027-01-01' && /쿠주|久住|구주|장기숙박|별장전용|시즈|료칸/.test(s);
   }
-  // 숙박비 = 인원×박수×단가 / 송영비 = 인원×6,000. {rate,lodge,transport,total}.
-  function b2bFees(pax, nights, accom, dep, roomType) {
+  // 복합 상품의 시설별 박수 — 엠클릭 「현지 비고」에 「야마나미 10박, 시즈노야도 3박, 야마나미 15박」처럼 적는다(Min 2026-12-01).
+  //  시설 낱말 → 단가표의 숙소 이름. 같은 식이 SQL b2b_lodge(SQL 202)에 있다 — 고치면 둘 다.
+  var B2B_SEG_RE = /(야마나미|やまなみ|山並|시즈노야도|시즈|志津|료칸|쿠주|쿠쥬|구주|久住|간지|ガンジー|돔하우스|소보|아소)[^0-9,，、\/]*(\d+)\s*(?:박|泊)/g;
+  function b2bSegments(remark) {
+    var out = [], m, s = String(remark == null ? '' : remark);
+    B2B_SEG_RE.lastIndex = 0;
+    while ((m = B2B_SEG_RE.exec(s))) {
+      var k = m[1], a = /쿠주|쿠쥬|구주|久住/.test(k) ? '쿠주힐즈' : /시즈|志津|료칸/.test(k) ? '시즈노야도 료칸' : /간지|ガンジー/.test(k) ? '간지호텔' : '야마나미리조트';
+      out.push({ accom: a, nights: parseInt(m[2], 10) });
+    }
+    return out;
+  }
+  // 숙박비 = 인원×박수×단가 / 송영비 = 인원×6,000. {rate,lodge,transport,total,segs,check,full}.
+  //  opt.remark(현지 비고)에 시설별 박수가 있고 그 합이 체류 박수와 같으면 시설별 단가로 나눠 계산(rate=0 · segs=나눔).
+  //  check: '' · 'segSum'(나눔 합이 박수와 다름 → 팀 단가) · 'combo'(상품명에 「+」가 있는데 나눔이 없음 → 팀 단가). 정산표가 「확인 필요」로 보인다.
+  function b2bFees(pax, nights, accom, dep, roomType, opt) {
     var p = Number(pax) || 0, n = Number(nights) || 0, rate = accomRate(accom, dep, roomType);
-    var lodge = p * n * rate, transport = p * 6000;
-    return { rate: rate, lodge: lodge, transport: transport, total: lodge + transport };
+    //  나눔·「확인 필요」는 2027 입국부터(2026 이전 정산은 지금처럼 — Min 2026-12-01 「올해는 지금처럼」)
+    var y27 = String(dep == null ? '' : dep).slice(0, 10) >= '2027-01-01';
+    var segs = y27 ? b2bSegments(opt && opt.remark) : [], check = '', lodge, full = b2bFullRemit(accom, dep);
+    var sum = segs.reduce(function (a, x) { return a + x.nights; }, 0);
+    if (segs.length && sum === n) {
+      lodge = segs.reduce(function (a, x) { return a + p * x.nights * accomRate(x.accom, dep, roomType); }, 0);
+      full = segs.some(function (x) { return b2bFullRemit(x.accom, dep); });
+      rate = 0;
+    } else {
+      if (segs.length) check = 'segSum';
+      else if (y27 && /\+/.test(String(opt && opt.product || ''))) check = 'combo';
+      segs = null; lodge = p * n * rate;
+    }
+    var transport = p * 6000;
+    return { rate: rate, lodge: lodge, transport: transport, total: lodge + transport, segs: segs, check: check, full: full };
   }
   // 상품명 → 숙박지(canonical accom). ⚠ 판정 순서 중요:
   //  "야마나미CC"는 골프장(코스)이라 거의 모든 상품명에 들어감. 숙박지는 별개이므로
@@ -2702,6 +2730,7 @@
     nightsBetween: nightsBetween,
     accomRate: accomRate,
     b2bFullRemit: b2bFullRemit,
+    b2bSegments: b2bSegments,
     b2bFees: b2bFees,
     accomFromProduct: accomFromProduct,
     saleTypeFromProduct: saleTypeFromProduct,

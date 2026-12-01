@@ -25,10 +25,12 @@ test('accomRate: 숙소별 단가', () => {
 
 test('b2bFees: 숙박비 + 송영비', () => {
   // 4명 × 2박 × 16000 = 128000 / 송영 4×6000=24000 / 합 152000
+  //  (segs·check·full 은 2027 나눔용 — 여기서는 금액 4칸만 본다)
+  const amt = x => ({ rate: x.rate, lodge: x.lodge, transport: x.transport, total: x.total });
   const f = SZ.b2bFees(4, 2, '간지호텔');
-  assert.deepEqual(f, { rate: 16000, lodge: 128000, transport: 24000, total: 152000 });
+  assert.deepEqual(amt(f), { rate: 16000, lodge: 128000, transport: 24000, total: 152000 });
   // 단가 미등록이면 숙박비 0, 송영비만
-  assert.deepEqual(SZ.b2bFees(2, 3, ''), { rate: 0, lodge: 0, transport: 12000, total: 12000 });
+  assert.deepEqual(amt(SZ.b2bFees(2, 3, '')), { rate: 0, lodge: 0, transport: 12000, total: 12000 });
   // 방어: 빈 인원/박수
   assert.equal(SZ.b2bFees(0, 5, '시즈노야도 료칸').total, 0);
 });
