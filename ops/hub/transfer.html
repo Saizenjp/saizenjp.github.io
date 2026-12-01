@@ -847,6 +847,54 @@ function dirShort(d){ const ja=lang()==='ja', en=lang()==='en';
   if(d==='stay') return ja?'滞在':(en?'STAY':'체류');
   return d==='in'?(ja?'到着':(en?'IN':'도착')):(ja?'出発':(en?'OUT':'출발')); }
 
+// ── 송영표·미팅 명단표 공통: 便(또는 체류 묶음) 안을 숙소별 칸으로(Min 2026-12-01) ──
+//   「명단과 숙소가 나눠져 있어서 보기 힘들다 — 명단 왼쪽에 숙소·인원, 차량·기사도 왼쪽으로, 눈이 위아래로 오가지 않게」.
+//   왼쪽 = 숙소명·인원·팀 수·車両·ドライバー·出発, 오른쪽 = 그 숙소 명단(o.right). 입력된 배차는 행선지(dest)가 그 숙소인 줄을 그 칸에
+//   찍는다(여러 대면 아래로). 행선지를 비운 배차는 숙소가 하나뿐일 때만 그 칸 — 아니면 칸들 위에 한 줄(.dp).
+function trAccomGroups(rows, saved, o){
+  const filled=v=>`<em class="w">${esc(v)}</em>`;
+  const destIs=(dest,k)=>{ const s=String(dest||'').trim(); if(!s||!k) return false;
+    const c=[k,o.shortJa(k),accomJa(k)].map(x=>String(x||'').trim()).filter(Boolean);
+    return c.some(x=>x===s||x.indexOf(s)>=0||s.indexOf(x)>=0); };
+  const fld=(ja,ko,v,cls)=>`<div class="lfr"><span>${ja} <i>${ko}</i></span>${v?filled(v):`<em class="${cls}"></em>`}</div>`;
+  const leftBox=(label,pax,teams,sv)=>`<div class="lf"><div class="nm">${label}</div><div class="ct"><u>${pax}</u>名<small>${teams}チーム</small></div>`
+    + (sv&&sv.length?sv:[{}]).map((d,i)=>`<div class="veh${i?' more':''}">${fld('車両','차량',d.vehicle,'v')}${fld('ドライバー','기사',d.driver,'dr')}${fld('出発','출발',d.depart,'s')}</div>`).join('')
+    + `</div>`;
+  saved=saved||[];
+  const m={}; (rows||[]).forEach(r=>{ const k=r.accom||''; (m[k]=m[k]||[]).push(r); });
+  const ks=Object.keys(m).sort((a,b)=>accomOrd(a)-accomOrd(b));
+  const used=new Set();
+  const body=ks.map(k=>{
+    const rs=m[k], pax=rs.reduce((t,r)=>t+r.pax,0);
+    const sv=saved.filter((d,i)=>{ const hit=destIs(d.dest,k)||(ks.length===1&&!String(d.dest||'').trim()); if(hit) used.add(i); return hit; });
+    return `<div class="ag">${leftBox(o.label(k),pax,rs.length,sv)}<div class="tw">${o.right(rs)}</div></div>`;
+  }).join('');
+  const rest=saved.filter((d,i)=>!used.has(i)).map(d=>`<div class="dp">
+      <span class="to">${d.dest?esc(d.dest):'&nbsp;'}</span>
+      <span>車両 <i>차량</i></span>${d.vehicle?filled(d.vehicle):'<em class="v"></em>'}
+      <span>ドライバー <i>기사</i></span>${d.driver?filled(d.driver):'<em class="dr"></em>'}
+      <span>出発 <i>출발</i></span>${d.depart?filled(d.depart):'<em class="s"></em>'}</div>`).join('');
+  return rest+body;
+}
+// 왼쪽 칸 CSS — 두 인쇄물이 같이 쓴다(--fs 는 각 장의 글자배율)
+const TR_AG_CSS=`
+  .ag{display:grid;grid-template-columns:44mm 1fr;border-bottom:0.6pt solid #111;break-inside:auto}
+  .ag .lf{border-right:0.6pt solid #111;background:#f4f4f4;padding:calc(1.2mm * var(--fs)) 2mm;display:flex;flex-direction:column;gap:calc(0.8mm * var(--fs))}
+  .ag .lf .nm{font-size:calc(13pt * var(--fs));font-weight:800;line-height:1.15}
+  .ag .lf .nm b{font-size:inherit}
+  .ag .lf .ct{font-size:calc(9pt * var(--fs));font-weight:700;display:flex;align-items:baseline;gap:1.5mm}
+  .ag .lf .ct u{text-decoration:none;font-family:Consolas,'SZJpMono',monospace;font-weight:800;font-size:calc(17pt * var(--fs));line-height:1}
+  .ag .lf .ct small{font-size:calc(9pt * var(--fs));font-weight:700;color:#333;margin-left:auto}
+  .ag .lf .veh{display:flex;flex-direction:column;gap:calc(0.6mm * var(--fs))}
+  .ag .lf .veh.more{border-top:0.5pt dotted #777;padding-top:calc(0.8mm * var(--fs))}
+  .ag .lf .lfr{display:flex;align-items:flex-end;gap:1.2mm}
+  .ag .lf .lfr span{flex:0 0 auto;font-size:calc(7.5pt * var(--fs));font-weight:700;white-space:nowrap}
+  .ag .lf .lfr span i{font-style:normal;font-weight:600;color:#555;font-size:calc(6pt * var(--fs))}
+  .ag .lf .lfr em{flex:1;border-bottom:0.8pt solid #111;height:calc(4.6mm * var(--fs));min-width:0}
+  .ag .lf .lfr em.w{border-bottom:none;height:auto;font-style:normal;font-weight:800;font-size:calc(9.5pt * var(--fs));
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ag .tw{min-width:0}`;
+
 // ── 인쇄 ①: 기사·배차용 운행표(Min 2026-08, 현장 「来場者状況」 3장 대조 후 재구성) ──
 //   담는 정보는 현장 종이와 같다(便·시각·인원·대표자·Group·반대쪽 날짜·숙소·車両·ドライバー).
 //   다르게 한 곳 = **사람이 손으로 계산해 적던 것을 시스템이 대신 낸다**:
@@ -865,37 +913,8 @@ function printSheet(){
   const md=v=>{ const d=pd(v); return d?`${d.getMonth()+1}/${d.getDate()}`:''; };   // 귀국일 표기용
   //  배차 — **시스템에 입력한 대로** 찍는다(Min 2026-08). 입력이 없으면 숙소별 빈칸.
   const filled=v=>`<em class="w">${esc(v)}</em>`;
-  //  숙소별 묶음(Min 2026-12-01 「명단과 숙소가 나눠져 있어서 보기 힘들다 — 명단 왼쪽에 숙소·인원, 차량·기사도 왼쪽으로」).
-  //   便 안에서 숙소마다 한 칸: 왼쪽 = 숙소명·인원·팀 수·車両·ドライバー·出発, 오른쪽 = 그 숙소 팀 명단.
-  //   눈이 위(배차줄)와 아래(명단)를 오가지 않고 한 줄에서 끝난다. 입력된 배차는 행선지(dest)가 그 숙소인 줄을 그 칸에 찍는다
-  //   (행선지를 비운 배차는 숙소가 하나뿐일 때만 그 칸 — 아니면 예전처럼 便 머리 아래 한 줄).
-  const destIs=(dest,k)=>{ const s=String(dest||'').trim(); if(!s||!k) return false;
-    const c=[k,shortJa(k),accomJa(k)].map(x=>String(x||'').trim()).filter(Boolean);
-    return c.some(x=>x===s||x.indexOf(s)>=0||s.indexOf(x)>=0); };
-  const leftBox=(label,pax,teams,saved)=>{
-    const fld=(ja,ko,v,cls)=>`<div class="lfr"><span>${ja} <i>${ko}</i></span>${v?filled(v):`<em class="${cls}"></em>`}</div>`;
-    const sets=saved&&saved.length?saved:[{}];
-    return `<div class="lf"><div class="nm">${label}</div><div class="ct"><u>${pax}</u>名<small>${teams}チーム</small></div>`
-      + sets.map((d,i)=>`<div class="veh${i?' more':''}">${fld('車両','차량',d.vehicle,'v')}${fld('ドライバー','기사',d.driver,'dr')}${fld('出発','출발',d.depart,'s')}</div>`).join('')
-      + `</div>`;
-  };
-  const groupsFor=(rows,g,labelOf)=>{
-    const saved=g?dispRows(g):[];
-    const m={}; (rows||[]).forEach(r=>{ const k=r.accom||''; (m[k]=m[k]||[]).push(r); });
-    const ks=Object.keys(m).sort((a,b)=>accomOrd(a)-accomOrd(b));
-    const used=new Set();
-    const body=ks.map(k=>{
-      const rs=m[k], pax=rs.reduce((t,r)=>t+r.pax,0);
-      const sv=saved.filter((d,i)=>{ const hit=destIs(d.dest,k)||(ks.length===1&&!String(d.dest||'').trim()); if(hit) used.add(i); return hit; });
-      return `<div class="ag">${leftBox(labelOf?labelOf(k):(k?acHTML(k):'—'),pax,rs.length,sv)}<div class="tw">${teamRows(rs)}</div></div>`;
-    }).join('');
-    const rest=saved.filter((d,i)=>!used.has(i)).map(d=>`<div class="dp">
-          <span class="to">${d.dest?esc(d.dest):'&nbsp;'}</span>
-          <span>車両 <i>차량</i></span>${d.vehicle?filled(d.vehicle):'<em class="v"></em>'}
-          <span>ドライバー <i>기사</i></span>${d.driver?filled(d.driver):'<em class="dr"></em>'}
-          <span>出発 <i>출발</i></span>${d.depart?filled(d.depart):'<em class="s"></em>'}</div>`).join('');
-    return rest+body+`<div class="dp note"><span>特記 <i>특이사항</i></span><em class="sp"></em></div>`;
-  };
+  const groupsFor=(rows,g)=>trAccomGroups(rows, g?dispRows(g):[], {shortJa, label:k=>k?acHTML(k):'—', right:teamRows})
+    + `<div class="dp note"><span>特記 <i>특이사항</i></span><em class="sp"></em></div>`;
 
   // 체류중은 왕복 한 줄(⇔) — 화면은 아침·저녁 두 다리로 나누지만 종이는 팀당 한 줄이다
   const stayBy={};
@@ -1023,24 +1042,7 @@ function printSheet(){
   /* 시스템에 입력된 값 — 손기입 줄 대신 글자로 찍는다 */
   .dp em.w{flex:1.3;border-bottom:none;height:auto;font-style:normal;font-weight:800;
     font-size:calc(9.5pt * var(--fs));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* 숙소별 묶음 — 왼쪽 칸(숙소·인원·차량·기사·출발) + 오른쪽 명단 */
-  .ag{display:grid;grid-template-columns:44mm 1fr;border-bottom:0.6pt solid #111;break-inside:auto}
-  .ag .lf{border-right:0.6pt solid #111;background:#f4f4f4;padding:calc(1.2mm * var(--fs)) 2mm;display:flex;flex-direction:column;gap:calc(0.8mm * var(--fs))}
-  .ag .lf .nm{font-size:calc(13pt * var(--fs));font-weight:800;line-height:1.15}
-  .ag .lf .nm b{font-size:inherit}
-  .ag .lf .nm .cs{font-size:calc(8.5pt * var(--fs));font-weight:700;color:#333}
-  .ag .lf .ct{font-size:calc(9pt * var(--fs));font-weight:700;display:flex;align-items:baseline;gap:1.5mm}
-  .ag .lf .ct u{text-decoration:none;font-family:Consolas,'SZJpMono',monospace;font-weight:800;font-size:calc(17pt * var(--fs));line-height:1}
-  .ag .lf .ct small{font-size:calc(9pt * var(--fs));font-weight:700;color:#333;margin-left:auto}
-  .ag .lf .veh{display:flex;flex-direction:column;gap:calc(0.6mm * var(--fs))}
-  .ag .lf .veh.more{border-top:0.5pt dotted #777;padding-top:calc(0.8mm * var(--fs))}
-  .ag .lf .lfr{display:flex;align-items:flex-end;gap:1.2mm}
-  .ag .lf .lfr span{flex:0 0 auto;font-size:calc(7.5pt * var(--fs));font-weight:700;white-space:nowrap}
-  .ag .lf .lfr span i{font-style:normal;font-weight:600;color:#555;font-size:calc(6pt * var(--fs))}
-  .ag .lf .lfr em{flex:1;border-bottom:0.8pt solid #111;height:calc(4.6mm * var(--fs));min-width:0}
-  .ag .lf .lfr em.w{border-bottom:none;height:auto;font-style:normal;font-weight:800;font-size:calc(9.5pt * var(--fs));
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ag .tw{min-width:0}
+  /* 숙소별 묶음 — 왼쪽 칸(숙소·인원·차량·기사·출발) + 오른쪽 명단 */${TR_AG_CSS}
   .ag .tw .tl .tr:last-child{border-bottom:none}
   .tr{display:flex;align-items:baseline;gap:1.6mm;padding:calc(0.7mm * var(--fs)) 2mm}
   .tl{column-count:var(--tcols,2);column-gap:4mm;column-fill:balance;column-rule:0.5pt solid #999}
@@ -1136,9 +1138,6 @@ function printMeet(){
   const md=v=>{ const d=pd(v); return d?`${d.getMonth()+1}/${d.getDate()}`:''; };
   const SHORT={'간지호텔':'ガンジー','야마나미리조트':'やまなみ','구주고원CC':'九重高原'};
   const shortJa=a=>SHORT[String(a||'').trim()]||accomJa(a);
-  //  팀 머리줄용 최단 약칭(한 단이 좁다) — 색이 이미 숙소를 말하므로 글자는 짧게
-  const TINY={'간지호텔':'ガンジー','쿠주힐즈':'久住','시즈노야도 료칸':'志津','시즈노야도':'志津'};
-  const tinyJa=a=>TINY[String(a||'').trim()]||shortJa(a);
 
   // ── 장 나누기: 도착·출발 = 便마다 / 체류중 = 숙소마다 ──
   const PAGES=[];
@@ -1176,7 +1175,6 @@ function printMeet(){
     const list=rowMembers(r).slice().sort((a,b)=>(a.seq-b.seq)||String(a.kr).localeCompare(String(b.kr)));
     const col=accomColor(r.accom);
     const dayLbl=dir==='out' ? `${md(r.dep)}着` : `${md(r.arr)}帰`;
-    const ac=(r.accom&&r.accom!==YAMANAMI)?`<span class="ac">${esc(tinyJa(r.accom))}</span>`:'';
     //  대표자 행 = 굵게+빨강(다른 이름과 한눈에 구분, Min 2026-08)
     const repNm=String(r.rep||'').trim();
     const rows=list.length
@@ -1186,7 +1184,7 @@ function printMeet(){
       : `<tr><td class="no"></td><td class="kr" colspan="3">${esc(r.rep||'')} <i>(${r.pax}名)</i></td></tr>`;
     return `<div class="tm" style="border-left-color:${col}">
       <div class="tm-h"><b style="color:#1A4D8F">${esc(r.tag)}</b><span class="dy">${esc(dayLbl)}</span>
-        <span class="px">${r.pax}名</span>${ac}</div>
+        <span class="px">${r.pax}名</span></div>
       <table class="pl">${rows}</table></div>`;
   };
 
@@ -1201,7 +1199,9 @@ function printMeet(){
         <div class="pax"><b>${pax}</b>名<span>${rows.length}チーム</span></div>
         <div class="fl">${esc(flightLine(p))}</div>
       </div>
-      <div class="cols">${rows.map(r=>teamBlock(r,p.dir)).join('')}</div>
+      <div class="box">${trAccomGroups(rows, dispRows(p), {shortJa,
+        label:k=>k?`<b style="color:${accomColor(k)}">${esc(shortJa(k))}</b>`:'—',
+        right:rs=>`<div class="cols">${rs.map(r=>teamBlock(r,p.dir)).join('')}</div>`})}</div>
     </div>`;
   }).join('');
 
@@ -1226,7 +1226,12 @@ function printMeet(){
   .hd .pax span{font-size:10pt;color:#444;margin-left:4px}
   .hd .fl{margin-left:auto;font-size:14pt;font-weight:800;font-family:Consolas,'SZJpMono',monospace}
   /* column-fill:auto 는 높이를 정해 줘야 나뉜다 → balance 로 두어 단 수만큼 고르게 흐르게 한다 */
-  .cols{column-count:var(--cols);column-gap:4mm;column-fill:balance}
+  .cols{column-count:var(--cols);column-gap:4mm;column-fill:balance;padding:calc(1.6mm * var(--fs)) 2mm 0}
+  .box{border:0.9pt solid #111;border-bottom:none}${TR_AG_CSS}
+  .dp{display:flex;align-items:center;gap:2mm;padding:1mm 2.5mm;border-bottom:0.5pt dotted #777;font-size:9pt}
+  .dp span{font-weight:700;white-space:nowrap}.dp span i{font-style:normal;font-size:7pt;color:#555}
+  .dp em{flex:1;border-bottom:0.8pt solid #111;height:4.6mm}.dp em.s{flex:0 0 18mm}
+  .dp em.w{border-bottom:none;height:auto;font-style:normal;font-weight:800}
   .tm{break-inside:avoid;page-break-inside:avoid;border:0.7pt solid #111;border-left-width:2.6pt;
     margin-bottom:calc(2mm * var(--fs))}
   .tm-h{display:flex;align-items:baseline;gap:1.6mm;background:#f0f0f0;border-bottom:0.7pt solid #111;
@@ -1234,7 +1239,6 @@ function printMeet(){
   .tm-h b{font-size:calc(13pt * var(--fs));font-weight:800;font-family:Consolas,'SZJpMono',monospace}
   .tm-h .dy{font-size:calc(9pt * var(--fs));font-weight:700;color:#333;font-family:Consolas,'SZJpMono',monospace}
   .tm-h .px{margin-left:auto;font-size:calc(9.5pt * var(--fs));font-weight:800}
-  .tm-h .ac{font-size:calc(9pt * var(--fs));font-weight:800}
   table.pl{width:100%;border-collapse:collapse;table-layout:fixed}
   table.pl td{border-top:0.5pt solid #bbb;padding:calc(0.7mm * var(--fs)) 0.6mm;
     overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.25}
@@ -1267,7 +1271,7 @@ function printMeet(){
     //   측정 당시의 높이와 실제 인쇄 시 폰트가 확정된 뒤의 높이가 달라지기 때문(컴퓨터마다 로컬
     //   폰트 매칭 속도가 다르다). document.fonts.ready 이후에만 계산하고, 그래도 남는 오차를
     //   대비해 한도에 3% 여유를 둔다. 이분탐색 반복도 12→9로 줄여 인원 많을 때 랙을 줄인다.
-    var FLOOR=0.6, MAXUP=1.3, COLS=[3,4,5,6], SAFETY=0.97;
+    var FLOOR=0.6, MAXUP=1.3, COLS=[2,3,4,5], SAFETY=0.97;   // 왼쪽 숙소 칸(44mm)만큼 좁아져 한 단 적게(2026-12-01)
     function fit(){
       var mm=(function(){ var d=document.createElement('div');
         d.style.cssText='height:100mm;position:absolute;visibility:hidden';
