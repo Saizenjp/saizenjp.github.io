@@ -362,6 +362,8 @@ document.documentElement.style.setProperty('--z',String(SCALE));
 const MAX_COLS=6;        // 석식 명단 최대 열 수 — 한 페이지에 다 보이게 열을 늘린다(Min 2026-10-26 「1,2 페이지로 넘어가는 게 아니라 한 페이지에」). 7열부터는 이름이 잘린다.
 const FS_MIN=1.5;        // 글자 하한(vh) — 이보다 작아지면 줄을 줄이지 글자를 더 줄이지 않는다(75형 기준 약 1.5cm)
 const SB_URL=localStorage.getItem('saizen_sb_url')||'https://wzfmloivrolpwpiuyhbs.supabase.co';
+//  TV 전용 키(SQL 201, Min 2026-12-01) — 주소의 ?k= 를 이 기기에 기억한다(새로고침·재부팅 뒤에도). 로그인한 직원 브라우저는 키 없이도 받는다.
+const SIGN_KEY=(()=>{ const k=(Q.get('k')||'').trim(); try{ if(k){ localStorage.setItem('saizen_signage_key',k); const u=new URL(location.href); u.searchParams.delete('k'); history.replaceState(null,'',u); } return k||localStorage.getItem('saizen_signage_key')||''; }catch(e){ return k; } })();   // 주소창에서는 키를 지운다(화면 캡처·주소 공유로 새지 않게)
 const SB_KEY=localStorage.getItem('saizen_sb_key')||'sb_publishable_W76Uh3D9gRPjPoxHwl-LYw_dR9BIj6L';   // publishable(공개용) — saizen-ops.js 기본값과 같다
 const VENUE={restaurant:{ko:'레스토랑',ja:'レストラン'},convention:{ko:'컨벤션홀',ja:'コンベンションホール'}};
 const WD_KO=['일','월','화','수','목','금','토'], WD_JA=['日','月','火','水','木','金','土'];
@@ -442,19 +444,20 @@ async function load(){
   try{
     if(!supa) supa=window.supabase.createClient(SB_URL,SB_KEY);
     const rpcName={lobby:'signage_lobby',wall:'signage_lobby',course:'signage_course',office:'signage_office',guide:'signage_guide'}[SCREEN]||'signage_dinner';
-    const {data,error}=await (SCREEN==='guide'?supa.rpc(rpcName):supa.rpc(rpcName,{p_date:date}));   // 안내·광고는 날짜 무관
+    const {data,error}=await (SCREEN==='guide'?supa.rpc(rpcName):supa.rpc(rpcName,{p_date:date,p_key:SIGN_KEY||null}));   // 안내·광고는 날짜 무관
     if(error) throw error;
+    if(data&&data.ok===false&&data.reason==='key'){ const e=new Error('key'); e.signKey=true; throw e; }
     if(!data||data.ok===false) throw new Error((data&&data.reason)||'no data');
     if(SCREEN==='lobby'||SCREEN==='wall'){   // 코스 표는 실패해도 로비·월은 돈다
-      try{ const c=await supa.rpc('signage_course',{p_date:SCREEN==='wall'?courseDate():date}); COURSE=(c.data&&c.data.ok!==false)?c.data:null; }catch(e){ COURSE=null; }
-      if(SCREEN==='lobby'){ try{ const r=await supa.rpc('signage_dinner',{p_date:date}); DINNER=(r.data&&r.data.ok!==false)?r.data:null; }catch(e){ DINNER=null; } }   // 석식 팀 명단(공개 제어 포함)
+      try{ const c=await supa.rpc('signage_course',{p_date:SCREEN==='wall'?courseDate():date,p_key:SIGN_KEY||null}); COURSE=(c.data&&c.data.ok!==false)?c.data:null; }catch(e){ COURSE=null; }
+      if(SCREEN==='lobby'){ try{ const r=await supa.rpc('signage_dinner',{p_date:date,p_key:SIGN_KEY||null}); DINNER=(r.data&&r.data.ok!==false)?r.data:null; }catch(e){ DINNER=null; } }   // 석식 팀 명단(공개 제어 포함)
       try{ const r=await supa.from('outings').select('id,outing_date,kind,title_ko,title_ja,meet_time,meet_place,return_time,capacity,fee,signed,note_ko,note_ja,status').in('outing_date',[date,addDays(date,1)]).neq('status','cancelled').order('outing_date').order('meet_time'); OUT=Array.isArray(r.data)?r.data:[]; }catch(e){ OUT=[]; } }
     DATA=data; setUpd(true);
     if(SCREEN==='lobby') renderLobby(); else if(SCREEN==='wall') renderWall(); else if(SCREEN==='course') renderCourse(); else if(SCREEN==='office') renderOffice(); else if(SCREEN==='guide') renderGuide(); else render();
   }catch(e){
     setUpd(false);
     if(!window.supabase) retrySbLib();   // CDN 라이브러리를 못 받은 상태면 다음 주기 전에 다시 받는다
-    if(!DATA){ const el=$({lobby:'#w-list',wall:'#wm-list',course:'#crs',office:'#kpi',guide:'#p-guide'}[SCREEN]||'#list'); el.innerHTML='<div class="none">데이터를 불러오지 못했습니다<br>データを取得できませんでした</div>'; if(SCREEN==='lobby'){ showPane('p-welcome'); } if(SCREEN==='wall'){ showPane('p-wmeal'); } if(SCREEN==='course'){ showPane('p-course'); } if(SCREEN==='office'){ showPane('p-office'); } if(SCREEN==='dinner'){ showPane('p-dinner'); } if(SCREEN==='guide'){ PANES=['p-guide']; PI=0; showPane('p-guide'); } }
+    if(!DATA){ const el=$({lobby:'#w-list',wall:'#wm-list',course:'#crs',office:'#kpi',guide:'#p-guide'}[SCREEN]||'#list'); el.innerHTML=e&&e.signKey?'<div class="none">등록된 모니터 주소로 열어 주세요 — 관리자에게 키가 붙은 주소를 받으세요<br>登録されたモニターのURLで開いてください(管理者にお問い合わせください)</div>':'<div class="none">데이터를 불러오지 못했습니다<br>データを取得できませんでした</div>'; if(SCREEN==='lobby'){ showPane('p-welcome'); } if(SCREEN==='wall'){ showPane('p-wmeal'); } if(SCREEN==='course'){ showPane('p-course'); } if(SCREEN==='office'){ showPane('p-office'); } if(SCREEN==='dinner'){ showPane('p-dinner'); } if(SCREEN==='guide'){ PANES=['p-guide']; PI=0; showPane('p-guide'); } }
   }
 }
 
