@@ -424,3 +424,4 @@
 - 코드: `SZCore.accomRate`(혼합 18,000) · `b2bSegments` · `b2bFees(…, {remark, product})` → `{segs, check, full}` (테스트 `tests/saizen-core-b2b2027.test.mjs`). 현지정산표 단가 칸에 나눔 내역·「확인 필요」 표시, 엑셀 단가 칸엔 나눔 문자열(일본어).
 - SQL 202(`b2b_rate`·`b2b_lodge`, settle_report·exec_stats 단가식 교체) — 롤백 드라이런: 2026-08~12 B2B 참고 적용 전후 같음 · 2027 은 혼합 팀이 있는 달만 1인 1박 1,000엔씩 줄어듦(혼합 5팀과 일치) · settle_report = exec_stats 매달 같음 · 화면 SZCore 합계와 10개월 일치. 적용은 Min 승인 뒤.
 - 지금 2027 복합 상품 8팀(시즈·쿠주·간지 포함)이 「확인 필요」 대상.
+- SQL 202 적용(Min 「적용해」): 적용 뒤 월별 B2B 참고가 드라이런 값과 같음 · 보고서 = 경영 통계 · 00_VERIFY 202 ✅ · anon 실행 불가.
