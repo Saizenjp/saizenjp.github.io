@@ -1286,6 +1286,15 @@ function awayIds(date, seq, useBoard){
   else (MONTHG[date]||[]).forEach(g=>{ if(String(g.event_seq)!==String(seq)) (g.members||[]).forEach(id=>{ id=String(id); if(mine.has(id)) out.add(id); }); });
   return out;
 }
+//  그날 이 팀의 **이미 있는 조**에 들어가 있는 사람 — 이달 자동 배정이 모자란 자리만 새 조로 만들 때, 이미 조에 있는 사람을 또 넣지 않게.
+//  (2026-11-28 사고: 3명 조가 있던 4명 팀에 1명 조를 새로 만들며 이미 조에 있던 사람을 다시 넣어 같은 날 두 조 · data_audit golf_two_groups)
+function ownPlacedIds(date, seq, useBoard){
+  const out=new Set();
+  const cur=(useBoard!=null) ? !!useBoard : (DATESEL===date && BDATE===date);
+  if(cur) BOARD.forEach(g=>{ if(String(g.seq)===String(seq)) (g.members||[]).forEach(m=>{ if(m&&m.id!=null) out.add(String(m.id)); }); });
+  else (MONTHG[date]||[]).forEach(g=>{ if(String(g.event_seq)===String(seq)) (g.members||[]).forEach(id=>out.add(String(id))); });
+  return out;
+}
 function awayCount(date, seq, useBoard){ return awayIds(date, seq, useBoard).size; }
 function unassignedTeams(date){
   // 선택한 날짜는 화면(BOARD)이 정답이지만, 아직 로드 전이라 비어 있으면 DB 현황을 쓴다
@@ -2849,7 +2858,8 @@ async function _autoAssignMonth(){
         Object.keys(byTeam).forEach(seq=>{
           const cf=carryFor(seq,date);                     // 전날 조 유지(있으면 그 순서)
           const away=awayIds(date,seq);                    // 그날 다른 팀 조에 이미 들어가 있는 사람(합동 조)
-          const roster=(cf?cf.roster:(ROSTER[seq]||[]).filter(m=>!isAbsent(date,m.id))).filter(m=>!away.has(String(m.id))); let i=0;   // 불참·조기퇴실·다른 조에 가 있는 사람은 넣지 않는다(fillTeamMembers 와 같은 기준)
+          const placed=ownPlacedIds(date,seq);            // 그날 이 팀의 이미 있는 조에 들어가 있는 사람 — 새 조에 또 넣지 않는다
+          const roster=(cf?cf.roster:(ROSTER[seq]||[]).filter(m=>!isAbsent(date,m.id))).filter(m=>!away.has(String(m.id))&&!placed.has(String(m.id))); let i=0;   // 불참·조기퇴실·다른 조에 가 있는 사람은 넣지 않는다(fillTeamMembers 와 같은 기준)
           byTeam[seq].sort((a,b)=>(a.slot_no||0)-(b.slot_no||0)).forEach(g=>{
             roster.slice(i, i+(g.capacity||4)).forEach((m,k)=>mrows.push({group_id:g.id, member_id:m.id, event_seq:m.seq, seq:k+1}));
             i+=(g.capacity||4);
