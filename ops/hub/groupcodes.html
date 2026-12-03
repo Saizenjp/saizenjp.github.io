@@ -51,7 +51,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.4">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.5">
 </head>
 <body data-so-area="groupcodes">
 <div class="topbar so-bar">
@@ -82,7 +82,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=87"></script>
-<script src="../assets/saizen-ops.js?v=44.4"></script>
+<script src="../assets/saizen-ops.js?v=44.5"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null;
@@ -126,7 +126,7 @@ const L={
     pickNeedGrade:'事前割当等級(ダイヤ・ゴールド・特別・EWRC…)を先に選択してください',
     // 빈코드 피커
     pickCalc:'空きコード計算中…', loadFail:'読み込み失敗: ', kanaCol:'\\かな',
-    pickTitle:'グループコード選択', pickClose:'閉じる ✕',
+    pickTitle:'グループコード選択', pickClose:'閉じる ✕', pickFull:n=>`割当済みの行 ${n}`, pickShow:'表示', pickHide:'折りたたむ', pickNoEmpty:'空きコードなし',
     legendEmpty:'空きコード', legendEmptyD:'(0名, すぐ割当) ·', legendFull:'使用済コード', legendFullD:'(既に割当済 — クリックで追加確認)',
     legendNote:'セル数字=現在人数 · <b>セルクリック = そのコードで割当</b> · 横=英文(2番目), 縦=かな(3番目)。',
     cellPpl:'名: ', cellEmpty:'空きコード',
@@ -177,7 +177,7 @@ const L={
     delCodeConfirm:'이 회원의 코드를 삭제(비움)할까요? 사람은 레지스트리에 그대로 남습니다.\n', delMemberConfirm:'이 회원을 레지스트리에서 완전히 삭제할까요?\n', codeDeleted:'코드 삭제됨',
     pickNeedGrade:'사전배정 등급(다이아·골드·특별·EWRC…)을 먼저 선택하세요',
     pickCalc:'빈 코드 계산 중…', loadFail:'로드 실패: ', kanaCol:'\\가나',
-    pickTitle:'그룹코드 선택', pickClose:'닫기 ✕',
+    pickTitle:'그룹코드 선택', pickClose:'닫기 ✕', pickFull:n=>`배정 완료 줄 ${n}`, pickShow:'펼치기', pickHide:'접기', pickNoEmpty:'빈 코드 없음',
     legendEmpty:'빈 코드', legendEmptyD:'(0명, 바로 배정) ·', legendFull:'채워진 코드', legendFullD:'(이미 배정됨 — 클릭 시 추가 확인)',
     legendNote:'셀 숫자=현재 인원 · <b>칸 클릭 = 그 코드로 배정</b> · 가로=영문(2번째), 세로=가나(3번째).',
     cellPpl:'명: ', cellEmpty:'빈 코드',
@@ -228,7 +228,7 @@ const L={
     delCodeConfirm:'Delete (clear) this code? The member stays in the registry.\n', delMemberConfirm:'Delete this member from the registry entirely?\n', codeDeleted:'Code deleted',
     pickNeedGrade:'Select a pre-assigned grade (Diamond · Gold · Special · EWRC…) first',
     pickCalc:'Calculating empty codes…', loadFail:'Load failed: ', kanaCol:'\\kana',
-    pickTitle:'Pick group code', pickClose:'Close ✕',
+    pickTitle:'Pick group code', pickClose:'Close ✕', pickFull:n=>`Fully assigned rows ${n}`, pickShow:'Show', pickHide:'Collapse', pickNoEmpty:'No empty code',
     legendEmpty:'Empty code', legendEmptyD:'(0 ppl, assign now) ·', legendFull:'Used code', legendFullD:'(already assigned — confirm on click)',
     legendNote:'Cell number = current count · <b>Click a cell = assign that code</b> · across = letter (2nd), down = kana (3rd).',
     cellPpl:' ppl: ', cellEmpty:'empty code',
@@ -277,6 +277,7 @@ const GC_KANA=['あ','ウ','カ','キ','コ','サ','す','セ','た','ち','テ'
 const GC_GRADE_PREFIX={'다이아몬드':['D','M'],'다이아몬드Ⅱ':['H'],'골드':['G'],'특별':['T','S'],'EWRC이용권':['E'],'EWRCⅡ':['W','R','C']};
 function gcNormGrade(g){g=String(g||'').trim();if(GC_GRADE_PREFIX[g])return g;if(/다이아몬드\s*Ⅱ|다이아몬드\s*2/.test(g))return '다이아몬드Ⅱ';if(/다이아/.test(g))return '다이아몬드';if(/골드/i.test(g))return '골드';if(/특별/.test(g))return '특별';if(/EWRC\s*Ⅱ|EWRC\s*2/i.test(g))return 'EWRCⅡ';if(/EWRC/i.test(g))return 'EWRC이용권';return '';}
 let _gcUsed=null, _gcPickCb=null;
+let _gcShowFull=false;   // 피커: 빈 코드가 하나도 없는 줄(가나)을 펼쳐 볼지 — 기본 접힘(Min 2026-12-03 「전부 배정 완료된 것은 줄여놓는 것도」)
 async function gcLoadUsed(force){
   if(_gcUsed && !force) return _gcUsed;
   const used={}; let from=0; const SZ=1000;
@@ -306,7 +307,11 @@ function gcRenderPicker(bg, grade, used){
   const grid=prefixes.map(pfx=>{
     const head=`<tr><th style="${GC_TH};left:0;top:0;z-index:3">${pfx}${tx('kanaCol')}</th>`
       +GC_POS2.map(c=>`<th style="${GC_TH};top:0;z-index:2">${c}</th>`).join('')+`</tr>`;
-    const rows=GC_KANA.map(kana=>{
+    //  빈 코드가 하나도 없는 줄(18칸 모두 1명 이상) = 배정 완료 줄 → 기본은 숨기고 한 줄 안내로 줄인다. 빈 코드를 찾는 표이므로.
+    const isFull=kana=>GC_POS2.every(c2=>(used[pfx+c2+kana]||[]).length>0);
+    const fullK=GC_KANA.filter(isFull);
+    const empty=GC_POS2.length*GC_KANA.length-GC_KANA.reduce((a,kana)=>a+GC_POS2.filter(c2=>(used[pfx+c2+kana]||[]).length>0).length,0);
+    const rows=GC_KANA.filter(kana=>_gcShowFull||!isFull(kana)).map(kana=>{
       const cells=GC_POS2.map(c2=>{
         const code=pfx+c2+kana; const mem=used[code]||[]; const n=mem.length;
         const t=n?code+' · '+n+tx('cellPpl')+mem.join(', '):code+' · '+tx('cellEmpty');
@@ -314,8 +319,10 @@ function gcRenderPicker(bg, grade, used){
       }).join('');
       return `<tr><th style="${GC_TH};left:0;z-index:1">${kana}</th>${cells}</tr>`;
     }).join('');
+    const fullLine=fullK.length?` <span style="font-weight:700;color:var(--muted);font-size:12px">· ${esc(tx('pickFull')(fullK.length))}${_gcShowFull?'':' ('+esc(fullK.join(' '))+')'}</span>
+        <button type="button" onclick="gcToggleFull()" class="btn ghost sm" style="margin-left:6px;padding:2px 9px;font-size:11.5px">${esc(_gcShowFull?tx('pickHide'):tx('pickShow'))}</button>`:'';
     return `<div style="margin-bottom:14px">
-      <div style="font-weight:800;font-size:13px;color:var(--accent2);margin-bottom:5px">prefix「${pfx}」 18×33=594</div>
+      <div style="font-weight:800;font-size:13px;color:var(--accent2);margin-bottom:5px">prefix「${pfx}」 <span style="font-weight:700;color:var(--text2);font-size:12px">· ${esc(empty?tx('lgEmpty')+' '+empty:tx('pickNoEmpty'))}</span>${fullLine}</div>
       <div style="overflow:auto;max-height:56vh;border:1px solid var(--border2);border-radius:9px;background:var(--surface)">
         <table style="border-collapse:separate;border-spacing:0">${head}${rows}</table></div></div>`;
   }).join('');
@@ -337,6 +344,7 @@ function gcRenderPicker(bg, grade, used){
   </div>`;
 }
 function gcReopen(g){ const bg=document.getElementById('gc-pick-bg'); if(bg && _gcUsed) gcRenderPicker(bg, gcNormGrade(g)||g, _gcUsed); }
+function gcToggleFull(){ _gcShowFull=!_gcShowFull; const bg=document.getElementById('gc-pick-bg'); const sel=bg&&bg.querySelector('select'); if(bg && _gcUsed) gcRenderPicker(bg, (sel&&sel.value)||Object.keys(GC_GRADE_PREFIX)[0], _gcUsed); }
 // ── 그룹코드 태그 재동기화(자동): 저장된 예약 태그를 member_codes 최신 회원코드로 다시 찍음 ──
 //   버튼 없이 자동 — 페이지 진입 1회 + 회원코드 배정/변경 직후. 변화 없으면 조용(0팀).
 async function gcResyncTags(){
