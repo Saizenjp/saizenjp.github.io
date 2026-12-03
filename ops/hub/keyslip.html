@@ -62,7 +62,7 @@
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fdf6e7;color:#6b5312}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.6">
 </head>
 <body data-so-area="keyslip">
 <div class="topbar so-bar">
@@ -93,7 +93,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=87"></script><!-- 공유 도메인 규칙(숙소 라벨·박수 등) -->
-<script src="../assets/saizen-ops.js?v=44.5"></script>
+<script src="../assets/saizen-ops.js?v=44.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -723,13 +723,37 @@ function ktFloor(l){
   return '';
 }
 function ktRoom(no){ const t=String(no==null?'':no).trim(); return /^\d+$/.test(t)? t+'호' : t; }
-function ktCode(l){ return String(l.code||'').replace(/-[A-Za-z]+\d*$/,''); }   // 「DFや-Y1」 → 「DFや」
+function ktCode(l){ const cs=((l.codes&&l.codes.length)?l.codes:[l.code]).map(c=>String(c||'').replace(/-[A-Za-z]+\d*$/,'')).filter(Boolean); return [...new Set(cs)].join('·'); }   // 「DFや-Y1」 → 「DFや」 · 합친 키홀더에 팀이 둘이면 둘 다
 function ktNameLines(l){
   const a=(l.members||[]).map(m=>String(m.name_kr||m.name_en||'').trim()).filter(Boolean).map(n=>n+'님');
   if(a.length<=4) return a;                       // 한 줄에 한 사람(3·4명은 글자를 줄여 네 줄까지)
   return [a[0], '외 '+(a.length-1)+'명'];
 }
-function ktList(){ return filtered().slice().sort((a,b)=>String(a.ci).localeCompare(String(b.ci))||roomCmp(a.roomNo,b.roomNo)); }
+//  키홀더는 방마다 하나다(Min 2026-12-03) — 룸키 라벨은 「같은 방·같은 체류구간」으로 갈리지만(퇴실일이 다른 사람은 다른 장),
+//   키홀더 라벨은 같은 방에서 묵는 날이 겹치는 라벨을 한 장으로 합친다(이름·팀 코드 합침, 체크인 = 가장 이른 날).
+//   날이 겹치지 않는 앞뒤 손님(앞 팀 퇴실일 = 다음 팀 체크인일 포함)은 다른 키홀더라 따로 둔다.
+function ktMerge(list){
+  const byRoom={}; list.forEach(l=>{ const k=(l.facility||'')+'|'+(l.roomNo||''); (byRoom[k]=byRoom[k]||[]).push(l); });
+  const out=[];
+  Object.values(byRoom).forEach(ls=>{
+    ls.sort((a,b)=>String(a.ci).localeCompare(String(b.ci))||String(a.co).localeCompare(String(b.co)));
+    let cur=null;
+    ls.forEach(l=>{
+      if(cur && String(l.ci)<String(cur.co)){
+        const seen=new Set(cur.members.map(m=>m.id||m.name_kr));
+        l.members.forEach(m=>{ const k=m.id||m.name_kr; if(!seen.has(k)){ seen.add(k); cur.members.push(m); } });
+        if(String(l.co)>String(cur.co)) cur.co=l.co;
+        String(l.code||'').split(/\s*[·\/]\s*/).forEach(c=>{ if(c && cur.codes.indexOf(c)<0) cur.codes.push(c); });
+        cur.code=cur.codes.join(' · ');
+      } else {
+        cur=Object.assign({}, l, { members:(l.members||[]).slice(), codes:String(l.code||'').split(/\s*[·\/]\s*/).filter(Boolean) });
+        out.push(cur);
+      }
+    });
+  });
+  return out;
+}
+function ktList(){ return ktMerge(filtered()).sort((a,b)=>String(a.ci).localeCompare(String(b.ci))||roomCmp(a.roomNo,b.roomNo)); }
 function printKeyTags(){
   const list=ktList();
   if(!list.length){ toast(tx('noPrintList'),'err'); return; }
