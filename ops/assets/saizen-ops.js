@@ -122,7 +122,7 @@
       ix_cInvShizuCd: '志津の宿の備品・アメニティ・リネンの在庫と仕入',
       ix_calOpen: '📅 月·年カレンダー →', ix_stayNow: '🏨 現在の滞在', ix_ciToday: '🛬 本日IN', ix_coToday: '🛫 本日OUT',
       ix_regData: '📅 登録済データ', ix_regMore: 'さらに表示', ix_regMoreUnit: 'か月', ix_teamUnit: 'チーム', ix_pplUnit: '名',
-      ix_wxTitle: '時間別天気', ix_wxYama: 'ヤマナミ(阿蘇)', ix_wxKuma: '熊本市内', ix_wxNow: '今', ix_wxHour: '時', ix_wxTmr: '明日',
+      ix_wxTitle: '時間別天気', ix_wxYama: 'やまなみ(阿蘇)', ix_wxKuma: '熊本市内', ix_wxNow: '今', ix_wxHour: '時', ix_wxTmr: '明日',
       ix_wxNone: '天気を読み込めませんでした。', ix_wxProvider: '提供: Open-Meteo',
 
 
@@ -270,7 +270,7 @@
       bd_uPpl: r('名','めい'),
       bd_uCase: r('件','けん'),
       bd_writer: r('作成者','さくせいしゃ'),
-      ix_foot: '<b>SaiZen Yamanami</b> · '+r('熊本','くまもと')+r('阿蘇','あそ')+'ヤマナミリゾート'+r('運営','うんえい'),
+      ix_foot: '<b>SaiZen Yamanami</b> · '+r('熊本','くまもと')+r('阿蘇','あそ')+'やまなみリゾート'+r('運営','うんえい'),
 
       /* step1 */
       s1_step: r('データ','')+r('登録','とうろく'),
@@ -342,7 +342,7 @@
       rm_btnImportTitle: r('号室','ごうしつ')+'を'+r('記入','きにゅう')+'したエクセルをアップロードして'+r('一括','いっかつ')+r('配置','はいち'),
       rm_selClear: r('選択','せんたく')+r('解除','かいじょ'),
       rm_selHint: '→ '+r('客室','きゃくしつ')+'カードをクリックすると'+r('一括','いっかつ')+r('配置','はいち'),
-      rm_legY: 'ヤマナミ',
+      rm_legY: 'やまなみ',
       rm_legK: r('久住','くじゅう')+'ヒルズ',
       rm_legG: 'ガーンジー'+r('ホテル',''),
       rm_legS: 'しずの'+r('宿','やど'),

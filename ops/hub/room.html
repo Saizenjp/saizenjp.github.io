@@ -14,7 +14,6 @@
     --accent:#647548; --accent2:#9a7322; --accentSoft:#e9eede;  /* 사이젠 올리브 / 골드 (강조 전용) */
     --accentDeep:#4c5a37;
     --ok:#2f7d4f; --warn:#9a7322; --err:#b13b2c;
-    --red:#c0392b;   /* 취소 이력의 「방 해제」 글자 — 공용 CSS 에 없는 이름이라 여기서 정한다 */
     /* 숙소별 포인트색 (사이젠 앱 표준) */
     --y:#1e3a8a; --k:#5b21b6; --g:#065f46; --s:#92400e;
     --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,'SZJpMono',monospace;
@@ -520,7 +519,7 @@
   .tl-legend{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--text2);padding:8px 4px 2px}
   .tl-legend .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:middle}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.9">
 </head>
 <body data-so-area="room_assign">
 <div class="topbar so-bar">
@@ -650,7 +649,7 @@
 <div id="toast"></div>
 
 <script src="../assets/saizen-core.js?v=87"></script>
-<script src="../assets/saizen-ops.js?v=44.8"></script>
+<script src="../assets/saizen-ops.js?v=44.9"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — STEP 2 호텔 방배정 모듈
@@ -927,7 +926,7 @@ const L={
     cancelFail:e=>'キャンセル失敗: '+e, assignCancelled:'割当をキャンセルしました',
     roNoWrite:'閲覧専用のアカウントです。割当の変更はできません。',
     rpcNoPerm:'権限がないため保存されませんでした', rpcNotFound:'名簿・チームが見つかりません(再読み込みしてください)', rpcBadDate:'退室日が滞在期間の外です', rpcBadArg:e=>'入力値が正しくありません — '+e,
-    feeClearFail:(rno,e)=>`${rno} の追加料金(シングルチャージ・別棟 事前申請費)を削除できませんでした。精算画面で確認してください: ${e}`,
+    feeRestoreFail:e=>`部屋は戻しましたが、追加料金(シングルチャージ等)を戻せませんでした — 精算画面で確認してください: ${e}`, feeClearFail:(rno,e)=>`${rno} の追加料金(シングルチャージ・別棟 事前申請費)を削除できませんでした。精算画面で確認してください: ${e}`,
     singleChargeFailToast:e=>'料金記録失敗: '+e,
   },
   ko:{
@@ -1184,7 +1183,7 @@ const L={
     cancelFail:e=>'취소 실패: '+e, assignCancelled:'배정 취소됨',
     roNoWrite:'보기 전용 계정입니다. 배정을 변경할 수 없습니다.',
     rpcNoPerm:'권한이 없어 저장하지 않았습니다', rpcNotFound:'명단·팀을 찾지 못했습니다(새로고침해 주세요)', rpcBadDate:'퇴실일이 체류 기간 밖입니다', rpcBadArg:e=>'입력값이 맞지 않습니다 — '+e,
-    feeClearFail:(rno,e)=>`${rno} 추가요금(싱글차지·별채 사전신청비)을 지우지 못했습니다. 정산 화면에서 확인해 주세요: ${e}`,
+    feeRestoreFail:e=>`방은 되돌렸지만 추가요금(싱글차지 등)을 되살리지 못했습니다 — 정산 화면에서 확인하세요: ${e}`, feeClearFail:(rno,e)=>`${rno} 추가요금(싱글차지·별채 사전신청비)을 지우지 못했습니다. 정산 화면에서 확인해 주세요: ${e}`,
     singleChargeFailToast:e=>'요금 기록 실패: '+e,
   },
   en:{
@@ -1441,7 +1440,7 @@ const L={
     cancelFail:e=>'Cancel failed: '+e, assignCancelled:'Assignment cancelled',
     roNoWrite:'This account is view-only. Assignments cannot be changed.',
     rpcNoPerm:'Not saved — no permission', rpcNotFound:'Guest or team not found (please reload)', rpcBadDate:'The departure date is outside the stay', rpcBadArg:e=>'Invalid input — '+e,
-    feeClearFail:(rno,e)=>`Could not remove the extra charge (single charge / annex pre-application fee) for ${rno}. Please check on the settlement screen: ${e}`,
+    feeRestoreFail:e=>`The room is back, but the extra charge (single charge etc.) could not be restored — check the settlement screen: ${e}`, feeClearFail:(rno,e)=>`Could not remove the extra charge (single charge / annex pre-application fee) for ${rno}. Please check on the settlement screen: ${e}`,
     singleChargeFailToast:e=>'Charge record failed: '+e,
   }
 };
@@ -1569,6 +1568,7 @@ async function restoreRooms(snaps){
   if(!supa || !snaps || !snaps.length) return;
   const error=await _reinsertRooms(snaps);
   if(error){ toast(tx('undoFail',error.message),'err'); return; }
+  await _restoreFees(snaps);   // 함께 지운 싱글차지·별채 사전신청비도 되살린다
   rebuildAssignMap(); render();
   toast(tx('undone'),'ok');
 }
@@ -4271,6 +4271,21 @@ async function clearRoomFee(kind, seq, roomNo, mid){
   const r=await q;
   return {n:null, error:r.error||null};
 }
+//  지우면서 지운 요금을 돌려받는다(SQL 205) — 되돌리기용. 함수가 아직 없으면 예전처럼 지우기만(되살릴 것 없음).
+async function takeRoomFee(kind, seq, roomNo, mid){
+  const {data,error}=await supa.rpc('room_fee_take',{p_kind:kind, p_seq:seq, p_room_no:roomNo, p_member:mid||null});
+  if(!rpcMissing(error,'room_fee_take')) return {error:error||null, fees:(!error&&Array.isArray(data))?data:[]};
+  const r=await clearRoomFee(kind, seq, roomNo, mid); return {error:r.error, fees:[]};
+}
+//  되돌리기로 방을 다시 넣은 뒤, 그때 함께 지운 요금을 같은 값으로 다시 기록한다. 실패하면 알린다(방은 이미 돌아왔다).
+async function _restoreFees(snaps){
+  let bad=null;
+  for(const sn of (snaps||[])){ for(const f of (sn&&sn._fees)||[]){
+    const {error}=await recordRoomFee({category:f.kind, event_seq:f.seq, member_id:f.member||null, qty:Number(f.nights)||0, unit_price:Number(f.unit)||0,
+      settle_status:f.prepaid?'prepaid_merit':'onsite', description:f.desc||''}, sn._feeRoom);
+    if(error) bad=error; } }
+  if(bad) toast(tx('feeRestoreFail', rpcErrMsg(bad)),'warn');
+}
 async function earlyCheckout(roomId, opts){
   const row=state.rooms.find(r=>r.id===roomId);
   if(!row || row.member_id==null){ toast(tx('splitOnlyMember'),'warn'); return; }
@@ -5667,12 +5682,14 @@ async function unassign(roomId, opts){
   if(row){
     const inv=invById(row.inventory_id);
     let _feeErr=null;   // 지우지 못하면 청구가 남는다 — 예전에는 결과를 보지 않아 조용히 넘어갔다(방배정 권한만 있으면 0행)
+    const _fees=[];     // 지운 요금 — [되돌리기]가 다시 기록한다(SQL 205 room_fee_take, Min 2026-12-04)
     if(inv && FEE_SINGLE[inv.facility] && row.assigned_pax===1){
-      const {error:eF}=await clearRoomFee('single_charge', row.event_seq, inv.room_no, null); if(eF) _feeErr=eF;
+      const {error:eF,fees}=await takeRoomFee('single_charge', row.event_seq, inv.room_no, null); if(eF) _feeErr=eF; _fees.push(...fees);
     }
     if(inv && inv.facility==='시즈노야도 료칸' && inv.zone==='별채'){
-      const {error:eF}=await clearRoomFee('byeolche_charge', row.event_seq, inv.room_no, row.member_id); if(eF) _feeErr=eF;
+      const {error:eF,fees}=await takeRoomFee('byeolche_charge', row.event_seq, inv.room_no, row.member_id); if(eF) _feeErr=eF; _fees.push(...fees);
     }
+    if(snap && _fees.length){ snap._fees=_fees; snap._feeRoom=inv.room_no; }
     if(_feeErr) toast(tx('feeClearFail', inv.room_no, rpcErrMsg(_feeErr)),'warn');
   }
   state.rooms=state.rooms.filter(r=>r.id!==roomId);
@@ -5810,9 +5827,9 @@ async function loadCancelHist(reset){
       let main;
       if(team){
         const rms=(c.rooms||[]).map(m=>`${_lsEsc(m.name||'')}${m.eng?(' '+_lsEsc(m.eng)):''}(${_lsEsc(m.facility||'')} ${_lsEsc(m.room||'')})`).join(', ');
-        main=`<b>${_lsEsc(c.rep||'')}</b> · ${c.pax||0}${_cxT('명','名','')}${rms?` · <span style="color:var(--red)">${_cxT('방 해제','部屋解除','room freed')}: ${rms}</span>`:''}`;
+        main=`<b>${_lsEsc(c.rep||'')}</b> · ${c.pax||0}${_cxT('명','名','')}${rms?` · <span style="color:var(--err)">${_cxT('방 해제','部屋解除','room freed')}: ${rms}</span>`:''}`;
       } else {
-        const rm=c.room?` · <span style="color:var(--red)">${_lsEsc(c.facility||'')} ${_lsEsc(c.room||'')} ${_cxT('방 해제','部屋解除','room freed')}</span>`:'';
+        const rm=c.room?` · <span style="color:var(--err)">${_lsEsc(c.facility||'')} ${_lsEsc(c.room||'')} ${_cxT('방 해제','部屋解除','room freed')}</span>`:'';
         main=`${_lsEsc(c.rep||'')}${c.rep?_cxT('팀 ','チーム ',' team '):''}<b>${_lsEsc(c.name||'')}</b>${c.eng?(' '+_lsEsc(c.eng)):''}${rm}`;
       }
       return `<div style="display:flex;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--border);font-size:12.5px">
