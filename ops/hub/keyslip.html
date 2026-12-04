@@ -62,7 +62,7 @@
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fdf6e7;color:#6b5312}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.7">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.8">
 </head>
 <body data-so-area="keyslip">
 <div class="topbar so-bar">
@@ -93,7 +93,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=87"></script><!-- 공유 도메인 규칙(숙소 라벨·박수 등) -->
-<script src="../assets/saizen-ops.js?v=44.7"></script>
+<script src="../assets/saizen-ops.js?v=44.8"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -442,9 +442,9 @@ async function load(){
         const ovRows=allOv||[];
         // 이 화면(그 달 체크인)에 없는 팀도 번호 자리를 차지 → 기준코드·입국일 보강
         const need=[...new Set(ovRows.map(r=>String(r.event_seq)))].filter(x=>!gmap[x]);
-        const ext={};
+        const ext={}; let extOk=true;
         for(let i=0;i<need.length;i+=200){ const ch=need.slice(i,i+200);
-          const {data:g2}=await supa.from('guests').select('event_seq,group_code,team_tag,bookings!inner(dep_date)').in('event_seq',ch).neq('bookings.status','대기');
+          const {data:g2,error:eg2}=await supa.from('guests').select('event_seq,group_code,team_tag,bookings!inner(dep_date)').in('event_seq',ch).neq('bookings.status','대기'); if(eg2) extOk=false;
           (g2||[]).forEach(g=>{ ext[g.event_seq]={dep:(g.bookings||{}).dep_date||'', tag:g.group_code||g.team_tag||''}; });
           const {data:m2}=await supa.from('guest_members').select('event_seq,person_tag,seq_in_team').in('event_seq',ch).order('seq_in_team');
           (m2||[]).forEach(m=>{ const e=ext[m.event_seq]; if(e && !e.ptag && m.person_tag) e.ptag=m.person_tag; });
@@ -455,6 +455,7 @@ async function load(){
         ovRows.forEach(r=>{
           const k=r.team_group+'|'+r.event_seq; if(_seen.has(k)) return; _seen.add(k);   // 중복=번호 밀림
           const g=gmap[r.event_seq], e=ext[r.event_seq]||{};
+          if(!g && extOk && !ext[r.event_seq]) return;   // 대기 팀(과 예약이 없어진 팀)은 번호 자리를 차지하지 않는다(Min 2026-12-03) — 조회가 실패했을 때만 예전처럼 자리를 둔다
           (GRP[r.team_group]=GRP[r.team_group]||[]).push({
             seq:String(r.event_seq), rep:!!r.team_group_rep,
             gseq:(r.team_group_seq==null?null:r.team_group_seq),
