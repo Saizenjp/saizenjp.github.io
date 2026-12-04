@@ -91,7 +91,7 @@
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fbf3e2;color:#7a5a16}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=44.9">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=45.0">
 </head>
 <body data-so-area="admin">
 <div class="topbar so-bar">
@@ -167,7 +167,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=87"></script>
-<script src="../assets/saizen-ops.js?v=44.9"></script>
+<script src="../assets/saizen-ops.js?v=45.0"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 권한 관리(마스터 전용). 18_access_control.sql 의 RPC를 호출.
@@ -236,7 +236,7 @@ const L={
     pd_front:'フロント・客室', pd_fnb:'食飲', pd_golf:'ゴルフ', pd_acct:'会計', pd_merit:'メリット',
     // roles
     role_admin:'マスター', role_manager:'管理担当', role_staff:'一般',
-    btnBlock:'遮断', btnUnblock:'解除', blockedBadge:'遮断済',
+    btnBlock:'遮断', btnUnblock:'解除', blockedBadge:'遮断済', pendBadge:'承認待ち', pendBar:n=>`承認待ち ${n}名 — 自分で作成したアカウントです。担当の画面(権限)にチェックを付けて[保存]すると使えるようになります。知らないアカウントは[遮断]。`,
     confirmBlock:'このアカウントを遮断しますか？\nログイン後も全ページがブロックされます（解除でいつでも復帰）。',
     toastBlocked:'遮断しました', toastUnblocked:'解除しました', toastBlockFail:'処理失敗: ',
   },
@@ -292,7 +292,7 @@ const L={
     ac_stats:'경영 통계(월·연 집계) · 체류 캘린더', ac_report:'방문 통계(협회·현청 보고)', ac_watch:'편법·이상 예약 검출(마스터급)', lvlMaster:'A', lvlMasterT:'A = 관리자(마스터)급 · 권한 지정자만',
     pd_front:'프론트·객실', pd_fnb:'식음', pd_golf:'골프', pd_acct:'회계', pd_merit:'메리트투어',
     role_admin:'마스터', role_manager:'관리담당', role_staff:'일반',
-    btnBlock:'차단', btnUnblock:'해제', blockedBadge:'차단됨',
+    btnBlock:'차단', btnUnblock:'해제', blockedBadge:'차단됨', pendBadge:'승인 대기', pendBar:n=>`승인 대기 ${n}명 — 직접 만든 계정입니다. 담당 화면(권한)을 체크하고 [저장]하면 쓸 수 있습니다. 모르는 계정이면 [차단].`,
     confirmBlock:'이 계정을 차단할까요?\n로그인해도 전 페이지가 막힙니다(해제로 언제든 복구).',
     toastBlocked:'차단됨', toastUnblocked:'차단 해제됨', toastBlockFail:'처리 실패: ',
   },
@@ -348,7 +348,7 @@ const L={
     ac_stats:'Exec stats (monthly/yearly) · stay calendar', ac_report:'Visitor stats (assoc./prefecture)', ac_watch:'Loophole/anomaly booking detection (master-level)', lvlMaster:'A', lvlMasterT:'A = Admin (master) level · assigned holders only',
     pd_front:'Front · Rooms', pd_fnb:'F&B', pd_golf:'Golf', pd_acct:'Accounting', pd_merit:'Merit',
     role_admin:'Master', role_manager:'Manager', role_staff:'Staff',
-    btnBlock:'Block', btnUnblock:'Unblock', blockedBadge:'Blocked',
+    btnBlock:'Block', btnUnblock:'Unblock', blockedBadge:'Blocked', pendBadge:'Pending', pendBar:n=>`${n} pending — self-created accounts. Tick their screens (access) and Save to let them in. Block any account you do not recognise.`,
     confirmBlock:'Block this account?\nAll pages are blocked even after login (unblock to restore anytime).',
     toastBlocked:'Blocked', toastUnblocked:'Unblocked', toastBlockFail:'Failed: ',
   }
@@ -506,7 +506,11 @@ function render(){
   const keep=[...document.querySelectorAll('#users tr[data-dirty]')];   // 저장 안 한 변경이 있는 줄 — 표를 다시 그려도 입력을 그대로 둔다(아래에서 되돌려 끼움)
   const box=$('#users');
   if(!rows.length){ box.innerHTML='<div class="deny" style="color:var(--muted)">'+esc(tx('noAccounts'))+'</div>'; return; }
-  let html='<table class="users"><thead><tr><th>'+esc(tx('thAccount'))+'</th><th>'+esc(tx('thProfile'))+'</th><th>'+esc(tx('thRole'))+'</th><th>'+esc(tx('thCards'))+'(<span style="color:#d8e7c2">'+esc(tx('thEdit'))+'</span> / <span style="color:#f0cd7a">'+esc(tx('thView'))+'</span>)</th><th></th></tr></thead><tbody>';
+  //  승인 대기 = 직접 가입한 계정(일반·영역 없음·차단 아님) — 맨 위로 모으고 영역 칸을 펼쳐 둔다(Min 2026-12-04 「계정 직접 가입」)
+  const isPend=u=>u.role==='staff' && u.active!==false && !(u.areas||[]).length && !(u.read_areas||[]).length;
+  rows=rows.filter(isPend).concat(rows.filter(u=>!isPend(u)));
+  const nPend=rows.filter(isPend).length;
+  let html=(nPend?`<div style="margin:0 0 10px;padding:10px 14px;border:1px solid var(--warn);border-left:4px solid var(--warn);border-radius:9px;background:#fbf3e2;color:#7a5a16;font-size:13px;font-weight:700">${esc(tx('pendBar')(nPend))}</div>`:'')+'<table class="users"><thead><tr><th>'+esc(tx('thAccount'))+'</th><th>'+esc(tx('thProfile'))+'</th><th>'+esc(tx('thRole'))+'</th><th>'+esc(tx('thCards'))+'(<span style="color:#d8e7c2">'+esc(tx('thEdit'))+'</span> / <span style="color:#f0cd7a">'+esc(tx('thView'))+'</span>)</th><th></th></tr></thead><tbody>';
   rows.forEach(u=>{
     const roleOpts=ROLE_KEYS.map(r=>`<option value="${r}" ${r===u.role?'selected':''}>${esc(ROLE_LABEL_(r))}</option>`).join('');
     const showAreas=u.role!=='admin';
@@ -515,8 +519,8 @@ function render(){
     // 마스터는 차단 불가(서버에서도 거부). 일반·관리담당만 차단/해제 버튼.
     const blockBtn = u.role==='admin' ? '' :
       `<button class="btn sm" data-block style="margin-top:5px;${blocked?'background:var(--ok);border-color:var(--ok);color:#fff':'background:transparent;color:var(--err);border-color:#e3bdb4'}">${esc(blocked?tx('btnUnblock'):tx('btnBlock'))}</button>`;
-    html+=`<tr data-id="${u.user_id}" data-active="${!blocked}"${blocked?' style="background:#fbeeeb"':''}>
-      <td><div class="uemail">${esc(u.email||'')}</div>${blocked?` <span class="rbadge" style="background:var(--err);color:#fff;margin-top:4px;display:inline-block">🚫 ${esc(tx('blockedBadge'))}</span>`:''}</td>
+    html+=`<tr data-id="${u.user_id}" data-active="${!blocked}"${isPend(u)?' data-pend="1"':''}${blocked?' style="background:#fbeeeb"':(isPend(u)?' style="background:#fbf3e2"':'')}>
+      <td><div class="uemail">${esc(u.email||'')}</div>${isPend(u)?` <span class="rbadge" style="background:var(--warn);color:#fff;margin-top:4px;display:inline-block">${esc(tx('pendBadge'))}</span>`:''}${blocked?` <span class="rbadge" style="background:var(--err);color:#fff;margin-top:4px;display:inline-block">🚫 ${esc(tx('blockedBadge'))}</span>`:''}</td>
       <td><div class="prof">
         <input class="inp psm" data-f="name" value="${esc(u.name||'')}" placeholder="${esc(tx('phName'))}">
         <select class="inp psm" data-f="dept">${deptOpts(u.dept)}</select>
@@ -530,6 +534,7 @@ function render(){
   html+='</tbody></table>';
   box.innerHTML=html;
   box.querySelectorAll('[data-areas]').forEach(ar=>{ if(ar.querySelector('[data-area]')){ wireAreaExclusive(ar); wireParentAll(ar); wireDeptAll(ar); wireSummary(ar); } });
+  box.querySelectorAll('tr[data-pend] details').forEach(d=>{ d.open=true; });   // 승인 대기 줄은 영역 칸을 펼쳐 둔다
   // 역할 변경 시 카드 영역 활성/비활성 토글
   box.querySelectorAll('select[data-f="role"]').forEach(sel=>{
     sel.addEventListener('change',()=>{
