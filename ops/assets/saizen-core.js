@@ -2695,6 +2695,9 @@
         if (ch.length === 1 && ch !== '�' && !m[ch]) m[ch] = [a, b];
       }
     }
+    //  복호 표에는 전각꼴(～ －)만 나온다 — 일본어 입력기(Mac·스마트폰)가 넣는 다른 코드의 같은 글자도 같은 바이트로 보낸다(재검수 2026-12-06 — ? 로 나가 과목 이름이 어긋났다)
+    var alias = { '\u301C': '\uFF5E', '\u2212': '\uFF0D', '\u2016': '\u2225', '\u00A2': '\uFFE0', '\u00A3': '\uFFE1', '\u00AC': '\uFFE2', '\u2014': '\u2015' }, k;
+    for (k in alias) if (!m[k] && m[alias[k]]) m[k] = m[alias[k]];
     return m;
   }
   function sjisEncode(str) {

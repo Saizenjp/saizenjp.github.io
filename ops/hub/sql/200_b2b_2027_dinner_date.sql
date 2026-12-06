@@ -19,7 +19,7 @@ declare f text; src text; old text := 'case when g.accom ilike ''%쿠주%''';
 begin
   foreach f in array array['public.settle_report(date,date)', 'public.exec_stats(date,date)'] loop
     src := pg_get_functiondef(f::regprocedure);
-    if position('then 15000' in src) > 0 then continue; end if;   -- 이미 적용
+    if position('then 15000' in src) > 0 or position('b2b_lodge(' in src) > 0 then continue; end if;   -- 이미 적용(202 가 단가식을 b2b_lodge 호출로 바꾼 뒤에도 건너뛴다)
     if (length(src) - length(replace(src, old, ''))) / length(old) <> 1 then
       raise exception '200: % 의 단가식(case when g.accom ilike ''%%쿠주%%'')이 정확히 한 곳이 아니다', f;
     end if;
@@ -38,7 +38,7 @@ end $dn$;
 
 do $post$
 begin
-  if position('then 15000' in pg_get_functiondef('public.settle_report(date,date)'::regprocedure)) = 0 then raise exception '200: settle_report 미반영'; end if;
-  if position('then 15000' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 then raise exception '200: exec_stats 미반영'; end if;
+  if position('then 15000' in pg_get_functiondef('public.settle_report(date,date)'::regprocedure)) = 0 and position('b2b_lodge(' in pg_get_functiondef('public.settle_report(date,date)'::regprocedure)) = 0 then raise exception '200: settle_report 미반영'; end if;
+  if position('then 15000' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 and position('b2b_lodge(' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 then raise exception '200: exec_stats 미반영'; end if;
   if position('time ''18:00''' in pg_get_functiondef('public.dinner_addon_sync_charge()'::regprocedure)) = 0 then raise exception '200: 석식 별주 날짜 미반영'; end if;
 end $post$;

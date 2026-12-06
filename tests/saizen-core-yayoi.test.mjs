@@ -88,3 +88,9 @@ test('sjisEncode — 일본어·숫자를 Shift_JIS 바이트로, 못 바꾸는 
   assert.equal(b.bytes[b.bytes.length - 1], 0x3F);
   assert.deepEqual(b.bad, ['한']);
 });
+
+test('sjisEncode — 입력기에 따라 달리 들어오는 물결표·빼기표도 같은 바이트로(〜 U+301C · − U+2212)', () => {
+  const a = C.sjisEncode('〜−');
+  assert.deepEqual(Array.from(a.bytes), [0x81, 0x60, 0x81, 0x7C]);
+  assert.deepEqual(a.bad, []);
+});
