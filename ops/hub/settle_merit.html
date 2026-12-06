@@ -97,7 +97,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=45.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=45.6">
 </head>
 <body data-so-area="settle_merit">
 <div class="topbar so-bar">
@@ -127,11 +127,12 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=91"></script>
-<script src="../assets/saizen-ops.js?v=45.5"></script>
+<script src="../assets/saizen-core.js?v=92"></script>
+<script src="../assets/saizen-ops.js?v=45.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null, YM=null, ROWS=[], ACCOMSEL=new Set(), DEDS=[], EXTRAS={}, EXLIST=[];
+let PREPAID=[];   // 방배정에서 「메리트 선납」으로 기록된 싱글차지(팀별 합) — 가산/차감에 두 번 입력하지 않게 후보로 보여 준다
 let WAITN=0, WAITPAX=0;   // 청구에서 제외한 대기 예약(팀·인원)
 let LOADERR=false;         // 이 달 자료를 못 읽었다 — 표·차감을 비우고 표 자리에 「로드 실패 + 다시 불러오기」
 const ACCOM_ORDER=['간지호텔','시즈노야도 료칸','쿠주힐즈','야마나미리조트'];
@@ -172,6 +173,7 @@ const L={
     rateWarn:'単価未登録', fullRemit:'全額送金(2027〜)', segAcc:{'야마나미리조트':'やまなみ','시즈노야도 료칸':'志津の宿','쿠주힐즈':'久住','간지호텔':'ガンジー'}, segN:'泊', chkCombo:'要確認: 施設別泊数', chkSum:'要確認: 泊数の合計違い', chkT:'複合商品は M-Click の現地備考に「야마나미 10박, 시즈노야도 3박」のように施設別の泊数を書くと、施設ごとの単価で計算します(合計が滞在泊数と同じとき)。今はチーム単価で計算しています', exTypes:{'별채 사전신청비':'別棟事前申請費','싱글차지':'シングルチャージ','룸업그레이드':'ルームアップグレード','추가라운드':'追加ラウンド','기타':'その他'},
     // 区分(status)·会員権区分(memberType) 표시
     hdrs:['No','イベント番号','区分','会員権区分','代表者名','英文名','出発日','到着日','泊数','人数','施設','部屋タイプ','料金(¥/人/泊)','宿泊費(¥)','送迎費(¥)','その他(¥)','合計(¥)','備考'],
+    ppH:n=>`客室割当で「メリット前払い」と記録されたシングルチャージ ${n}チーム`, ppHint:'[取り込む]を押すと加算行になります(自動では足しません)', ppAll:n=>`${n}チームすべて取り込む`, ppGet:'取り込む', ppDone:'入力済', ppNights:(n,q)=>`${n}件 · ${q}泊`, ppNote:(n,q)=>`客室割当 前払い ${n}件 · ${q}泊`, ppPulled:n=>`${n}チーム分を加算に入れました`,
     panelExtra:'加算/控除(その他)', extraHint:'— 別棟事前申請費・シングルチャージ等をチーム単位で。合計に反映', extraSearchPh:'イベント番号・代表者で検索', extraAddBtn:'＋ チームに追加', extraEmpty:'項目なし。上で検索してチームを選び追加。', exColTeam:'チーム', exColType:'種別', exColSign:'加算/控除', exColAmt:'金額(¥)', exColNote:'内容', signAdd:'加算(+)', signSub:'控除(−)', extraTotal:'その他合計', pickTeam:'チーム選択', noMatch:'一致なし' },
   ko:{ step:'現地精算表 (Merit B2B)', navHome:'← 홈',
     connect:'연결', connecting:'연결 중…', connected:'✓ 연결됨', connRetry:'연결·재시도',
@@ -198,6 +200,7 @@ const L={
     paxWarnV:(l,b)=>'명단 '+l+'/예약 '+b, paxWarnTitle:'명단 인원과 예약 인원이 다릅니다 — 큰 값으로 청구',
     rateWarn:'단가 미등록', fullRemit:'전액 송금(2027~)', segAcc:{'야마나미리조트':'야마나미','시즈노야도 료칸':'시즈노야도','쿠주힐즈':'쿠주','간지호텔':'간지'}, segN:'박', chkCombo:'확인 필요: 시설별 박수', chkSum:'확인 필요: 박수 합 다름', chkT:'복합 상품은 엠클릭 현지 비고에 「야마나미 10박, 시즈노야도 3박」처럼 시설별 박수를 적으면 시설별 단가로 계산합니다(합이 체류 박수와 같을 때). 지금은 팀 단가로 계산하고 있습니다', exTypes:{},
     hdrs:['No','이벤트번호','구분','회원권구분','대표자명','영문명','출발일','도착일','박수','인원','시설','객실타입','단가(¥/인/박)','숙박비(¥)','송영비(¥)','기타(¥)','합계(¥)','비고'],
+    ppH:n=>`방배정에서 「메리트 선납」으로 기록된 싱글차지 ${n}팀`, ppHint:'[가져오기]를 눌러야 가산 줄이 됩니다(자동으로 더하지 않습니다)', ppAll:n=>`${n}팀 전부 가져오기`, ppGet:'가져오기', ppDone:'입력됨', ppNights:(n,q)=>`${n}건 · ${q}박`, ppNote:(n,q)=>`방배정 선납 ${n}건 · ${q}박`, ppPulled:n=>`${n}팀을 가산에 넣었습니다`,
     panelExtra:'가산/차감 (기타)', extraHint:'— 별채 사전신청비·싱글차지 등을 팀 단위로. 합계에 반영', extraSearchPh:'행사번호·대표고객 검색', extraAddBtn:'＋ 팀에 추가', extraEmpty:'항목이 없습니다. 위에서 검색해 팀을 고르고 추가하세요.', exColTeam:'팀', exColType:'유형', exColSign:'가산/차감', exColAmt:'금액(¥)', exColNote:'내용', signAdd:'가산(+)', signSub:'차감(−)', extraTotal:'기타 합계', pickTeam:'팀 선택', noMatch:'검색 결과 없음' },
   en:{ step:'B2B Settlement (Merit)', navHome:'← Home',
     connect:'Connect', connecting:'Connecting…', connected:'✓ Connected', connRetry:'Failed · retry',
@@ -224,6 +227,7 @@ const L={
     paxWarnV:(l,b)=>'roster '+l+'/booked '+b, paxWarnTitle:'Roster pax differs from booked pax — billed at the larger value',
     rateWarn:'Unit price not set', fullRemit:'Full remit (2027+)', segAcc:{'야마나미리조트':'Yamanami','시즈노야도 료칸':'Shizu','쿠주힐즈':'Kuju','간지호텔':'Guernsey'}, segN:'n', chkCombo:'Check: nights per facility', chkSum:'Check: nights do not add up', chkT:'For combined products, write nights per facility in the M-Click local remark (e.g. 야마나미 10박, 시즈노야도 3박) and each part is priced at its facility rate (when the total equals the stay). For now the team rate is used', exTypes:{'별채 사전신청비':'Annex request fee','싱글차지':'Single charge','룸업그레이드':'Room upgrade','추가라운드':'Extra round','기타':'Other'},
     hdrs:['No','Event No.','Status','Membership','Rep name','Eng name','Departure','Arrival','Nights','Pax','Facility','Room type','Rate(¥/pax/nt)','Lodging(¥)','Transfer(¥)','Etc.(¥)','Total(¥)','Remarks'],
+    ppH:n=>`Single charges recorded as “prepaid via Merit” in Room assignment — ${n} teams`, ppHint:'Press [Import] to create the add row (nothing is added automatically)', ppAll:n=>`Import all ${n}`, ppGet:'Import', ppDone:'Entered', ppNights:(n,q)=>`${n} rows · ${q} nights`, ppNote:(n,q)=>`Room assignment prepaid ${n} rows · ${q} nights`, ppPulled:n=>`Added ${n} teams`,
     panelExtra:'Add / deduct (Etc.)', extraHint:'— annex-request fee, single charge, etc., per team. Reflected in total', extraSearchPh:'Search by event no. / rep name', extraAddBtn:'＋ Add to team', extraEmpty:'No items. Search above to pick a team and add.', exColTeam:'Team', exColType:'Type', exColSign:'Add/Deduct', exColAmt:'Amount(¥)', exColNote:'Note', signAdd:'Add(+)', signSub:'Deduct(−)', extraTotal:'Etc. total', pickTeam:'Pick team', noMatch:'No match' }
 };
 function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
@@ -344,6 +348,7 @@ function renderUI(){
         <input id="ex-search" placeholder="${esc(tx('extraSearchPh'))}" autocomplete="off" style="flex:1;min-width:220px;max-width:380px;border:1px solid var(--border2);border-radius:6px;padding:7px 9px;font-size:13px">
         <div id="ex-picks" style="display:none;position:absolute;top:100%;left:0;z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:260px;overflow:auto;min-width:300px;margin-top:2px"></div>
       </div>
+      <div id="ex-prepaid"></div>
       <div id="ex-rows"></div>
     </div>
     <div class="panel">
@@ -432,8 +437,19 @@ async function load(){
       if(eX && !['42P01','PGRST205'].includes(String(eX.code||''))) throw eX;   // 표 없음(SQL 44 미적용)만 넘어간다 — 그 밖의 실패는 「항목 없음」으로 그리지 않는다
       (ex||[]).forEach(x=>{ (exMap[x.event_seq]=exMap[x.event_seq]||[]).push(x); exList.push(x); });
     }
+    //  방배정이 선납(prepaid_merit)으로 적은 싱글차지 — 읽기만. 권한이 없거나 표가 다르면 후보 없이 간다(본 정산표에는 영향 없음).
+    const prepaidNew=[];
+    try{
+      const by={};
+      for(let i=0;i<seqs.length;i+=300){
+        const {data:pp,error:eP}=await supa.from('transactions').select('event_seq,qty,unit_price,amount,description').in('event_seq',seqs.slice(i,i+300)).eq('category','single_charge').eq('settle_status','prepaid_merit').eq('voided',false).limit(1000);
+        if(eP) throw eP;
+        (pp||[]).forEach(r=>{ const o=by[r.event_seq]||(by[r.event_seq]={event_seq:r.event_seq,amount:0,n:0,nights:0}); o.amount+=Math.round(Number(r.amount)||((Number(r.qty)||0)*(Number(r.unit_price)||0))); o.n++; o.nights+=Number(r.qty)||0; });
+      }
+      Object.keys(by).forEach(k=>{ if(by[k].amount>0) prepaidNew.push(by[k]); });
+    }catch(_){ }
     if(stale())return;   // 낡지 않았을 때만 전역(DEDS·EXTRAS·ROWS)을 한꺼번에 바꾼다
-    LOADERR=false; DEDS=dedsNew; EXTRAS=exMap; EXLIST=exList;
+    LOADERR=false; DEDS=dedsNew; EXTRAS=exMap; EXLIST=exList; PREPAID=prepaidNew;
     ROWS=(bs||[]).map((b,i)=>{
       const pp=parseProduct(b.product_name);
       const accom=GMAP[b.event_seq]||pp.accom||'';
@@ -591,7 +607,33 @@ function onExSearch(){
   box.style.display='block';
   box.querySelectorAll('.ex-pick').forEach(el=>el.addEventListener('click',()=>{ addExtra(Number(el.dataset.seq)); box.style.display='none'; $('#ex-search').value=''; }));
 }
+// ── 선납 싱글차지 후보(Min 2026-12-06 — 방배정에서 한 번, 여기서 또 한 번 입력하지 않게) ──
+//   자동으로 더하지 않는다: 후보로 보여 주고 [가져오기]를 눌러야 가산 줄이 생긴다(메리트와 맞춘 금액이 다를 수 있어 사람이 확인).
+//   그 팀에 「싱글차지」 가산 줄이 이미 있으면 「입력됨」 — 두 번 계상되지 않는다.
+function prepaidHas(seq){ return (EXTRAS[seq]||[]).some(x=>x.etype==='싱글차지'); }
+function renderPrepaid(){
+  const el=$('#ex-prepaid'); if(!el) return;
+  const list=PREPAID.filter(p=>teamOf(p.event_seq)); const todo=list.filter(p=>!prepaidHas(p.event_seq));
+  if(!list.length || LOADERR){ el.innerHTML=''; return; }
+  el.innerHTML=`<div style="border:1px dashed var(--border);border-radius:9px;padding:8px 10px;margin-bottom:8px;font-size:12.5px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(tx('ppH')(list.length))}</b><span class="cnt">${esc(tx('ppHint'))}</span><span style="flex:1"></span>
+      ${todo.length>1?`<button type="button" class="btn ghost sm" id="pp-all">${esc(tx('ppAll')(todo.length))}</button>`:''}</div>
+    ${list.map(p=>`<div style="display:flex;gap:8px;align-items:center;margin-top:5px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(extraTeamLabel(p.event_seq))}</span>
+      <span class="cnt">${esc(tx('ppNights')(p.n,p.nights))}</span><b style="font-family:var(--mono)">¥${p.amount.toLocaleString()}</b>
+      ${prepaidHas(p.event_seq)?`<span class="cnt" style="color:var(--ok);font-weight:700">${esc(tx('ppDone'))}</span>`:`<button type="button" class="btn ghost sm" data-pp="${p.event_seq}">${esc(tx('ppGet'))}</button>`}</div>`).join('')}</div>`;
+  el.querySelectorAll('[data-pp]').forEach(b=>b.addEventListener('click',()=>prepaidPull([Number(b.dataset.pp)])));
+  const all=el.querySelector('#pp-all'); if(all) all.addEventListener('click',()=>prepaidPull(todo.map(p=>p.event_seq)));
+}
+async function prepaidPull(seqs){
+  if(LOADERR){ toast(tx('loadFail'),'err'); return; }
+  const rows=PREPAID.filter(p=>seqs.includes(p.event_seq) && !prepaidHas(p.event_seq)).map((p,i)=>({event_seq:p.event_seq, etype:'싱글차지', is_add:true, amount:p.amount, note:tx('ppNote')(p.n,p.nights), session_ym:YM, updated_by:curUser(), sort_no:EXLIST.length+i}));
+  if(!rows.length) return;
+  try{ const {data,error}=await supa.from('settle_extras').insert(rows).select(); if(error) throw error;
+    (data||[]).forEach(d=>EXLIST.push(d)); recomputeExtras(); renderAll(); toast(tx('ppPulled')((data||[]).length),'ok'); }
+  catch(e){ toast(tx('addFail')+': '+e.message,'err'); }
+}
 function renderExtras(){
+  renderPrepaid();
   const el=$('#ex-rows'); if(!el)return;
   if(!EXLIST.length){ el.innerHTML=`<div class="cnt" style="color:var(--muted);padding:6px 0">${esc(tx(LOADERR?'loadFail':'extraEmpty'))}</div>`; return; }
   el.innerHTML=`<div class="ex-grid"><div class="hd">${esc(tx('exColTeam'))}</div><div class="hd">${esc(tx('exColType'))}</div><div class="hd">${esc(tx('exColSign'))}</div><div class="hd">${esc(tx('exColAmt'))}</div><div class="hd">${esc(tx('exColNote'))}</div><div></div></div>`

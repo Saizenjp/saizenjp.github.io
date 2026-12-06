@@ -1393,6 +1393,19 @@
     var k = taxKey(p[1], p[0]); var q = k.split(':');
     return { key: k, cls: q[0], rate: Number(q[1]) };
   }
+  // ── 예약 비고의 식사 요청 뽑기(Min 2026-12-06 — 석식 화면이 「비고에 식사 요청이 있는 팀」을 후보로 보여 준다. 자동 등록 아님) ──
+  //  비고 여러 칸을 조각(줄바꿈 / , · ;)으로 나눠 식사 낱말이 든 조각만 돌려준다. 같은 조각은 한 번만.
+  var MEAL_RE = /알레르기|알러지|アレルギ|allerg|채식|비건|베지|vegan|vegetarian|ベジ|할랄|halal|ハラル|글루텐|gluten|유당|견과|갑각류|특식|特食|特別食|못\s*먹|못\s*드|안\s*먹|안\s*드[심시세]|食べられ|食べれ|NG食|苦手/i;
+  function mealHints(texts) {
+    var out = [], seen = {};
+    (texts || []).forEach(function (t) {
+      String(t == null ? '' : t).split(/[\n\r\/,、，·・;；]+/).forEach(function (pc) {
+        var v = pc.replace(/\s+/g, ' ').trim();
+        if (v && MEAL_RE.test(v) && !seen[v]) { seen[v] = 1; out.push(v); }
+      });
+    });
+    return out;
+  }
   // ── 메뉴 엑셀 일괄 등록(Min 2026-12-06 「몇천 개 상품을 모두 수기 등록하는 방식은 싫다」) ──
   //  내려받은 양식(= 지금 목록)을 엑셀에서 고쳐 다시 올린다. 코드가 같은 줄(대소문자 무시) = 변경 · 없는 코드·빈 코드 = 새 줄(빈 코드는 장소 prefix 로 이어서 채번).
   //  규칙: 머리글에 있는 열만 본다 · 기존 줄은 **적힌 칸만** 바꾼다(빈 칸 = 그대로) · 값이 같으면 보내지 않는다 · 지우지 않는다(판매 중지는 「활성」 칸).
@@ -2820,7 +2833,7 @@
     partnerSegment: partnerSegment,
     partnerAgency: partnerAgency,
     lgcNo: lgcNo,
-    partnerNightType: partnerNightType, partnerGolfType: partnerGolfType, partnerDayType: partnerDayType, partnerGolfDay: partnerGolfDay, dinnerTablePlan: dinnerTablePlan, dinnerTableUse: dinnerTableUse, invCodeNorm: invCodeNorm, invNumText: invNumText, menuImportPlan: menuImportPlan, invImportRows: invImportRows, invImportCheck: invImportCheck, invScanFind: invScanFind, partnerQuote: partnerQuote,
+    partnerNightType: partnerNightType, partnerGolfType: partnerGolfType, partnerDayType: partnerDayType, partnerGolfDay: partnerGolfDay, dinnerTablePlan: dinnerTablePlan, dinnerTableUse: dinnerTableUse, invCodeNorm: invCodeNorm, invNumText: invNumText, menuImportPlan: menuImportPlan, mealHints: mealHints, invImportRows: invImportRows, invImportCheck: invImportCheck, invScanFind: invScanFind, partnerQuote: partnerQuote,
     partnerRateRows: partnerRateRows, partnerRateCands: partnerRateCands, partnerPrice: partnerPrice,
     PARTNER_TRAVEL_MIN: PARTNER_TRAVEL_MIN, PARTNER_BUS_MIN: PARTNER_BUS_MIN, PARTNER_POINTS: PARTNER_POINTS,
     partnerAliasList: partnerAliasList, partnerFindNames: partnerFindNames, partnerRemarkPlan: partnerRemarkPlan,
