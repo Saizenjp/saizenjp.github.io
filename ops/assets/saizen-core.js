@@ -331,9 +331,10 @@
   var COMPACT_W = '(?:컴팩트|콤팩트|컴펙트|콤펙트|compact|コンパクト)';
   var COMPACT_RE = new RegExp(COMPACT_W, 'i');
   var COMPACT_NO_RE = new RegExp('^\\s*' + COMPACT_W + '\\s*(?:트윈|twin|ツイン)?\\s*(?:룸|room)?\\s*(?:불가|없음|아님|취소|x|×|cancel)\\s*[.!。]?\\s*$', 'i');
-  var COMPACT_NEG_RE = /불가|없음|아님|아닌|취소|제외|말고|안\s*됨|안\s*함|안\s*돼|변경|대신|→|->|cancel/i;
+  //  미정·문의·거절·업그레이드 낱말도 「넘겨짚지 않는다」 쪽으로(재검수 2026-12-06 — 「컴팩트 미정」「NO 컴팩트」가 팀 전원 컴팩트로 읽혔다)
+  var COMPACT_NEG_RE = /불가|없음|아님|아닌|취소|제외|말고|안\s*됨|안\s*함|안\s*돼|변경|대신|→|->|cancel|미정|미확정|문의|여부|검토|원치|원하지|싫|거부|거절|업그레이드|업글|upgrade|\bno\b|\bnot\b|[?？]|요청\s*[x×]/i;
   //  「컴팩트 N실」「컴팩트N」「컴팩트트윈으로 2실」 — 단위가 없어도 실 수(Min 2026-11-28 「트윈1,컴팩트1 이렇게면 각각 1실로 읽으면 돼」). 뒤에 명·인·박 등이 오면 실 수가 아니다.
-  var COMPACT_N_RE = new RegExp(COMPACT_W + '(?:\\s*(?:트윈|twin|ツイン))?(?:\\s*(?:룸|room|객실))?\\s*(?:으로|로)?\\s*[:：(（]?\\s*(\\d{1,2})(?!\\d)(?!\\s*(?:명|인|분|박|일|시|pax|people))\\s*(?:실|室|개|룸|rooms?|객실)?\\s*[)）]?', 'i');
+  var COMPACT_N_RE = new RegExp(COMPACT_W + '(?:\\s*(?:트윈|twin|ツイン))?(?:\\s*(?:룸|room|객실))?\\s*(?:으로|로)?\\s*[:：(（]?\\s*(\\d{1,2})(?!\\d)(?!\\s*(?:명|인|분|박|일|시|층|호|동|번|pax|people))\\s*(?:실|室|개|룸|rooms?|객실)?\\s*[)）]?', 'i');
   //  같은 조각의 다른 룸타입 수(「트윈1」「스탠다드 2실」)는 컴팩트 수와 따로 — 남은 숫자가 있으면 unsure
   var COMPACT_OTHER_N_RE = /(?:스탠다드|스탠더드|디럭스|싱글|트윈|standard|deluxe|single|twin)\s*(?:트윈|twin)?\s*[:：]?\s*\d{1,2}\s*(?:실|室|개|룸|객실)?/gi;
   var COMPACT_N2_RE = new RegExp('(\\d{1,2})\\s*(?:실|室|개|객실)\\s*(?:은|는|을|를)?\\s*' + COMPACT_W, 'i');
@@ -360,11 +361,11 @@
   }
   //  짝 나누기 — 전원: 모든 짝이 컴팩트(회원도) · N실: 일반 짝부터 N개, 모자라면 회원 짝을 뒤에서부터(앞의 회원 짝이 디럭스를 지킨다).
   //  결과 = {compact, member, general}(남은 회원 짝은 디럭스 패스, 일반 짝은 스탠다드 트윈 패스로).
-  function compactSplit(memberPairs, generalPairs, req) {
+  function compactSplit(memberPairs, generalPairs, req, usedRooms) {   // usedRooms = 그 팀이 이미 컴팩트 방에 든 실 수(수기 배정) — N 에서 뺀다
     var mp = (memberPairs || []).slice(), gp = (generalPairs || []).slice();
     if (!req) return { compact: [], member: mp, general: gp };
     if (req.kind === 'all') return { compact: mp.concat(gp), member: [], general: [] };
-    var n = Math.max(0, Number(req.n) || 0), out = [];
+    var n = Math.max(0, (Number(req.n) || 0) - (Number(usedRooms) || 0)), out = [];
     while (n > 0 && gp.length) { out.push(gp.shift()); n--; }
     while (n > 0 && mp.length) { out.push(mp.pop()); n--; }
     return { compact: out, member: mp, general: gp };

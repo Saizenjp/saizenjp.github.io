@@ -72,3 +72,22 @@ test('compactRequest — 룸타입은 「컴팩트」 단독만 전원, 다른 �
   assert.deepEqual(C.compactRequest('', '트윈,컴팩트', D27), { kind: 'unsure', src: 'roomtype' });
   assert.equal(C.compactRequest('컴팩트 불가', '컴팩트', D27), null);
 });
+
+test('compactRequest — 미정·문의·거절·업그레이드 표기는 요청으로 넘겨짚지 않는다(unsure) · 재검수 2026-12-06', () => {
+  for (const s of ['컴팩트 미정', '컴팩트 가능 여부 문의', '컴팩트 요청X', 'NO 컴팩트', '컴팩트 no', '컴팩트 싫음', '컴팩트 원치 않음', '컴팩트에서 트윈으로 업그레이드', '컴팩트 가능?', '컴팩트 2층']) {
+    const r = C.compactRequest(s, '트윈', '2027-05-01');
+    assert.equal(r && r.kind, 'unsure', s);
+  }
+  // 확실한 표기는 그대로
+  assert.deepEqual(C.compactRequest('컴팩트 2실 확정 안내 완료', '트윈', '2027-05-01'), { kind: 'n', n: 2, src: 'remark' });
+  assert.equal(C.compactRequest('컴팩트트윈입니다.', '컴팩트', '2027-05-01').kind, 'all');
+  assert.deepEqual(C.compactRequest('트윈 1개, 컴팩트 트윈 1개 확정', '컴팩트,트윈', '2027-05-01'), { kind: 'n', n: 1, src: 'remark' });
+});
+
+test('compactSplit — 이미 컴팩트 방에 든 실 수(used)는 N 에서 뺀다', () => {
+  const g = [['a', 'b'], ['c', 'd']];
+  assert.equal(C.compactSplit([], g, { kind: 'n', n: 1 }, 1).compact.length, 0);
+  assert.equal(C.compactSplit([], g, { kind: 'n', n: 2 }, 1).compact.length, 1);
+  assert.equal(C.compactSplit([], g, { kind: 'n', n: 1 }).compact.length, 1);
+  assert.equal(C.compactSplit([], g, { kind: 'all' }, 1).compact.length, 2);
+});

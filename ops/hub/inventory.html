@@ -237,7 +237,7 @@
 <div class="ov" id="cam-ov" hidden><div class="cam-box"><video id="cam-video" playsinline muted autoplay></video><div class="cam-msg" id="cam-msg"></div><button class="btn sm" id="cam-close" type="button"></button></div></div>
 <div class="ov" id="imp-ov" hidden><div class="ov-box" id="imp-box"></div></div>
 
-<script src="../assets/saizen-core.js?v=88"></script>
+<script src="../assets/saizen-core.js?v=89"></script>
 <script src="../assets/saizen-ops.js?v=45.1"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -892,7 +892,8 @@ function showQuickNew(code){
     <button class="btn sm" id="qn-save" type="button">${esc(tx('scanNewSave'))}</button><button class="btn sm ghost" id="qn-cancel" type="button">${esc(tx('scanNewCancel'))}</button>`;
   box.hidden=false; $('#qn-name').focus();
   $('#qn-cancel').onclick=()=>{ box.hidden=true; state.scan.pending=null; $('#scan-code').focus(); };
-  $('#qn-name').onkeypress=e=>{ if(e.key==='Enter') $('#qn-save').click(); };
+  //  이름 칸의 Enter 로는 저장하지 않는다 — 스캐너가 다음 상품을 찍으면 그 바코드가 이름으로 들어가 엉뚱한 품목이 등록·입고됐다(재검수 2026-12-06). [등록] 버튼으로만.
+  $('#qn-name').onkeypress=e=>{ if(e.key==='Enter'){ e.preventDefault(); const v=$('#qn-name').value.trim(); if(/^[0-9A-Za-z-]{6,}$/.test(v) && !/[가-힣ぁ-んァ-ヶ一-龥\s]/.test(v)) $('#qn-name').value=''; } };
   $('#qn-save').onclick=async()=>{
     const name=$('#qn-name').value.trim(); if(!name){ toast(tx('needName'),'err'); return; }
     const isCase=$('#qn-case').checked, cq=pnum($('#qn-cq').value);
@@ -956,29 +957,32 @@ async function openCam(){
   const ov=$('#cam-ov'), msg=$('#cam-msg'); ov.hidden=false; msg.textContent=tx('camStart');
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ msg.textContent=tx('camNo'); return; }
   try{
-    CAM.det=await getDetector().catch(()=>{ throw new Error(tx('camLibFail')); });
-    CAM.stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720} }, audio:false });
-    const v=$('#cam-video'); v.srcObject=CAM.stream; await v.play(); msg.textContent=tx('camAim'); CAM.run=true; camLoop();
+    //  켜지는 사이 [닫기]를 누르면(세대 번호가 달라진다) 스트림을 붙이지 않는다 — 창은 닫혔는데 카메라가 계속 읽어 입출고가 기록됐다(재검수 2026-12-06)
+    const g=CAM.gen=(CAM.gen||0)+1;
+    CAM.det=await getDetector().catch(()=>{ throw new Error(tx('camLibFail')); }); if(g!==CAM.gen) return;
+    const st=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720} }, audio:false });
+    if(g!==CAM.gen){ st.getTracks().forEach(t=>t.stop()); return; }
+    CAM.stream=st; const v=$('#cam-video'); v.srcObject=CAM.stream; await v.play(); if(g!==CAM.gen){ closeCam(); return; }
+    msg.textContent=tx('camAim'); CAM.run=true; camLoop();
   }catch(e){ msg.textContent=(e&&e.message&&e.message.indexOf(tx('camLibFail'))>=0)?tx('camLibFail'):tx('camNo'); }
 }
 async function camLoop(){
   if(!CAM.run) return; const v=$('#cam-video');
-  try{ if(v.readyState>=2){ const res=await CAM.det.detect(v); const code=res&&res[0]&&res[0].rawValue;
+  try{ if(v.readyState>=2){ const res=await CAM.det.detect(v); if(!CAM.run) return; const code=res&&res[0]&&res[0].rawValue;
       if(code){ const now=Date.now(), again=(code===CAM.last && now-CAM.seen<1500); CAM.seen=now;   // 같은 코드가 화면에 머무는 동안은 다시 처리하지 않는다(1.5초 보이지 않은 뒤에만)
         if(!again){ CAM.last=code; try{ navigator.vibrate&&navigator.vibrate(60); }catch(e){} $('#cam-msg').textContent=code; await onScanCode(code); CAM.seen=Date.now(); } } } }catch(e){}
   setTimeout(camLoop,180);
 }
-function closeCam(){ CAM.run=false; if(CAM.stream){ CAM.stream.getTracks().forEach(t=>t.stop()); CAM.stream=null; } $('#cam-ov').hidden=true; $('#scan-code').focus(); }
+function closeCam(){ CAM.run=false; CAM.gen=(CAM.gen||0)+1; if(CAM.stream){ CAM.stream.getTracks().forEach(t=>t.stop()); CAM.stream=null; } $('#cam-ov').hidden=true; $('#scan-code').focus(); }
 /* 엑셀 — 내려받기(현재 목록 = 일괄 등록 양식) · 일괄 등록(미리보기 → inv_import 1000줄씩) */
 function catKey(v){ const t=String(v||'').trim(); if(!t) return ''; if(CATL[t]||DEPTS[state.dept].cats.includes(t)) return t; const k=Object.keys(CATL).find(k=>CATL[k].ja===t||CATL[k].en===t); return k||t; }
 async function exportXlsx(){
   try{ if(!window.ExcelJS) await loadScript(EXCELJS_SRC); }catch(e){ toast(tx('camLibFail'),'err'); return; }
   const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('inventory'), H=tx('xH');
-  ws.addRow(H); ws.getRow(1).font={bold:true};
+  ws.addRow([tx('xNote')]); ws.addRow(H); ws.getRow(2).font={bold:true};   // 안내문은 머리글 위에 — 맨 아래에 두면 다시 올릴 때 품목 한 줄로 읽혔다(재검수 2026-12-06 · 읽기는 위 10줄 안에서 머리글을 찾는다)
   state.items.forEach(i=>ws.addRow([i.name_ko||'', catLabel(i.category||'기타'), i.unit||'', i.location||'', num(i.par_level)||'', i.unit_cost!=null?num(i.unit_cost):'', supName(i.supplier_id)||'',
     i.barcode||'', i.case_barcode||'', i.case_qty!=null?num(i.case_qty):'', '', num(i.current_qty)]));
   [8,9].forEach(c=>{ ws.getColumn(c).numFmt='@'; ws.getColumn(c).width=18; }); ws.getColumn(1).width=32; ws.getColumn(2).width=14; ws.getColumn(7).width=16;
-  ws.addRow([]); ws.addRow([tx('xNote')]);
   const buf=await wb.xlsx.writeBuffer(), d=new Date(Date.now()+9*3600*1000).toISOString().slice(0,10).replace(/-/g,'');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); a.download=`inventory_${state.dept}_${d}.xlsx`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
 }
@@ -986,7 +990,8 @@ async function onImpFile(f){
   if(!f) return;
   try{ if(!window.XLSX) await loadScript(XLSX_SRC); }catch(e){ toast(tx('camLibFail'),'err'); return; }
   let parsed;
-  try{ const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; parsed=SZCore.invImportRows(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})); }
+  try{ const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; const _notes=['ja','ko','en'].map(k=>L[k].xNote);   // 예전에 내려받은 파일의 맨 아래 안내문 줄은 버린다
+    parsed=SZCore.invImportRows(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).filter(r=>!(r||[]).some(c=>_notes.includes(String(c).trim())) || (r||[]).filter(c=>String(c).trim()).length>1)); }
   catch(e){ toast(tx('impReadFail')+(e.message||e),'err'); return; }
   if(parsed.headerRow<0){ toast(tx('impNoHeader'),'err'); return; }
   parsed.rows.forEach(r=>{ if(r.category) r.category=catKey(r.category); });
