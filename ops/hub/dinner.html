@@ -99,7 +99,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=45.3">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=45.4">
 </head>
 <body data-so-area="dinner">
 <div class="topbar so-bar">
@@ -129,8 +129,8 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=90"></script>
-<script src="../assets/saizen-ops.js?v=45.3"></script>
+<script src="../assets/saizen-core.js?v=91"></script>
+<script src="../assets/saizen-ops.js?v=45.4"></script>
 <script>
 const $=s=>document.querySelector(s);
 // ── i18n: 화면 chrome 전용(印刷 산출물·도메인 데이터는 미번역) ──
@@ -257,6 +257,7 @@ let supa=null, YM=null, TEAMS=[], DATESEL=new Set(), ACCOMSEL=new Set(), OVR={},
 let VENUE={};   // 날짜 → dinner_venue 행(석식 장소·시간·한 줄 안내) — SQL 134. 안내 모니터(signage.html)가 같은 표를 읽는다.
 let REL={};     // 날짜 → {mode:'snapshot'|'hidden', payload, released_at, released_by, dirty} — 손님 화면 공개 상태(signage_release screen=dinner, SQL 148)
 let HAS_REL=true;   // SQL 148 미적용이면 안내만
+let TVAUTO=new Set();   // TVEN 중 자동 배정이 적은 줄(SQL 206 source='auto') — 사람이 정한 것이 아니므로 후보를 좁히지 않는다
 let TVEN={};    // 'YYYY-MM-DD|event_seq' → venue — 팀별 석식 장소(dinner_team_venue, SQL 145). 날짜 장소 위에 덮는 예외.
 const VOPEN=new Set();   // 「팀별」을 펼친 날짜
 let PCF={};     // 'YYYY-MM-DD|event_seq' → 골프장 수기 지정(play_course, SQL 99) — 간지 팀 평일 중식 판정(SZCore.mealPlan)에 쓴다
@@ -792,11 +793,12 @@ async function loadVenues(){
     if(error)throw error;
     (data||[]).forEach(r=>{ VENUE[fmtDate(r.dinner_date)]=r; });
   }catch(e){ toast(tx('venueFail')+': '+e.message,'err'); }
-  TVEN={};
+  TVEN={}; TVAUTO=new Set();
   try{
-    const {data:tv,error:e2}=await supa.from('dinner_team_venue').select('dinner_date,event_seq,venue').gte('dinner_date',prevDay(ds[0])).lte('dinner_date',ds[ds.length-1]);
+    const {data:tv,error:e2}=await supa.from('dinner_team_venue').select('dinner_date,event_seq,venue,source').gte('dinner_date',prevDay(ds[0])).lte('dinner_date',ds[ds.length-1]);
     if(e2) throw e2;
-    (tv||[]).forEach(r=>{ TVEN[fmtDate(r.dinner_date)+'|'+r.event_seq]=r.venue; });
+    TVAUTO=new Set();
+    (tv||[]).forEach(r=>{ const k=fmtDate(r.dinner_date)+'|'+r.event_seq; TVEN[k]=r.venue; if(r.source==='auto') TVAUTO.add(k); });
   }catch(e){ /* SQL 145 미적용이면 팀별 지정 없이(날짜 장소만) */ }
   // 손님 화면 공개 상태(SQL 148) — 없으면 실시간(종전)
   REL={};
@@ -939,7 +941,7 @@ async function tblAutoRun(date,gen){
   rows.forEach(r=>{ if(r.source==='manual') (taken[r.event_seq]=taken[r.event_seq]||[]).push(r.table_id==null?'none':r.table_id); else (cur[r.event_seq]=cur[r.event_seq]||[]).push(r.table_id); });
   (TASG[prevDay(date)]||[]).forEach(r=>{ if(r.table_id!=null) (prev[r.event_seq]=prev[r.event_seq]||[]).push(r.table_id); });
   const day=dayVenue(date)||'', hasConv=TBLS.some(t=>t.venue==='convention'&&t.active!==false);
-  const pu=units.map(u=>{ const ov=unitVenueOv(u,date), pax=unitPaxOn(u,date);
+  const pu=units.map(u=>{ const ov=unitVenueOvMan(u,date), pax=unitPaxOn(u,date);
     const venues=ov?[ov]:((pax>=TBL_BIG && hasConv && day!=='convention')?['convention',day]:[day]);
     return { key:u.seqs.join(','), seqs:u.seqs.map(Number), pax, venues, special:unitSpecial(u,date), _u:u }; });
   const plan=SZCore.dinnerTablePlan({ tables:TBLS, taken, prev, cur, units:pu });
@@ -954,10 +956,17 @@ async function tblAutoRun(date,gen){
     changed=true;
   }
   // ③ 8인 이상이 컨벤션홀로 앉았는데 그날 장소가 다르면 팀별 장소를 컨벤션홀로(모니터·주방 장소별 식수가 맞게)
-  const toConv=pu.filter(p=>p.venues.length>1 && p.venues[0]==='convention' && !unitVenueOv(p._u,date)).filter(p=>{ const ids=unitTableIds(p._u,date); return ids.length && ids.every(id=>(tblById(id)||{}).venue==='convention'); });
-  if(toConv.length && gen===_tblGen){ const vr=toConv.flatMap(p=>p.seqs.map(q=>({dinner_date:date,event_seq:Number(q),venue:'convention',updated_by:by})));
+  //    자동이 적은 줄은 source='auto'(SQL 206). 컨벤션 테이블에서 밀려났거나 8인 미만이 되면 그 auto 줄을 지워 그날 장소로 돌아오게 한다(사람이 정한 줄은 건드리지 않는다).
+  const convNow=pu.filter(p=>p.venues.length>1 && p.venues[0]==='convention' && !unitVenueOvMan(p._u,date)).filter(p=>{ const ids=unitTableIds(p._u,date); return ids.length && ids.every(id=>(tblById(id)||{}).venue==='convention'); });
+  const convSeqs=new Set(convNow.flatMap(p=>p.seqs.map(String)));
+  const stale=pu.flatMap(p=>p.seqs.map(String)).filter(q=>TVAUTO.has(date+'|'+q) && !convSeqs.has(q));
+  if(stale.length && gen===_tblGen){
+    const {error}=await supa.from('dinner_team_venue').delete().eq('dinner_date',date).eq('source','auto').in('event_seq',stale.map(Number));
+    if(error) toast(tx('venueFail')+': '+error.message,'err'); else { stale.forEach(q=>{ delete TVEN[date+'|'+q]; TVAUTO.delete(date+'|'+q); }); renderVenue(); renderPreview(); changed=true; } }
+  const toConv=convNow.filter(p=>!unitVenueOv(p._u,date));
+  if(toConv.length && gen===_tblGen){ const vr=toConv.flatMap(p=>p.seqs.map(q=>({dinner_date:date,event_seq:Number(q),venue:'convention',source:'auto',updated_by:by})));
     const {error}=await supa.from('dinner_team_venue').upsert(vr,{onConflict:'dinner_date,event_seq'});
-    if(error) toast(tx('venueFail')+': '+error.message,'err'); else { vr.forEach(r=>{ TVEN[date+'|'+r.event_seq]='convention'; }); renderVenue(); renderPreview(); changed=true; } }
+    if(error) toast(tx('venueFail')+': '+error.message,'err'); else { vr.forEach(r=>{ TVEN[date+'|'+r.event_seq]='convention'; TVAUTO.add(date+'|'+r.event_seq); }); renderVenue(); renderPreview(); changed=true; } }
   return changed;
 }
 function renderTables(){
@@ -1077,6 +1086,8 @@ function wireTblReg(){
 }
 function dayVenue(date){ const v=VENUE[date]; return (v&&v.venue)||''; }
 function teamVenueOv(seq,date){ return TVEN[date+'|'+seq]||''; }
+//  사람이 정한 장소만(자동이 적은 컨벤션홀은 빼고) — 자동 배정의 후보 계산용
+function unitVenueOvMan(u,date){ const t=(u.teams||[]).find(x=>teamVenueOv(x.seq,date) && !TVAUTO.has(date+'|'+x.seq)); return t?teamVenueOv(t.seq,date):''; }
 function unitVenueOv(u,date){ const t=(u.teams||[]).find(x=>teamVenueOv(x.seq,date)); return t?teamVenueOv(t.seq,date):''; }   // 묶음 중 지정된 팀의 장소
 function venueShort(v){ return v==='restaurant'?'レ':v==='convention'?'コ':''; }   // 인쇄 会場 열 약호(머리글에 범례)
 // 그날 석식 단위(묶음) — 제외·전원 조기퇴실 제외, 숙소 필터 적용(인쇄·엑셀과 같은 집합)
@@ -1166,11 +1177,11 @@ async function saveTeamVenue(date, seqs, venue){
   try{
     if(!venue){
       const {error}=await supa.from('dinner_team_venue').delete().eq('dinner_date',date).in('event_seq',seqs.map(Number)); if(error) throw error;
-      seqs.forEach(q=>{ delete TVEN[date+'|'+q]; });
+      seqs.forEach(q=>{ delete TVEN[date+'|'+q]; TVAUTO.delete(date+'|'+q); });
     }else{
-      const rows=seqs.map(q=>({dinner_date:date, event_seq:Number(q), venue, updated_by:curUser()||null}));
+      const rows=seqs.map(q=>({dinner_date:date, event_seq:Number(q), venue, source:'manual', updated_by:curUser()||null}));   // 사람이 정했다 = auto 줄도 manual 로 덮는다
       const {error}=await supa.from('dinner_team_venue').upsert(rows,{onConflict:'dinner_date,event_seq'}); if(error) throw error;
-      seqs.forEach(q=>{ TVEN[date+'|'+q]=venue; });
+      seqs.forEach(q=>{ TVEN[date+'|'+q]=venue; TVAUTO.delete(date+'|'+q); });
     }
     toast(tx('venueSaved'),'ok');
     tblAutoFrom(date);

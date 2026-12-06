@@ -46,3 +46,18 @@ test('menuImportPlan — 세율 열이 없는 DB(hasTax=false)는 세율을 내�
   const p = C.menuImportPlan([], [H, ['', 'x', '', '', '', 100, 8, '']], Object.assign({}, O, { hasTax: false }));
   assert.equal('tax_rate' in p.add[0], false);
 });
+
+test('menuImportPlan — 바코드 열: 새 줄·변경에 싣고, 파일 안 겹침·다른 품목의 바코드는 오류(SQL 206 유일 인덱스)', () => {
+  const items = ITEMS.concat([{ id: 3, code: 'GS4', name_ja: 'ティー', venue: 'proshop', category: '골프샵', station: 'none', unit_price: 300, tax_rate: 10, tax_class: 'taxable', sort_order: 0, active: true, barcode: '4900000000024' }]);
+  const HB = ['코드', '일본어명', '장소', '단가', '바코드'];
+  const p = C.menuImportPlan(items, [HB,
+    ['GS3', 'ボール', 'proshop', 500, 4900000000017],          // 기존 줄에 바코드 붙임(숫자 셀)
+    ['', 'グローブ', 'proshop', 1800, '4900000000031'],        // 새 줄 + 바코드
+    ['GS4', 'ティー', 'proshop', 300, ''],                      // 빈 칸 = 그대로(바코드 지우지 않는다)
+    ['', 'キャップ', 'proshop', 2500, '4900000000031'],        // 파일 안 겹침
+    ['', 'マーカー', 'proshop', 400, '4900000000024']], O);    // 다른 품목(GS4)의 바코드
+  assert.deepEqual(p.update.map(u => [u.code, u.patch]), [['GS3', { barcode: '4900000000017' }]]);
+  assert.deepEqual(p.add.map(a => [a.name_ja, a.barcode]), [['グローブ', '4900000000031']]);
+  assert.equal(p.same, 1);
+  assert.deepEqual(p.errors.map(e => [e.line, e.code]), [[5, 'dupBarcode'], [6, 'dupBarcode']]);
+});

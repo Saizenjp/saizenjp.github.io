@@ -85,3 +85,13 @@ test('invImportCheck — 검수 반영: 같은 이름·다른 바코드는 새 �
   assert.equal(r.rows[0].barcode, null);
   assert.equal(C.invImportRows([['品名', 'JAN'], ['A', 4901234567894]]).rows[0].barcode, '4901234567894');
 });
+
+test('invImportCheck — 같은 파일의 앞 줄이 이미 잡은 품목은 이름으로 다시 잡지 않는다(서버 SQL 206 과 같은 규칙)', () => {
+  //  DB 에 바코드 없는 「グローブ」 하나. 파일: 바코드 없는 줄(→ 그 품목 갱신) + 같은 이름·바코드 있는 줄(→ 다른 상품 = 새로)
+  const items = [{ id: 'g', name_ko: 'グローブ', barcode: null, case_barcode: null }];
+  const c = C.invImportCheck(items, [{ line: 2, name: 'グローブ' }, { line: 3, name: 'グローブ', barcode: '4900000000017' }]);
+  assert.equal(c.update, 1); assert.equal(c.add, 1); assert.deepEqual(c.errors, []);
+  //  순서가 반대여도 같다(바코드 줄이 그 품목에 바코드를 붙이고, 뒤 줄은 새 품목)
+  const d = C.invImportCheck(items, [{ line: 2, name: 'グローブ', barcode: '4900000000017' }, { line: 3, name: 'グローブ' }]);
+  assert.equal(d.update, 1); assert.equal(d.add, 1);
+});
