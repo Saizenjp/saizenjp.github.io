@@ -1393,6 +1393,75 @@
     var k = taxKey(p[1], p[0]); var q = k.split(':');
     return { key: k, cls: q[0], rate: Number(q[1]) };
   }
+  // ── 메뉴 엑셀 일괄 등록(Min 2026-12-06 「몇천 개 상품을 모두 수기 등록하는 방식은 싫다」) ──
+  //  내려받은 양식(= 지금 목록)을 엑셀에서 고쳐 다시 올린다. 코드가 같은 줄(대소문자 무시) = 변경 · 없는 코드·빈 코드 = 새 줄(빈 코드는 장소 prefix 로 이어서 채번).
+  //  규칙: 머리글에 있는 열만 본다 · 기존 줄은 **적힌 칸만** 바꾼다(빈 칸 = 그대로) · 값이 같으면 보내지 않는다 · 지우지 않는다(판매 중지는 「활성」 칸).
+  //  opts = { venues:[{key,prefix}], cats:[…], stations:[…], hasTax, venueAlias:{라벨→key}, catAlias:{라벨→값} } — 화면이 자기 목록을 넘긴다.
+  var MENU_HDR = { code: ['코드', 'コード', 'code'], name_ja: ['일본어명', '日本語名', 'japanese', 'name_ja', '品名'], name_ko: ['한국어명', '韓国語名', 'korean', 'name_ko'],
+    venue: ['장소', '場所', '売場', 'venue'], category: ['구분', '区分', 'category'], menu_group: ['대분류', '大分類', 'group', 'menu_group'], sub: ['소분류', '小分類', 'sub'],
+    station: ['조리', '調理', 'station'], unit_price: ['단가', '単価', '가격', '価格', 'price', 'unit_price'], tax: ['세율', '税率', 'tax'], sort_order: ['정렬', '並び順', '並び', 'sort', 'sort_order'], active: ['활성', '판매', '販売', 'active'] };
+  function _menuHdrKey(v) {
+    var t = _half(String(v == null ? '' : v)).replace(/\s+/g, '').toLowerCase(), k, i;
+    if (!t) return '';
+    for (k in MENU_HDR) for (i = 0; i < MENU_HDR[k].length; i++) { var a = MENU_HDR[k][i].toLowerCase(); if (t === a || t.indexOf(a) === 0) return k; }
+    return '';
+  }
+  function menuImportPlan(items, aoa, opts) {
+    opts = opts || {}; items = items || []; aoa = aoa || [];
+    var out = { headerRow: -1, unknown: [], add: [], update: [], same: 0, errors: [] }, r, c, map = null;
+    for (r = 0; r < Math.min(aoa.length, 10) && !map; r++) {
+      var m = {}, row = aoa[r] || [];
+      for (c = 0; c < row.length; c++) { var k = _menuHdrKey(row[c]); if (k && m[k] == null) m[k] = c; }
+      if (m.name_ja != null) { map = m; out.headerRow = r; for (c = 0; c < row.length; c++) if (String(row[c] == null ? '' : row[c]).trim() && !_menuHdrKey(row[c])) out.unknown.push(String(row[c])); }
+    }
+    if (!map) return out;
+    var venues = opts.venues || [], vKeys = venues.map(function (v) { return v.key; }), cats = opts.cats || [], stations = opts.stations || [];
+    var byCode = {}; items.forEach(function (it) { if (it.code) byCode[String(it.code).toLowerCase()] = it; });
+    var maxNo = {}; venues.forEach(function (v) { var mx = 0; items.forEach(function (it) { var mm = String(it.code || '').match(new RegExp('^' + v.prefix + '(\\d+)$')); if (mm) mx = Math.max(mx, parseInt(mm[1], 10)); }); maxNo[v.key] = mx; });
+    var seen = {}, cell = function (row, k) { return map[k] == null ? '' : (row[map[k]] == null ? '' : row[map[k]]); }, txt = function (v) { return String(v).trim(); };
+    var lower = function (o) { var q = {}, k2; for (k2 in (o || {})) q[String(k2).toLowerCase()] = o[k2]; return q; }, vAl = lower(opts.venueAlias), cAl = lower(opts.catAlias);
+    for (r = out.headerRow + 1; r < aoa.length; r++) {
+      var row2 = aoa[r] || [], line = r + 1, err = function (code, val) { out.errors.push({ line: line, code: code, val: val == null ? '' : String(val) }); };
+      if (!row2.some(function (v) { return String(v == null ? '' : v).trim() !== ''; })) continue;
+      var code = _half(txt(cell(row2, 'code'))), ex = code ? byCode[code.toLowerCase()] : null, v = {}, bad = false, t, n;
+      if (code) { if (seen[code.toLowerCase()]) { err('dupCode', code); continue; } seen[code.toLowerCase()] = 1; }
+      t = txt(cell(row2, 'name_ja')); if (t) v.name_ja = t; else if (!ex) { err('needJa', txt(cell(row2, 'name_ko')) || code); continue; }
+      t = txt(cell(row2, 'name_ko')); if (t) v.name_ko = t;
+      t = txt(cell(row2, 'venue')); if (t) { var vk = vKeys.indexOf(t) >= 0 ? t : vAl[t.toLowerCase()]; if (!vk) { err('badVenue', t); bad = true; } else v.venue = vk; }
+      t = txt(cell(row2, 'category')); if (t) { var ck = cats.indexOf(t) >= 0 ? t : cAl[t.toLowerCase()]; if (!ck) { err('badCat', t); bad = true; } else v.category = ck; }
+      t = txt(cell(row2, 'menu_group')); if (t) v.menu_group = t;
+      t = txt(cell(row2, 'sub')); if (t) v.sub = t;
+      t = txt(cell(row2, 'station')).toLowerCase(); if (t) { if (stations.indexOf(t) < 0) { err('badStation', t); bad = true; } else v.station = t; }
+      ['unit_price', 'sort_order'].forEach(function (f) { var raw = cell(row2, f); if (txt(raw) === '') return; n = invNumText(raw); if (n == null) { err('badNum', raw); bad = true; } else v[f] = Math.round(Number(n)); });
+      t = _half(txt(cell(row2, 'tax'))).replace(/%/g, '').toLowerCase();
+      if (t && opts.hasTax !== false) {
+        var tk = null;
+        if (/^(taxable|exempt|outside):\d+$/.test(t)) tk = taxParse(t);
+        else if (t === '10' || t === '8') tk = taxParse('taxable:' + t);
+        else if (t === '0' || /비과세|非課税|exempt/.test(t)) tk = taxParse('exempt:0');
+        else if (/불과세|対象外|不課税|outside/.test(t)) tk = taxParse('outside:0');
+        if (!tk) { err('badTax', t); bad = true; } else { v.tax_rate = tk.rate; v.tax_class = tk.cls; }
+      }
+      t = _half(txt(cell(row2, 'active'))).toLowerCase();
+      if (t) { if (/^(1|y|yes|o|○|true|판매|販売|on)$/.test(t)) v.active = true; else if (/^(0|n|no|x|×|false|중지|停止|off)$/.test(t)) v.active = false; else { err('badActive', t); bad = true; } }
+      if (bad) continue;
+      if (ex) {
+        var patch = {}, diff = {}, f2, any = false;
+        for (f2 in v) { var a2 = ex[f2] == null ? '' : ex[f2], b2 = v[f2]; if (String(a2) !== String(b2)) { patch[f2] = b2; diff[f2] = { from: ex[f2] == null ? null : ex[f2], to: b2 }; any = true; } }
+        if (any) out.update.push({ id: ex.id, code: ex.code, line: line, patch: patch, diff: diff }); else out.same++;
+      } else {
+        var nv = { code: code || null, name_ja: v.name_ja, name_ko: v.name_ko || null, venue: v.venue || opts.defVenue || 'etc', category: v.category || '기타', unit_price: v.unit_price || 0, sort_order: v.sort_order || 0, active: v.active !== false };
+        if (v.menu_group) nv.menu_group = v.menu_group; if (v.sub) nv.sub = v.sub;
+        nv.station = v.station || ((nv.venue === 'front' || nv.venue === 'proshop' || nv.venue === 'golf') ? 'none' : (nv.category === '식음' ? 'kitchen' : 'none'));
+        if (opts.hasTax !== false) { nv.tax_rate = v.tax_rate == null ? TAX_RATE : v.tax_rate; nv.tax_class = v.tax_class || 'taxable'; }
+        if (!nv.code) { var pv = null; venues.forEach(function (x) { if (x.key === nv.venue) pv = x; }); var px = pv ? pv.prefix : 'X', nx;
+          do { maxNo[nv.venue] = (maxNo[nv.venue] || 0) + 1; nx = px + maxNo[nv.venue]; } while (byCode[nx.toLowerCase()] || seen[nx.toLowerCase()]);
+          nv.code = nx; seen[nx.toLowerCase()] = 1; }
+        nv.line = line; out.add.push(nv);
+      }
+    }
+    return out;
+  }
   //  한 줄의 税込 금액 — 청구 행(amount+tax+service_charge) / 장바구니 줄(unit_price×qty) / 직접 gross
   function lineGross(l) {
     if (!l) return 0;
@@ -2746,7 +2815,7 @@
     partnerSegment: partnerSegment,
     partnerAgency: partnerAgency,
     lgcNo: lgcNo,
-    partnerNightType: partnerNightType, partnerGolfType: partnerGolfType, partnerDayType: partnerDayType, partnerGolfDay: partnerGolfDay, dinnerTablePlan: dinnerTablePlan, dinnerTableUse: dinnerTableUse, invCodeNorm: invCodeNorm, invNumText: invNumText, invImportRows: invImportRows, invImportCheck: invImportCheck, invScanFind: invScanFind, partnerQuote: partnerQuote,
+    partnerNightType: partnerNightType, partnerGolfType: partnerGolfType, partnerDayType: partnerDayType, partnerGolfDay: partnerGolfDay, dinnerTablePlan: dinnerTablePlan, dinnerTableUse: dinnerTableUse, invCodeNorm: invCodeNorm, invNumText: invNumText, menuImportPlan: menuImportPlan, invImportRows: invImportRows, invImportCheck: invImportCheck, invScanFind: invScanFind, partnerQuote: partnerQuote,
     partnerRateRows: partnerRateRows, partnerRateCands: partnerRateCands, partnerPrice: partnerPrice,
     PARTNER_TRAVEL_MIN: PARTNER_TRAVEL_MIN, PARTNER_BUS_MIN: PARTNER_BUS_MIN, PARTNER_POINTS: PARTNER_POINTS,
     partnerAliasList: partnerAliasList, partnerFindNames: partnerFindNames, partnerRemarkPlan: partnerRemarkPlan,
