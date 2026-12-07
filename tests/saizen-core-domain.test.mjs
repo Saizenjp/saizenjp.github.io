@@ -233,7 +233,7 @@ test('roomTypeLabel · zoneLabel: 내보내기 + 3개국어', () => {
   assert.equal(typeof SZCore.roomTypeLabel, 'function');
   assert.equal(typeof SZCore.zoneLabel, 'function');
   assert.equal(SZCore.roomTypeLabel('트윈', 'ja'), 'ツイン');
-  assert.equal(SZCore.roomTypeLabel('트윈', 'ko'), '스탠다드 트윈');          // 저장값 「트윈」의 표시명(2026-07)
+  assert.equal(SZCore.roomTypeLabel('트윈', 'ko'), '트윈');                   // 2027 룸타입 이름 그대로(Min 2026-12-07 — 옛 표시 「스탠다드 트윈」)
   assert.equal(SZCore.roomTypeLabel('디럭스더블트윈', 'en'), 'Deluxe Double Twin');
   assert.equal(SZCore.roomTypeLabel('없는타입', 'ja'), '없는타입');           // 미등록 = 원문
   assert.equal(SZCore.roomTypeLabel(null, 'ja'), '');

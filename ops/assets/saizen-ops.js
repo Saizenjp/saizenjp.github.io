@@ -123,7 +123,7 @@
       ix_cInvShizuH: '志津の宿 在庫',
       ix_cInvShizuCd: '志津の宿の備品・アメニティ・リネンの在庫と仕入',
       ix_calOpen: '📅 月·年カレンダー →', ix_stayNow: '🏨 現在の滞在', ix_ciToday: '🛬 本日IN', ix_coToday: '🛫 本日OUT',
-      ix_regData: '📅 登録済データ', ix_regMore: 'さらに表示', ix_regMoreUnit: 'か月', ix_teamUnit: 'チーム', ix_pplUnit: '名',
+      ix_regData: '📅 登録済データ', ix_regOldD: '{n}日前', ix_regOldH: '{n}時間前', ix_regOldT: '今月以降の月で、最後の取込から24時間以上たっています — エムクリックのファイルを取り直してください', ix_regMore: 'さらに表示', ix_regMoreUnit: 'か月', ix_teamUnit: 'チーム', ix_pplUnit: '名',
       ix_wxTitle: '時間別天気', ix_wxYama: 'やまなみ(阿蘇)', ix_wxKuma: '熊本市内', ix_wxNow: '今', ix_wxHour: '時', ix_wxTmr: '明日',
       ix_wxNone: '天気を読み込めませんでした。', ix_wxProvider: '提供: Open-Meteo',
 
@@ -546,7 +546,7 @@
       ix_cInvShizuH: '시즈노야도 재고',
       ix_cInvShizuCd: '시즈노야도 비품·어메니티·린넨 재고와 사입',
       ix_calOpen: '📅 월·연 캘린더 →', ix_stayNow: '🏨 지금 체류', ix_ciToday: '🛬 오늘 체크인', ix_coToday: '🛫 오늘 체크아웃',
-      ix_regData: '📅 등록된 데이터', ix_regMore: '더 보기', ix_regMoreUnit: '개월', ix_teamUnit: '팀', ix_pplUnit: '명',
+      ix_regData: '📅 등록된 데이터', ix_regOldD: '{n}일 전', ix_regOldH: '{n}시간 전', ix_regOldT: '이번 달 이후의 달인데 마지막 등록에서 24시간이 넘었습니다 — 엠클릭 파일을 다시 받아 올려 주세요', ix_regMore: '더 보기', ix_regMoreUnit: '개월', ix_teamUnit: '팀', ix_pplUnit: '명',
       ix_wxTitle: '시간별 날씨', ix_wxYama: '야마나미(아소)', ix_wxKuma: '구마모토 시내', ix_wxNow: '지금', ix_wxHour: '시', ix_wxTmr: '내일',
       ix_wxNone: '날씨를 불러오지 못했습니다.', ix_wxProvider: '제공: Open-Meteo',
 
@@ -967,7 +967,7 @@
       ix_cInvShizuCd: 'Stock and purchasing for Shizu supplies, amenities and linen',
       ix_cInvFnbCd: 'Stock and purchasing for food, drinks, liquor and kitchen supplies',
       ix_calOpen: '📅 Month/Year calendar →', ix_stayNow: '🏨 Staying now', ix_ciToday: '🛬 In today', ix_coToday: '🛫 Out today',
-      ix_regData: '📅 Registered data', ix_regMore: 'Show more', ix_regMoreUnit: ' months', ix_teamUnit: ' teams', ix_pplUnit: ' ppl',
+      ix_regData: '📅 Registered data', ix_regOldD: '{n}d ago', ix_regOldH: '{n}h ago', ix_regOldT: 'A current or future month last imported more than 24 hours ago — download the M-Click files again and upload', ix_regMore: 'Show more', ix_regMoreUnit: ' months', ix_teamUnit: ' teams', ix_pplUnit: ' ppl',
       ix_wxTitle: 'Hourly weather', ix_wxYama: 'Yamanami (Aso)', ix_wxKuma: 'Kumamoto city', ix_wxNow: 'Now', ix_wxHour: ':00', ix_wxTmr: 'Tomorrow',
       ix_wxNone: 'Could not load the weather.', ix_wxProvider: 'Source: Open-Meteo',
 
