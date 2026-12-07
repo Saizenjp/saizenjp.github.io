@@ -1398,6 +1398,70 @@
     var k = taxKey(p[1], p[0]); var q = k.split(':');
     return { key: k, cls: q[0], rate: Number(q[1]) };
   }
+  // ── 회원 엑셀 일괄 등록(Min 2026-12-07 「회원 엑셀로 추가할 수 있게 열어줘」) ──
+  //  키 = 성명(공백 제거) + 생년 6자리(member_codes.member_key). 같은 키 = 적힌 칸 중 바뀐 것만 변경(빈 칸은 그대로) · 없는 키 = 새 회원. 지우지 않는다.
+  //  코드는 비워도 된다(나중에 배정). 등급·구분은 아는 값만 받는다(오타가 새 등급으로 저장되지 않게).
+  var MEMBER_HDR = { key: ['그룹내배정된아이디', '배정된아이디', '아이디', '키', 'member_key'], name: ['성명', '이름', '고객명', '회원명', '氏名', 'name'],
+    birth: ['생년월일', '생년', '生年月日', 'birth'], code: ['태그코드', '그룹코드', '코드', 'タグ', 'code'], member_class: ['회원권구분', '고객구분', '등급', '회원권', 'class'],
+    mem_no: ['회원번호', 'mem_no'], mem_type: ['회원구분', '구분', 'mem_type'], rep_name: ['정회원명', '정회원', '대표', 'rep_name'] };
+  var MEMBER_CLASSES = ['다이아몬드', '다이아몬드Ⅱ', '골드', '특별', 'EWRC', 'EWRCⅡ', 'EWRC이용권'];
+  function _memHdrKey(v) {
+    var t = _half(String(v == null ? '' : v)).replace(/\s+/g, '').toLowerCase(), order = ['key', 'birth', 'member_class', 'mem_no', 'mem_type', 'rep_name', 'code', 'name'], i, j;
+    if (!t) return '';
+    for (i = 0; i < order.length; i++) for (j = 0; j < MEMBER_HDR[order[i]].length; j++) if (t === MEMBER_HDR[order[i]][j].toLowerCase()) return order[i];
+    return '';
+  }
+  //  생년 → YYMMDD. 날짜 칸(Date) · 8자리(19700101·1970-01-01·1971.3.9) · 6자리 · 숫자 칸에서 앞 0 이 빠진 5자리 이하. 못 읽으면 ''.
+  function _memBirth(v) {
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; }, ok = function (m, d) { return m >= 1 && m <= 12 && d >= 1 && d <= 31; };
+    if (v instanceof Date) return isNaN(v.getTime()) ? '' : p2(v.getFullYear() % 100) + p2(v.getMonth() + 1) + p2(v.getDate());
+    if (typeof v === 'number') { if (!isFinite(v) || v < 0) return ''; v = String(Math.round(v)); if (v.length < 6) v = ('000000' + v).slice(-6); }
+    var s = _half(String(v == null ? '' : v)).trim(), m = s.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/);
+    if (m) return ok(+m[2], +m[3]) ? m[1].slice(2) + p2(+m[2]) + p2(+m[3]) : '';
+    s = s.replace(/\D/g, '');
+    if (s.length === 8) return ok(+s.slice(4, 6), +s.slice(6, 8)) ? s.slice(2) : '';
+    if (s.length === 6) return ok(+s.slice(2, 4), +s.slice(4, 6)) ? s : '';
+    return '';
+  }
+  function memberImportPlan(existing, aoa) {
+    var out = { headerRow: -1, unknown: [], add: [], update: [], same: 0, errors: [] }, r, c, map = null;
+    aoa = aoa || [];
+    for (r = 0; r < Math.min(aoa.length, 10) && !map; r++) {
+      var m = {}, row = aoa[r] || [];
+      for (c = 0; c < row.length; c++) { var k = _memHdrKey(row[c]); if (k && m[k] == null) m[k] = c; }
+      if (m.key != null || (m.name != null && m.birth != null)) { map = m; out.headerRow = r; for (c = 0; c < row.length; c++) if (String(row[c] == null ? '' : row[c]).trim() && !_memHdrKey(row[c])) out.unknown.push(String(row[c])); }
+    }
+    if (!map) return out;
+    var byKey = {}; (existing || []).forEach(function (e) { if (e && e.member_key) byKey[e.member_key] = e; });
+    var seen = {}, cell = function (row, k) { return map[k] == null ? '' : (row[map[k]] == null ? '' : row[map[k]]); }, txt = function (v) { return _half(String(v == null ? '' : v)).trim(); };
+    for (r = out.headerRow + 1; r < aoa.length; r++) {
+      var row2 = aoa[r] || [], line = r + 1, err = function (code, val) { out.errors.push({ line: line, code: code, val: val == null ? '' : String(val) }); };
+      if (!row2.some(function (v) { return String(v == null ? '' : v).trim() !== ''; })) continue;
+      var name = txt(cell(row2, 'name')).replace(/\s+/g, ''), birth = _memBirth(cell(row2, 'birth')), kraw = txt(cell(row2, 'key')).replace(/\s+/g, ''), km = kraw.match(/^(.*?)(\d{6})$/);
+      if (km && km[1]) { if (!name) name = km[1]; if (!birth) birth = km[2]; }
+      if (!name) { err('noName', kraw); continue; }
+      if (!birth) { err('noBirth', name); continue; }
+      var key = name + birth;
+      if (seen[key]) { err('dupInFile', key); continue; } seen[key] = 1;
+      var v = {}, t = txt(cell(row2, 'code')).replace(/\s+/g, '');
+      if (t) { t = t.slice(0, 2).toUpperCase() + t.slice(2); if (!/^[A-Z]{2}[ぁ-ゖァ-ヶ]$/.test(t))   /* 영문 2 + 가나 1(히라가나·가타카나 — 실제 코드에 둘 다 있다) */ { err('badCode', t); continue; } v.code = t; }
+      t = txt(cell(row2, 'member_class')).replace(/\s+/g, '');
+      if (t) { t = t.replace(/(II|ⅱ|2)$/i, 'Ⅱ').replace(/^ewrc/i, 'EWRC'); if (MEMBER_CLASSES.indexOf(t) < 0) { err('badClass', t); continue; } v.member_class = t; }
+      t = txt(cell(row2, 'mem_type')).replace(/\s+/g, '');
+      if (t) { if (t !== '정회원' && t !== '지정회원') { err('badType', t); continue; } v.mem_type = t; }
+      t = txt(cell(row2, 'mem_no')); if (t) v.mem_no = t;
+      t = txt(cell(row2, 'rep_name')).replace(/\s+/g, ''); if (t) v.rep_name = t;
+      var ex = byKey[key];
+      if (ex) {
+        var patch = {}, diff = {}, any = false, f;
+        for (f in v) { if (String(ex[f] == null ? '' : ex[f]) !== String(v[f])) { patch[f] = v[f]; diff[f] = { from: ex[f] == null ? null : ex[f], to: v[f] }; any = true; } }
+        if (any) out.update.push({ member_key: key, line: line, patch: patch, diff: diff }); else out.same++;
+      } else {
+        out.add.push({ member_key: key, name_kr: name, code: v.code || null, member_class: v.member_class || null, mem_no: v.mem_no || null, mem_type: v.mem_type || null, rep_name: v.rep_name || null, line: line });
+      }
+    }
+    return out;
+  }
   // ── 예약 비고의 식사 요청 뽑기(Min 2026-12-06 — 석식 화면이 「비고에 식사 요청이 있는 팀」을 후보로 보여 준다. 자동 등록 아님) ──
   //  비고 여러 칸을 조각(줄바꿈 / , · ;)으로 나눠 식사 낱말이 든 조각만 돌려준다. 같은 조각은 한 번만.
   var MEAL_RE = /알레르기|알러지|アレルギ|allerg|채식|비건|베지|vegan|vegetarian|ベジ|할랄|halal|ハラル|글루텐|gluten|유당|견과|갑각류|특식|特食|特別食|못\s*먹|못\s*드|안\s*먹|안\s*드[심시세]|食べられ|食べれ|NG食|苦手/i;
@@ -2838,7 +2902,7 @@
     partnerSegment: partnerSegment,
     partnerAgency: partnerAgency,
     lgcNo: lgcNo,
-    partnerNightType: partnerNightType, partnerGolfType: partnerGolfType, partnerDayType: partnerDayType, partnerGolfDay: partnerGolfDay, dinnerTablePlan: dinnerTablePlan, dinnerTableUse: dinnerTableUse, invCodeNorm: invCodeNorm, invNumText: invNumText, menuImportPlan: menuImportPlan, mealHints: mealHints, invImportRows: invImportRows, invImportCheck: invImportCheck, invScanFind: invScanFind, partnerQuote: partnerQuote,
+    partnerNightType: partnerNightType, partnerGolfType: partnerGolfType, partnerDayType: partnerDayType, partnerGolfDay: partnerGolfDay, dinnerTablePlan: dinnerTablePlan, dinnerTableUse: dinnerTableUse, invCodeNorm: invCodeNorm, invNumText: invNumText, menuImportPlan: menuImportPlan, mealHints: mealHints, memberImportPlan: memberImportPlan, MEMBER_CLASSES: MEMBER_CLASSES, invImportRows: invImportRows, invImportCheck: invImportCheck, invScanFind: invScanFind, partnerQuote: partnerQuote,
     partnerRateRows: partnerRateRows, partnerRateCands: partnerRateCands, partnerPrice: partnerPrice,
     PARTNER_TRAVEL_MIN: PARTNER_TRAVEL_MIN, PARTNER_BUS_MIN: PARTNER_BUS_MIN, PARTNER_POINTS: PARTNER_POINTS,
     partnerAliasList: partnerAliasList, partnerFindNames: partnerFindNames, partnerRemarkPlan: partnerRemarkPlan,
