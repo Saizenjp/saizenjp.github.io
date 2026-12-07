@@ -82,7 +82,7 @@
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fbf3e2;color:#7a5a16}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=46.1">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=46.2">
 </head>
 <body data-so-area="kds">
 <script>(function(){ if(new URLSearchParams(location.search).get('view')==='front') document.body.setAttribute('data-so-area','kds_front'); })();</script>
@@ -120,6 +120,7 @@
   <label><input type="checkbox" id="auto" checked> <span data-i18n="ki_auto"></span></label>
   <label id="snd-label" title=""><input type="checkbox" id="snd" checked> <span id="t-snd"></span></label>
   <button class="btn ghost sm" id="btn-refresh" type="button" data-i18n="ki_refresh"></button>
+  <button class="btn ghost sm" id="btn-soldout" type="button"></button>
   <span class="hint" id="updated"></span>
 </div>
 
@@ -130,7 +131,7 @@
 <div id="toast"></div>
 
 <script src="../assets/saizen-core.js?v=94"></script><!-- 묶음 통일 태그 계산(SZCore) -->
-<script src="../assets/saizen-ops.js?v=46.1"></script>
+<script src="../assets/saizen-ops.js?v=46.2"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 주방 화면(KDS)  · docs 정산명세(04) Phase 3
@@ -144,19 +145,22 @@ let supa=null;
 //  화면 chrome 대부분은 saizen-ops.js의 data-i18n(t())이 처리. 여기 L은
 //  data-i18n으로 못 거는 동적 JS 문자열(토스트·상태·alert)과 정적 일부만 담당.
 const L={
-  ja:{ sndLabel:'通知', sndTitle:'新規注文の通知音',
+  ja:{ soBtn:'本日品切れ', soTitle:'本日の品切れ', soHint:'押すと今日一日 POS で注文できなくなります。もう一度押すと解除。明日は自動で戻ります。', soSearch:'メニューを検索', soOn:'品切れ', soOff:'販売中', soNone:'該当するメニューがありません', soClose:'閉じる', soFail:'変更できませんでした: ', soNoSql:'品切れ機能(SQL 208)がありません',
+    sndLabel:'通知', sndTitle:'新規注文の通知音',
     needUrlKey:'URL・key必要', connecting:'接続中…', connectedTxt:'接続済', connectedBtn:'✓ 接続済',
     connOkToast:'Supabaseに接続しました', connFail:'接続失敗', connFailBtn:'接続失敗・再試行',
     connFailToast:'接続失敗', connFailHint:'（厨房SQL 12を実行・keyを確認）', connNetHint:'（ネットワークを確認してください。自動で再接続します）',
     reconnecting:'再接続中…', acceptFail:'受付処理に失敗しました', doneFail:'完了処理に失敗しました',
     offlineNoAct:'接続が切れているため処理できません。再接続後にもう一度押してください', staleTicket:'反映されませんでした（他の画面で処理済みか、権限がありません）。最新の状態を読み込みました' },
-  ko:{ sndLabel:'알림', sndTitle:'신규 주문 알림음',
+  ko:{ soBtn:'오늘 품절', soTitle:'오늘 품절', soHint:'누르면 오늘 하루 POS 에서 주문할 수 없게 됩니다. 다시 누르면 해제. 내일은 자동으로 풀립니다.', soSearch:'메뉴 검색', soOn:'품절', soOff:'판매 중', soNone:'해당하는 메뉴가 없습니다', soClose:'닫기', soFail:'바꾸지 못했습니다: ', soNoSql:'품절 기능(SQL 208)이 없습니다',
+    sndLabel:'알림', sndTitle:'신규 주문 알림음',
     needUrlKey:'URL·key 필요', connecting:'연결 중…', connectedTxt:'연결됨', connectedBtn:'✓ 연결됨',
     connOkToast:'Supabase 연결됨', connFail:'연결 실패', connFailBtn:'연결 실패 · 재시도',
     connFailToast:'연결 실패', connFailHint:'(주방 SQL 12 실행·키 확인)', connNetHint:'(네트워크를 확인하세요. 자동으로 다시 연결합니다)',
     reconnecting:'재연결 중…', acceptFail:'접수 처리 실패', doneFail:'완료 처리 실패',
     offlineNoAct:'연결이 끊겨 처리되지 않았습니다. 다시 연결된 뒤 한 번 더 눌러 주세요', staleTicket:'반영되지 않았습니다(다른 화면에서 이미 처리했거나 권한이 없습니다). 최신 상태를 다시 읽었습니다' },
-  en:{ sndLabel:'Sound', sndTitle:'New order alert sound',
+  en:{ soBtn:'Sold out today', soTitle:'Sold out today', soHint:'Tap to stop orders on the POS for today. Tap again to undo. It clears by itself tomorrow.', soSearch:'Search menu', soOn:'Sold out', soOff:'On sale', soNone:'No matching item', soClose:'Close', soFail:'Could not change: ', soNoSql:'Sold-out feature (SQL 208) is missing',
+    sndLabel:'Sound', sndTitle:'New order alert sound',
     needUrlKey:'URL·key required', connecting:'Connecting…', connectedTxt:'Connected', connectedBtn:'✓ Connected',
     connOkToast:'Connected to Supabase', connFail:'Connection failed', connFailBtn:'Failed · retry',
     connFailToast:'Connection failed', connFailHint:'(run kitchen SQL 12 · check key)', connNetHint:'(check the network — reconnecting automatically)',
@@ -169,8 +173,46 @@ function applyStatic(){
   if(_connKey) setConn(_connKey,_connCls);   // 연결 상태 칩을 지금 언어로
   const sl=$('#t-snd'); if(sl) sl.textContent=tx('sndLabel');
   const lab=$('#snd-label'); if(lab) lab.title=tx('sndTitle');
+  soldBtnLabel();
 }
 
+// ── 오늘 품절(SQL 208 — Min 2026-12-07): 재료가 떨어진 메뉴를 누르면 오늘(JST) 하루 POS 에서 담기지 않는다. 내일은 저절로 풀린다. ──
+let SOLD={items:[], q:''};
+function jstToday(){ return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10); }
+function soldOn(m){ return String(m.soldout_date||'').slice(0,10)===jstToday(); }
+function soldBtnLabel(){ const b=$('#btn-soldout'); if(b){ const n=SOLD.items.filter(soldOn).length; b.textContent=tx('soBtn')+(n?` (${n})`:''); } }
+async function soldLoad(){
+  if(!supa) return false;
+  const {data,error}=await supa.from('menu_items').select('id,code,name_ja,name_ko,station,venue,soldout_date,sort_order').eq('active',true).in('station',['kitchen','bar']).order('sort_order').limit(2000);
+  if(error){ if(/soldout_date/.test(String(error.message||''))) toast(tx('soNoSql'),'err'); return false; }
+  SOLD.items=data||[]; soldBtnLabel(); return true;
+}
+function soldRender(){
+  const box=$('#so-list'); if(!box) return; const q=SOLD.q.trim().toLowerCase();
+  const list=SOLD.items.filter(m=>!q||[m.code,m.name_ja,m.name_ko].some(x=>String(x||'').toLowerCase().includes(q))).sort((a,b)=>(soldOn(b)?1:0)-(soldOn(a)?1:0));
+  box.innerHTML=list.length?list.map(m=>`<button type="button" data-id="${m.id}" style="display:flex;gap:8px;align-items:center;width:100%;text-align:left;font-family:inherit;font-size:14px;padding:9px 10px;margin-bottom:5px;border-radius:9px;cursor:pointer;border:1px solid ${soldOn(m)?'var(--err)':'var(--border)'};background:var(--surface);color:var(--text)">
+      <span style="flex:1;min-width:0"><b>${esc(m.name_ja||'')}</b>${m.name_ko?` <span style="color:var(--muted);font-size:12px">${esc(m.name_ko)}</span>`:''}</span>
+      <b style="flex:none;color:${soldOn(m)?'var(--err)':'var(--muted)'}">${esc(soldOn(m)?tx('soOn'):tx('soOff'))}</b></button>`).join(''):`<div style="color:var(--muted);padding:12px">${esc(tx('soNone'))}</div>`;
+  box.querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click',async()=>{ const m=SOLD.items.find(x=>String(x.id)===b.dataset.id); if(!m) return; b.disabled=true;
+    const {data,error}=await supa.rpc('menu_soldout_set',{p_id:m.id,p_on:!soldOn(m)});
+    if(error){ toast(tx('soFail')+(error.message||''),'err'); b.disabled=false; return; }
+    m.soldout_date=data||null; soldBtnLabel(); soldRender(); }));
+}
+async function soldOpen(){
+  if(!(await soldLoad())) return;
+  SOLD.q='';
+  const bg=document.createElement('div'); bg.id='so-bg';
+  bg.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(31,42,24,.5);display:flex;align-items:center;justify-content:center;padding:14px';
+  bg.innerHTML=`<div style="background:var(--surface);border-radius:12px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border)"><b>${esc(tx('soTitle'))}</b><div style="font-size:12px;color:var(--muted);margin-top:3px">${esc(tx('soHint'))}</div>
+      <input class="inp" id="so-q" type="search" placeholder="${esc(tx('soSearch'))}" style="width:100%;margin-top:8px"></div>
+    <div id="so-list" style="overflow:auto;padding:10px 16px"></div>
+    <div style="padding:10px 16px;border-top:1px solid var(--border);text-align:right"><button class="btn sm" id="so-close" type="button">${esc(tx('soClose'))}</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.querySelector('#so-q').addEventListener('input',e=>{ SOLD.q=e.target.value; soldRender(); });
+  bg.querySelector('#so-close').addEventListener('click',()=>bg.remove());
+  soldRender();
+}
 const POLL_MS=7000;
 const AGE_WARN=600, AGE_OLD=1200;   // 10분 경과 주의 · 20분 경과 지연(초)
 // ?view=front 로 들어오면 바·프론트(주방+바 전체) 화면으로 시작.
@@ -334,6 +376,7 @@ function handleConnLoss(err){
 
 // ── 부팅 ──
 $('#btn-connect').addEventListener('click',connect);
+$('#btn-soldout').addEventListener('click',soldOpen);
 $('#btn-refresh').addEventListener('click',refresh);
 $('#auto').addEventListener('change',()=>{ if($('#auto').checked){refresh();startPoll();} else stopPoll(); });
 $('#station-seg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
