@@ -240,7 +240,7 @@ test('roomTypeLabel · zoneLabel: 내보내기 + 3개국어', () => {
   assert.equal(SZCore.zoneLabel('7층', 'ja'), '7階');
   assert.equal(SZCore.zoneLabel('7층', 'en'), '7F');
   assert.equal(SZCore.zoneLabel('7층', 'ko'), '7층');
-  assert.equal(SZCore.zoneLabel('돔하우스', 'ja'), 'ドームハウス');            // 층이 아닌 구역 = accomLabel
+  assert.equal(SZCore.zoneLabel('돔하우스', 'ja'), 'ドームステイ');            // 층이 아닌 구역 = accomLabel
   assert.equal(SZCore.zoneLabel('', 'ja'), '');
 });
 
@@ -250,7 +250,7 @@ test('accomLabel: 3개국어 라벨 · 키 패리티 · 미등록 폴백', () =>
   assert.equal(SZCore.accomLabel('시즈노야도 료칸', 'ja'), '志津の宿');       // 満願寺温泉 志津の宿(가타카나 음차 아님)
   assert.equal(SZCore.accomLabel('시즈노야도', 'ja'), '志津の宿');            // 구역 표기도 동일
   assert.equal(SZCore.accomLabel('야마나미리조트', 'ko'), '야마나미리조트');
-  assert.equal(SZCore.accomLabel('돔하우스', 'en'), 'Dome House');
+  assert.equal(SZCore.accomLabel('돔하우스', 'en'), 'Dome Stay');
   // 3개국어 전부 채워져 있어야 함(빈 값이면 화면에 빈칸)
   for (const k of Object.keys(SZCore.ACCOM_LABEL)) {
     for (const l of ['ja', 'ko', 'en']) {

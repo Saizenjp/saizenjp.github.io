@@ -25,18 +25,18 @@
   //   저장값(키)·일본어·영어 표시는 그대로 둔다: 현장(일본어 화면)은 건물의 실제 이름으로 일한다. 바뀌는 것은 한국어 화면의 글자뿐.
   var ACCOM_LABEL = {
     '야마나미리조트': { ja: 'やまなみリゾート', ko: '야마나미리조트', en: 'Yamanami Resort' },
-    '쿠주힐즈':       { ja: '久住ヒルズ',       ko: '쿠쥬 프라이빗 타운', en: 'Kuju Hills' },
+    '쿠주힐즈':       { ja: '久住プライベートタウン',       ko: '쿠쥬 프라이빗 타운', en: 'Kuju Private Town' },
     '간지호텔':       { ja: 'ガンジーホテル',   ko: '간지호텔',       en: 'The Guernsey Hotel' },
     '시즈노야도 료칸':{ ja: '志津の宿',         ko: '시즈노야도 료칸', en: 'Shizu-no-Yado' },
     '시즈노야도':     { ja: '志津の宿',         ko: '시즈노야도',     en: 'Shizu-no-Yado' },
     // 야마나미 안의 구역(room.html 필터 등)
     '호텔':           { ja: 'やまなみホテル',   ko: '야마나미 호텔',  en: 'Yamanami Hotel' },   // 표시 라벨만 (키 '호텔'은 불변 — Min 2026-08)
-    '소보5동':        { ja: '祖母5棟',          ko: '소보 테라스',    en: 'Sobo No.5' },
+    '소보5동':        { ja: '祖母テラス',          ko: '소보 테라스',    en: 'Sobo Terrace' },
     '골프텔':         { ja: 'ゴルフテル',       ko: '골프텔',         en: 'Golftel' },   // 구 명칭(2026-08 「호텔」로 변경) — 과거 데이터 표시용 유지
     '관내별장':       { ja: '館内別荘',         ko: '관내별장',       en: 'On-site Villa' },
-    '소보별장':       { ja: '祖母別荘',         ko: '히노키 스테이',  en: 'Sobo Villa' },
-    '아소별장':       { ja: '阿蘇別荘',         ko: '아소 프레스티지', en: 'Aso Villa' },
-    '돔하우스':       { ja: 'ドームハウス',     ko: '돔스테이',       en: 'Dome House' },
+    '소보별장':       { ja: 'ヒノキステイ',         ko: '히노키 스테이',  en: 'Hinoki Stay' },
+    '아소별장':       { ja: '阿蘇プレステージ',         ko: '아소 프레스티지', en: 'Aso Prestige' },
+    '돔하우스':       { ja: 'ドームステイ',     ko: '돔스테이',       en: 'Dome Stay' },
     // 시즈노야도 구역 — 2027 룸타입 「본관(개인온천X)」「별채(개인온천O)」
     '본관':           { ja: '本館',             ko: '본관(개인온천X)', en: 'Main (no private onsen)' },
     '별채':           { ja: '別棟',             ko: '별채(개인온천O)', en: 'Annex (private onsen)' }
