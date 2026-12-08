@@ -31,6 +31,8 @@
   · ?screen=wall (통로 65~75형 디지털 월: 화면 로테이션 — 오늘의 식사 안내(조식·중식 기본 문구 signage_texts + 석식 장소·시간) → 오늘의 라운딩 3열 → 리조트 안내(홍보) → 안내 → 날씨. Min 2026-10-26 「한 화면에 묶으면 자리가 부족 — 나눠서」)
   · 홍보(announcements.kind='promo', screens): 로비·월은 「리조트 안내」 화면(카드 격자), 2층 석식·코스 화면은 맨 아래 띠(최대 3장) — 없으면 띠가 사라진다. 석식 공개 제어(signage_release screen='dinner')는 코스와 같다(hidden=준비 중).
   · **한 페이지 원칙(Min 2026-10-26)**: 코스·석식 명단은 1·2페이지로 넘기지 않는다 — 줄 수에 맞춰 글자를 줄이고(하한 있음), 석식은 열 수(최대 6)를 늘린다. 그래도 넘치면 지난 줄부터 치운다. 큰 TV(75형)·`?scale=` 로 현장 조정.
+  · ?screen=avail (예약 문의 가능 현황 — Min 2026-12-08: 숙소 줄 × 날짜에 ○ 여유 · △ 임박 · × 마감만. signage_avail(SQL 210). 로비 로테이션에도 한 화면으로 들어간다.
+      예약 파일을 올린 지 3일이 넘으면 표를 내린다. 연락 문구·QR 주소는 공지 보드 「손님 화면 기본 문구」. ?months=1~6)
   · ?screen=office (사무실·프론트 뒤, 직원용: 오늘 진행 현황 숫자판 — signage_office. 일본어 우선. 이름·방번호·금액 없음)
   · ?date=YYYY-MM-DD (시험용) · ?cut=21 (석식: 이 시각 이후엔 내일 / 코스·월: 17) · ?refresh=60 (초) · ?rot=20 (로비 화면 전환 초) · ?rows= (옛 인자, 지금은 무시 — 한 페이지 자동)
   · ?scale=1.2 (글자 배율 — 큰 TV·먼 거리면 올린다. 시인성 최우선: 굵은 서체·줄 수 적게)
@@ -41,15 +43,18 @@
 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script src="../assets/saizen-core.js?v=97"></script>
+<script src="../assets/qrcode-generator.js?v=1"></script>
 <style>
   /* 기본 = 밝은 화면(Min 2026-10-26 「밝은 테마로 진행해」 — 고령층 가독성: 밝은 바탕에 진한 글자). 어두운 복도는 ?theme=dark(아래 팔레트). 토큰 이름은 둘이 같다. */
   :root{ --bg:#f4f6f2; --panel:#ffffff; --panel2:#e9eee3; --line:#d2d8cc; --line2:#b4bfab; --ink:#1b211b; --ink2:#2f3a2f; --muted:#5d6a5a;
          --acc:#3f6a2a; --acc2:#7c9a66; --warm:#9a7322; --err:#a43d2f; --rain:#2d6cb5;
+         --av-f:#cfe8d4; --av-fi:#1f5a2c; --av-t:#f6dfa6; --av-ti:#6b4a06; --av-x:#c9cdc6; --av-xi:#5d6a5a;
          --c-aso:#3f7a2e; --c-sobo:#2b6a9c; --c-kuju:#8a6a1c; --warn-bd:#c9634f; --warn-bg:#fbe9e5; --warn-ink:#b3261e; --z:1;
          --cap-bg:rgba(0,0,0,.72); --cap-ink:#ffffff;   /* 광고 이미지 위 캡션 띠(테마 무관) */
          --mono:'SFMono-Regular',Consolas,Menlo,'SZJpMono',monospace; }
   html[data-theme="dark"]{ --bg:#0f1311; --panel:#161c18; --panel2:#1c2420; --line:#293229; --line2:#3b473c; --ink:#f7f9f3; --ink2:#dfe7d8; --muted:#a2b19c;
          --acc:#a9d38f; --acc2:#5f8a4e; --warm:#f1dc9e; --err:#f2b8ab; --rain:#9fc8ff;
+         --av-f:#24492c; --av-fi:#cfe8d4; --av-t:#5c4712; --av-ti:#f6dfa6; --av-x:#2a302b; --av-xi:#a2b19c;
          --c-aso:#b9d7a6; --c-sobo:#9fc4e2; --c-kuju:#e6cf93; --warn-bd:#b7584a; --warn-bg:#231715; --warn-ink:#f2b8ab; }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;cursor:none}
@@ -146,6 +151,28 @@
   .prep small{font-size:calc(2.8vh*var(--z));font-weight:700;color:var(--muted)}
   /* ── 로비 화면(로테이션) ── */
   .pane{flex:1;min-height:0;display:none;flex-direction:column;gap:1.4vh}
+  /* ── 예약 문의 가능 현황(SQL 210) — 숙소 줄 × 날짜, 단계만(○ 여유 · △ 임박 · × 마감). 객실 수·이름은 없다 ── */
+  .av{flex:1;min-height:0;display:grid;grid-template-columns:1fr 21vw;gap:1.6vw}
+  .av .ms{display:flex;flex-direction:column;gap:1vh;min-height:0}
+  .av .mo{flex:1;min-height:0;display:flex;flex-direction:column;gap:.4vh}
+  .av .mt{font-size:calc(2.6vh*var(--z));font-weight:800;color:var(--ink)}
+  .av .mt small{font-size:.7em;color:var(--muted);margin-left:.6vw;font-weight:700}
+  .av table{flex:1;min-height:0;width:100%;height:100%;border-collapse:separate;border-spacing:.14vw .22vh;table-layout:fixed}
+  .av th,.av td{padding:0;text-align:center;font-size:calc(1.5vh*var(--z));font-weight:800;line-height:1}
+  .av th.lb{width:17vw;text-align:left;font-size:calc(1.75vh*var(--z));color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .av th.lb small{color:var(--muted);font-size:.78em;margin-left:.5vw;font-weight:700}
+  .av thead th{color:var(--muted);font-weight:700} .av thead th.sat{color:var(--rain)} .av thead th.sun{color:var(--err)}
+  .av td{border-radius:.35vh}
+  .av td.F{background:var(--av-f);color:var(--av-fi)} .av td.T{background:var(--av-t);color:var(--av-ti)} .av td.X{background:var(--av-x);color:var(--av-xi)}
+  .av td.N{background:repeating-linear-gradient(135deg,var(--panel2) 0 .5vh,transparent .5vh 1vh)} .av td.P{background:transparent}
+  .av .side{display:flex;flex-direction:column;gap:1.4vh;min-height:0}
+  .av .lg{display:flex;flex-direction:column;gap:.9vh;font-size:calc(2.2vh*var(--z));font-weight:700;color:var(--ink2)}
+  .av .lg span{display:flex;align-items:center;gap:.8vw} .av .lg i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:2.2vw;height:3.2vh;border-radius:.5vh;font-weight:800}
+  .av .lg small{color:var(--muted);font-size:.8em}
+  .av .ct{font-size:calc(2.5vh*var(--z));font-weight:800;color:var(--ink);word-break:keep-all;line-height:1.35;white-space:pre-line}
+  .av .ct small{display:block;color:var(--muted);font-size:.74em;font-weight:700;margin-top:.6vh;white-space:pre-line;word-break:normal;overflow-wrap:anywhere}
+  .av .qr{align-self:center;background:#fff;padding:.8vh;border-radius:1vh;width:11.5vw;max-width:21vh} .av .qr img{display:block;width:100%;image-rendering:pixelated}
+  .av .asof{margin-top:auto;font-size:calc(1.8vh*var(--z));font-weight:700;color:var(--muted);line-height:1.4}
   .pane.on{display:flex}
   .dots{display:flex;gap:.8vw;align-items:center}
   .dots i{display:block;width:.9vw;height:.9vw;border-radius:50%;background:var(--line2)}
@@ -341,6 +368,8 @@
   <!-- ── 리조트 안내(홍보 카드) — 로비·월 로테이션 ── -->
   <div class="pane" id="p-promo"><div class="pgrid" id="pr-list"></div></div>
   <!-- ── 안내·광고(43형): 매너 안내·광고 pane 은 renderGuide() 가 여기 뒤에 동적으로 만든다(.pane.gp). 이 pane 은 로딩·오류·내용 없음 표시용 ── -->
+  <!-- ── 예약 문의 가능 현황(로비 로테이션 · ?screen=avail 전용 화면) ── -->
+  <div class="pane" id="p-avail"><div class="none">불러오는 중… / 読み込み中…</div></div>
   <div class="pane" id="p-guide"><div class="none">불러오는 중… / 読み込み中…</div></div>
 
   <div class="band" id="band" hidden></div>
@@ -353,7 +382,7 @@
 <script>
 const $=s=>document.querySelector(s);
 const Q=new URLSearchParams(location.search);
-const SCREEN=['lobby','course','office','wall','guide'].includes(Q.get('screen'))?Q.get('screen'):'dinner';
+const SCREEN=['lobby','course','office','wall','guide','avail'].includes(Q.get('screen'))?Q.get('screen'):'dinner';
 const _cut=parseInt(Q.get('cut'),10); const CUT_H=isNaN(_cut)?((SCREEN==='course'||SCREEN==='wall')?17:21):Math.max(0,Math.min(23,_cut));   // 이 시각(JST) 이후엔 내일(석식 21시 · 코스/월 17시)
 const REFRESH=Math.max(15,parseInt(Q.get('refresh')||(SCREEN==='office'?'30':'60'),10)||60);   // 직원 화면은 30초
 const ROT=Math.max(8,parseInt(Q.get('rot')||'20',10)||20);   // 로비 화면 전환(초)
@@ -369,6 +398,7 @@ const VENUE={restaurant:{ko:'레스토랑',ja:'レストラン'},convention:{ko:
 const WD_KO=['일','월','화','수','목','금','토'], WD_JA=['日','月','火','水','木','金','土'];
 const LAT=32.95, LON=131.12;   // 홈 날씨와 같은 좌표(아소 야마나미 리조트 인근)
 let supa=null, DATA=null, PAGES=1, LASTOK='', WX=null, WXAT=0;   // PAGES 는 호환용(항상 1 — 한 페이지 원칙)
+let AVAIL=null, AVAIL_AT=0;   // 예약 문의 가능 현황(signage_avail, SQL 210) — 10분마다 한 번만 받는다(로비는 1분마다 도는데 이 표는 자주 안 바뀐다)
 let COURSE=null, DINNER=null, OUT=[];   // DINNER: 로비 로테이션의 석식 팀 명단(1층·2층 같은 화면, Min 2026-10-26) · OUT: 신청제 행사(outings, SQL 152)   // 로비·월: 코스 스타트표(signage_course)도 같이 돌린다 — 아침 로비 문의 감소(Min)
 let PANES=[], PI=0;   // 로비·월: 지금 돌릴 화면 목록·현재 인덱스
 let BAND_VH=0;        // 화면 아래 홍보 띠 높이(vh) — 코스 표가 그만큼 줄어든다(띠가 없으면 0)
@@ -443,21 +473,22 @@ async function load(){
   const date=targetDate();
   try{
     if(!supa) supa=window.supabase.createClient(SB_URL,SB_KEY);
-    const rpcName={lobby:'signage_lobby',wall:'signage_lobby',course:'signage_course',office:'signage_office',guide:'signage_guide'}[SCREEN]||'signage_dinner';
-    const {data,error}=await (SCREEN==='guide'?supa.rpc(rpcName):supa.rpc(rpcName,{p_date:date,p_key:SIGN_KEY||null}));   // 안내·광고는 날짜 무관
+    const rpcName={lobby:'signage_lobby',wall:'signage_lobby',course:'signage_course',office:'signage_office',guide:'signage_guide',avail:'signage_avail'}[SCREEN]||'signage_dinner';
+    const {data,error}=await (SCREEN==='guide'?supa.rpc(rpcName):SCREEN==='avail'?supa.rpc(rpcName,{p_key:SIGN_KEY||null,p_months:AV_MONTHS}):supa.rpc(rpcName,{p_date:date,p_key:SIGN_KEY||null}));   // 안내·광고는 날짜 무관
     if(error) throw error;
     if(data&&data.ok===false&&data.reason==='key'){ const e=new Error('key'); e.signKey=true; throw e; }
     if(!data||data.ok===false) throw new Error((data&&data.reason)||'no data');
     if(SCREEN==='lobby'||SCREEN==='wall'){   // 코스 표는 실패해도 로비·월은 돈다
       try{ const c=await supa.rpc('signage_course',{p_date:SCREEN==='wall'?courseDate():date,p_key:SIGN_KEY||null}); COURSE=(c.data&&c.data.ok!==false)?c.data:null; }catch(e){ COURSE=null; }
+      if(SCREEN==='lobby' && Date.now()-AVAIL_AT>10*60*1000){ try{ const r=await supa.rpc('signage_avail',{p_key:SIGN_KEY||null,p_months:AV_MONTHS}); AVAIL=(r.data&&r.data.ok!==false)?r.data:null; AVAIL_AT=Date.now(); }catch(e){ AVAIL=null; } }   // 실패(SQL 210 미적용 포함) = 그 화면만 빠진다
       if(SCREEN==='lobby'){ try{ const r=await supa.rpc('signage_dinner',{p_date:date,p_key:SIGN_KEY||null}); DINNER=(r.data&&r.data.ok!==false)?r.data:null; }catch(e){ DINNER=null; } }   // 석식 팀 명단(공개 제어 포함)
       try{ const r=await supa.from('outings').select('id,outing_date,kind,title_ko,title_ja,meet_time,meet_place,return_time,capacity,fee,signed,note_ko,note_ja,status').in('outing_date',[date,addDays(date,1)]).neq('status','cancelled').order('outing_date').order('meet_time'); OUT=Array.isArray(r.data)?r.data:[]; }catch(e){ OUT=[]; } }
     DATA=data; setUpd(true);
-    if(SCREEN==='lobby') renderLobby(); else if(SCREEN==='wall') renderWall(); else if(SCREEN==='course') renderCourse(); else if(SCREEN==='office') renderOffice(); else if(SCREEN==='guide') renderGuide(); else render();
+    if(SCREEN==='lobby') renderLobby(); else if(SCREEN==='wall') renderWall(); else if(SCREEN==='course') renderCourse(); else if(SCREEN==='office') renderOffice(); else if(SCREEN==='guide') renderGuide(); else if(SCREEN==='avail') renderAvailScreen(); else render();
   }catch(e){
     setUpd(false);
     if(!window.supabase) retrySbLib();   // CDN 라이브러리를 못 받은 상태면 다음 주기 전에 다시 받는다
-    if(!DATA){ const el=$({lobby:'#w-list',wall:'#wm-list',course:'#crs',office:'#kpi',guide:'#p-guide'}[SCREEN]||'#list'); el.innerHTML=e&&e.signKey?'<div class="none">등록된 모니터 주소로 열어 주세요 — 관리자에게 키가 붙은 주소를 받으세요<br>登録されたモニターのURLで開いてください(管理者にお問い合わせください)</div>':'<div class="none">데이터를 불러오지 못했습니다<br>データを取得できませんでした</div>'; if(SCREEN==='lobby'){ showPane('p-welcome'); } if(SCREEN==='wall'){ showPane('p-wmeal'); } if(SCREEN==='course'){ showPane('p-course'); } if(SCREEN==='office'){ showPane('p-office'); } if(SCREEN==='dinner'){ showPane('p-dinner'); } if(SCREEN==='guide'){ PANES=['p-guide']; PI=0; showPane('p-guide'); } }
+    if(!DATA){ const el=$({lobby:'#w-list',wall:'#wm-list',course:'#crs',office:'#kpi',guide:'#p-guide',avail:'#p-avail'}[SCREEN]||'#list'); el.innerHTML=e&&e.signKey?'<div class="none">등록된 모니터 주소로 열어 주세요 — 관리자에게 키가 붙은 주소를 받으세요<br>登録されたモニターのURLで開いてください(管理者にお問い合わせください)</div>':'<div class="none">데이터를 불러오지 못했습니다<br>データを取得できませんでした</div>'; if(SCREEN==='lobby'){ showPane('p-welcome'); } if(SCREEN==='wall'){ showPane('p-wmeal'); } if(SCREEN==='course'){ showPane('p-course'); } if(SCREEN==='office'){ showPane('p-office'); } if(SCREEN==='dinner'){ showPane('p-dinner'); } if(SCREEN==='guide'){ PANES=['p-guide']; PI=0; showPane('p-guide'); } }
   }
 }
 
@@ -560,7 +591,7 @@ function fitListWidth(list){
 }
 
 // ── 로비: 화면 로테이션 ─────────────────────────────────────────────────
-const TITLES={ 'p-guide':['리조트 안내','リゾートのご案内'], 'p-office':['本日の運営状況','오늘 운영 현황'], 'p-course':['오늘의 라운딩','本日のスタート時刻'], 'p-welcome':['환영합니다','ようこそ'], 'p-depart':['출발 안내','ご出発のご案内'], 'p-dsum':['석식 안내','夕食のご案内'], 'p-weather':['날씨','天気'], 'p-notice':['안내','お知らせ'], 'p-wmeal':['오늘의 식사 안내','本日のお食事のご案内'], 'p-promo':['리조트 안내','リゾートのご案内'], 'p-dinner':['석식 명단','夕食のご案内（チーム別）'], 'p-outing':['오늘의 안내 · 신청 행사','本日のご案内 · お申込み行事'] };
+const TITLES={ 'p-avail':['예약 문의 가능 현황','ご予約 空き状況'], 'p-guide':['리조트 안내','リゾートのご案内'], 'p-office':['本日の運営状況','오늘 운영 현황'], 'p-course':['오늘의 라운딩','本日のスタート時刻'], 'p-welcome':['환영합니다','ようこそ'], 'p-depart':['출발 안내','ご出発のご案内'], 'p-dsum':['석식 안내','夕食のご案内'], 'p-weather':['날씨','天気'], 'p-notice':['안내','お知らせ'], 'p-wmeal':['오늘의 식사 안내','本日のお食事のご案内'], 'p-promo':['리조트 안내','リゾートのご案内'], 'p-dinner':['석식 명단','夕食のご案内（チーム別）'], 'p-outing':['오늘의 안내 · 신청 행사','本日のご案内 · お申込み行事'] };
 // 넘치는 카드 목록 맞춤 — 뒤쪽 카드(내일 편·숙소행 출발·뒤 공지)가 말없이 잘리지 않게, 쪽으로 넘기지 않고 한 화면에 맞춘다(Min 2026-10-26 「한 페이지에」):
 //  그 목록만 글자 배율(--z)을 줄인다(하한 55%). 카드가 many 장 이상이면 2열도 재 보고, 글자를 더 크게 둘 수 있는 쪽을 고른다(같으면 한 열).
 function fitCards(el, many){
@@ -648,10 +679,50 @@ function renderLobby(){
   if(hasList) list.push('p-dinner');
   if(nCards) list.push('p-promo');
   list.push(...imgIds);
+  if(paintAvail(AVAIL)) list.push('p-avail');
   if(WX) list.push('p-weather');
   if(nts.length) list.push('p-notice');
   const cur=PANES[PI]; PANES=paneFilter(list); PI=Math.max(0,PANES.indexOf(cur));
   showPane(PANES[PI]);
+}
+// ── 예약 문의 가능 현황(SQL 210) ─────────────────────────────────────────
+//  서버가 주는 것은 숙소 줄 × 날짜의 단계 글자뿐이다(F 여유 · T 임박 · X 마감 · - 운영 없음 · P 지난 날). 객실 수·팀·이름은 오지 않는다.
+//  예약 파일을 올린 지 3일이 넘으면(stale) 표를 내린다 — 오래된 현황을 「여유」로 보이지 않게. 손님 화면이라 한·일 병기.
+const AV_MONTHS=Math.max(1,Math.min(6,parseInt(Q.get('months')||'3',10)||3));
+const AV_ROW={hotel:'호텔',dome:'돔하우스',sobo:'소보5동',hinoki:'소보별장',aso:'아소별장'};   // 야마나미 구역 → SZCore.accomLabel 키(그 밖의 줄은 숙소 이름 그대로)
+const AV_SYM={F:'○',T:'△',X:'×'};
+function avQr(text){ try{ if(!/^(https?:\/\/|tel:)\S+$/i.test(text)||typeof qrcode!=='function') return ''; const q=qrcode(0,'M'); q.addData(String(text)); q.make(); return q.createDataURL(6,0); }catch(e){ return ''; } }
+function availHtml(a){
+  const rows=Array.isArray(a.rows)?a.rows:[], months=Array.isArray(a.months)?a.months:[];
+  const lbl=k=>{ const key=AV_ROW[k]||k; return `${esc(SZCore.accomLabel(key,'ko'))}<small>${esc(SZCore.accomLabel(key,'ja'))}</small>`; };
+  const mo=months.map((ym,mi)=>{
+    const [y,m]=ym.split('-').map(Number), n=new Date(y,m,0).getDate();
+    let head='<th class="lb"></th>';
+    for(let i=1;i<=n;i++){ const w=new Date(y,m-1,i).getDay(); head+=`<th class="${w===6?'sat':w===0?'sun':''}">${i}</th>`; }
+    const body=rows.map(r=>{ const str=String((r.cells||[])[mi]||''); let tds='';
+      for(let i=0;i<n;i++){ const c=str[i]||'P'; tds+=`<td class="${c==='-'?'N':esc(c)}">${AV_SYM[c]||''}</td>`; }
+      return `<tr><th class="lb">${lbl(r.key)}</th>${tds}</tr>`; }).join('');
+    return `<div class="mo"><div class="mt">${y}년 ${m}월<small>${y}年${m}月</small></div><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`; }).join('');
+  const tx=a.texts||{}, ct=tx.avail_contact||{}, qr=avQr(String((tx.avail_qr||{}).ko||'').trim());
+  const asof=a.asof?new Date(a.asof):null;
+  const asofL=(asof&&!isNaN(asof))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(asof):'';
+  return `<div class="av"><div class="ms">${mo}</div><div class="side">
+    <div class="box lg"><span><i style="background:var(--av-f);color:var(--av-fi)">○</i>여유 <small>空きあり</small></span><span><i style="background:var(--av-t);color:var(--av-ti)">△</i>마감 임박 <small>残りわずか</small></span><span><i style="background:var(--av-x);color:var(--av-xi)">×</i>마감 <small>満室</small></span><span><i style="background:repeating-linear-gradient(135deg,var(--panel2) 0 .5vh,transparent .5vh 1vh)"></i>운영 없음 <small>休業</small></span></div>
+    <div class="box ct">${esc(ct.ko||'')}<small>${esc(ct.ja||'')}</small></div>
+    ${qr?`<div class="qr"><img src="${qr}" alt="QR"></div>`:''}
+    <div class="asof">${asofL?`${esc(asofL)} 기준 · 現在`:''}<br>실제 예약 가능 여부는 문의 시 확인됩니다<br>実際の空き状況はお問い合わせ時にご確認ください</div>
+  </div></div>`;
+}
+//  그릴 것이 있으면 그리고 true — 없거나 오래됐으면 false(로비는 그 화면을 뺀다)
+function paintAvail(a){
+  const ok=!!(a && a.ok!==false && !a.stale && Array.isArray(a.rows) && a.rows.length && Array.isArray(a.months) && a.months.length);
+  if(ok) $('#p-avail').innerHTML=availHtml(a);
+  return ok;
+}
+function renderAvailScreen(){
+  $('#hd-date').innerHTML='<b>오늘 · 本日</b>'+dateLabel(DATA.today||targetDate());
+  if(!paintAvail(DATA)) $('#p-avail').innerHTML='<div class="none">예약 현황을 준비하고 있습니다 — 메리트투어로 문의해 주세요<br>ただいま空き状況を準備中です — メリットツアーまでお問い合わせください</div>';
+  $('#tot').innerHTML=''; $('#pg').textContent=''; PANES=['p-avail']; PI=0; showPane('p-avail');
 }
 let ROT_AT=Date.now();   // 마지막으로 화면을 넘긴 시각 — 동영상 종료로 넘긴 직후의 화면도 ROT 초를 다 채운다(타이머는 1초마다 확인)
 function rotate(force){ if(!['lobby','wall','guide'].includes(SCREEN)||PANES.length<2) return; if(GUIDE_HOLD&&Date.now()<GUIDE_HOLD) return; if(force!==true&&Date.now()-ROT_AT<ROT*1000-300) return; ROT_AT=Date.now(); PI=(PI+1)%PANES.length; showPane(PANES[PI]); }
@@ -914,6 +985,7 @@ function renderWeather(){
 async function keepAwake(){ try{ if(navigator.wakeLock) await navigator.wakeLock.request('screen'); }catch(e){} }
 
 if(SCREEN==='guide'){ $('#hd-title').innerHTML='리조트 안내<small>リゾートのご案内</small>'; }
+if(SCREEN==='avail'){ showPane('p-avail'); }   // 첫 응답 전·실패 때도 이 화면의 안내가 보이게(기본으로 켜진 석식 화면을 내린다)
 tick(); setInterval(tick,1000);
 // 무인 TV 자동 갱신(Min 2026-10-26 「여기도 한국어가 없어서」 = 옛 페이지를 들고 있던 TV): 10분마다 이 파일의 ETag 를 캐시 없이 확인해 배포가 바뀌면 그 자리에서 다시 연다.
 //  GitHub Pages 는 HTML 을 10분 캐시하므로 cache:'no-store' HEAD 로 본다. 첫 값은 부팅 때 저장. 실패(오프라인)는 무시.
