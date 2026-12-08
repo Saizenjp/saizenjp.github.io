@@ -1102,6 +1102,8 @@
         hit = (bc && byCode[bc]) || (cbc && byCode[cbc]) || null;
         if (!hit && name) {
           var same = items.filter(function (it) { return used.indexOf(it) < 0 && String(it.name_ko || '').trim() === name && ((!bc && !cbc) || (!invCodeNorm(it.barcode) && !invCodeNorm(it.case_barcode))); });
+          //  바코드 없는 줄인데 같은 이름이 여럿이면, 바코드 없는 품목이 정확히 하나일 때 그것을 잡는다(같은 이름의 바코드 있는 상품은 다른 상품 — 서버 SQL 209 와 같은 규칙)
+          if (same.length > 1 && !bc && !cbc) { var plain = same.filter(function (it) { return !invCodeNorm(it.barcode) && !invCodeNorm(it.case_barcode); }); if (plain.length === 1) same = plain; }
           if (same.length > 1) err = 'dupName'; else if (same.length === 1) hit = same[0];
         }
         if (!err && !hit && !name) err = 'noName';

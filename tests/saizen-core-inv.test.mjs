@@ -95,3 +95,16 @@ test('invImportCheck — 같은 파일의 앞 줄이 이미 잡은 품목은 이
   const d = C.invImportCheck(items, [{ line: 2, name: 'グローブ', barcode: '4900000000017' }, { line: 3, name: 'グローブ' }]);
   assert.equal(d.update, 1); assert.equal(d.add, 1);
 });
+
+test('invImportCheck — 같은 이름이 둘(바코드 없는 것·있는 것)일 때 바코드 없는 줄은 바코드 없는 품목을 잡는다(다시 올리기 — 서버 SQL 209 와 같은 규칙)', () => {
+  //  206 뒤의 정상 상태: 같은 이름 두 품목(사이즈가 다른 상품) — 하나는 바코드 없음, 하나는 바코드 있음
+  const items = [{ id: 'n', name_ko: 'グローブ', barcode: null, case_barcode: null }, { id: 'b', name_ko: 'グローブ', barcode: '4900000000017', case_barcode: null }];
+  const c = C.invImportCheck(items, [{ line: 2, name: 'グローブ' }, { line: 3, name: 'グローブ', barcode: '4900000000017' }]);
+  assert.equal(c.update, 2); assert.equal(c.add, 0); assert.deepEqual(c.errors, []);
+  //  바코드 없는 같은 이름이 둘이면 여전히 오류(어느 것인지 모른다)
+  const two = [{ id: 'n1', name_ko: 'ティー', barcode: null, case_barcode: null }, { id: 'n2', name_ko: 'ティー', barcode: null, case_barcode: null }];
+  assert.deepEqual(C.invImportCheck(two, [{ line: 2, name: 'ティー' }]).errors.map(e => e.code), ['dupName']);
+  //  전부 바코드가 있는 같은 이름 둘 + 바코드 없는 줄 = 여전히 오류
+  const allBc = [{ id: 'x', name_ko: 'ボール', barcode: '1', case_barcode: null }, { id: 'y', name_ko: 'ボール', barcode: '2', case_barcode: null }];
+  assert.deepEqual(C.invImportCheck(allBc, [{ line: 2, name: 'ボール' }]).errors.map(e => e.code), ['dupName']);
+});
