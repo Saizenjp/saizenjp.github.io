@@ -52,3 +52,9 @@ test('memberImportPlan — 엠클릭 「회원엑셀저장」 머리글 그대�
   assert.equal(p.same, 1); assert.deepEqual(p.errors, []);
   assert.ok(p.unknown.includes('고객아이디') && p.unknown.includes('고객등급'));   // 아이디·등급 열을 키·회원권구분으로 잘못 읽지 않는다
 });
+
+test('memberImportPlan — 날짜 칸이 「전날 23:59:08」로 읽혀도 그 날짜로(SheetJS 가 서울 시간대에서 만드는 값 — 재검수 2026-12-08)', () => {
+  const d = new Date(1970, 0, 14, 23, 59, 8);   // 엑셀의 1970-01-15 를 서울 시간대 PC 에서 cellDates 로 읽은 값
+  assert.deepEqual(C.memberImportPlan([], [['성명', '생년월일'], ['홍길동', d]]).add.map(a => a.member_key), ['홍길동700115']);
+  assert.deepEqual(C.memberImportPlan([], [['성명', '생년월일'], ['김가나', new Date(1980, 4, 17)]]).add.map(a => a.member_key), ['김가나800517']);   // 정각 자정은 그대로
+});

@@ -61,3 +61,17 @@ test('menuImportPlan — 바코드 열: 새 줄·변경에 싣고, 파일 안 �
   assert.equal(p.same, 1);
   assert.deepEqual(p.errors.map(e => [e.line, e.code]), [[5, 'dupBarcode'], [6, 'dupBarcode']]);
 });
+
+test('menuImportPlan — 코드가 빈 기존 품목은 (장소+일본어명)으로 찾아 변경·same 으로(내려받은 파일을 다시 올려도 복제되지 않는다 — 재검수 2026-12-08)', () => {
+  const items = ITEMS.concat([{ id: 9, code: null, name_ja: '水', name_ko: '물', venue: 'etc', category: '기타', station: 'none', unit_price: 100, tax_rate: 10, tax_class: 'taxable', sort_order: 0, active: true, barcode: '4900000000048' },
+    { id: 10, code: '', name_ja: 'お茶', venue: 'etc', category: '기타', station: 'none', unit_price: 150, tax_rate: 10, tax_class: 'taxable', sort_order: 0, active: true },
+    { id: 11, code: null, name_ja: 'お茶', venue: 'etc', category: '기타', station: 'none', unit_price: 150, tax_rate: 10, tax_class: 'taxable', sort_order: 0, active: true }]);
+  const HB = ['코드', '일본어명', '장소', '단가', '바코드'];
+  const p = C.menuImportPlan(items, [HB,
+    ['', '水', 'etc', 120, '4900000000048'],     // 코드 없는 기존 품목 = 단가만 변경(바코드도 자기 것이라 오류 아님)
+    ['', 'お茶', 'etc', 150, ''],                 // 코드 없는 같은 이름이 둘 = 어느 것인지 모른다 → 오류
+    ['', '新しい品', 'etc', 300, '']], O);        // 정말 새 품목
+  assert.deepEqual(p.update.map(u => [u.id, u.patch]), [[9, { unit_price: 120 }]]);
+  assert.deepEqual(p.add.map(a => a.name_ja), ['新しい品']);
+  assert.deepEqual(p.errors.map(e => [e.line, e.code]), [[3, 'dupNoCode']]);
+});

@@ -1414,7 +1414,8 @@
   //  생년 → YYMMDD. 날짜 칸(Date) · 8자리(19700101·1970-01-01·1971.3.9) · 6자리 · 숫자 칸에서 앞 0 이 빠진 5자리 이하. 못 읽으면 ''.
   function _memBirth(v) {
     var p2 = function (n) { return (n < 10 ? '0' : '') + n; }, ok = function (m, d) { return m >= 1 && m <= 12 && d >= 1 && d <= 31; };
-    if (v instanceof Date) return isNaN(v.getTime()) ? '' : p2(v.getFullYear() % 100) + p2(v.getMonth() + 1) + p2(v.getDate());
+    //  날짜 칸은 12시간을 더해 읽는다 — SheetJS 0.18.5 는 서울 시간대에서 날짜를 「전날 23:59:08」로 만든다(1899 기준일의 지방시). 그대로 읽으면 생년이 하루 앞당겨져 다른 사람 키가 된다(재검수 2026-12-08).
+    if (v instanceof Date) { if (isNaN(v.getTime())) return ''; v = new Date(v.getTime() + 12 * 3600 * 1000); return p2(v.getFullYear() % 100) + p2(v.getMonth() + 1) + p2(v.getDate()); }
     if (typeof v === 'number') { if (!isFinite(v) || v < 0) return ''; v = String(Math.round(v)); if (v.length < 6) v = ('000000' + v).slice(-6); }
     var s = _half(String(v == null ? '' : v)).trim(), m = s.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/);
     if (m) return ok(+m[2], +m[3]) ? m[1].slice(2) + p2(+m[2]) + p2(+m[3]) : '';
@@ -1463,12 +1464,14 @@
     return out;
   }
   // ── 예약 비고의 식사 요청 뽑기(Min 2026-12-06 — 석식 화면이 「비고에 식사 요청이 있는 팀」을 후보로 보여 준다. 자동 등록 아님) ──
-  //  비고 여러 칸을 조각(줄바꿈 / , · ;)으로 나눠 식사 낱말이 든 조각만 돌려준다. 같은 조각은 한 번만.
+  //  비고 여러 칸을 요청 단위(줄바꿈 · ; · 띄어 쓴 /)로 나눠 식사 낱말이 든 것만 돌려준다. 같은 것은 한 번만.
   var MEAL_RE = /알레르기|알러지|アレルギ|allerg|채식|비건|베지|vegan|vegetarian|ベジ|할랄|halal|ハラル|글루텐|gluten|유당|견과|갑각류|특식|特食|特別食|못\s*먹|못\s*드|안\s*먹|안\s*드[심시세]|食べられ|食べれ|NG食|苦手/i;
   function mealHints(texts) {
     var out = [], seen = {};
     (texts || []).forEach(function (t) {
-      String(t == null ? '' : t).split(/[\n\r\/,、，·・;；]+/).forEach(function (pc) {
+      //  요청을 나누는 것 = 줄바꿈 · 세미콜론 · 앞뒤를 띄운 슬래시(「온천 / 새우 알레르기 / 트윈」). 쉼표·가운뎃점·붙여 쓴 슬래시는 나열(「땅콩, 새우 알레르기」「갑각류/견과류」)이라 자르지 않는다
+      //   — 자르면 낱말이 붙지 않은 식재료가 후보에서 빠진다(재검수 2026-12-08).
+      String(t == null ? '' : t).split(/[\n\r;；]+|\s+[\/／]\s+/).forEach(function (pc) {
         var v = pc.replace(/\s+/g, ' ').trim();
         if (v && MEAL_RE.test(v) && !seen[v]) { seen[v] = 1; out.push(v); }
       });
@@ -1500,6 +1503,9 @@
     var venues = opts.venues || [], vKeys = venues.map(function (v) { return v.key; }), cats = opts.cats || [], stations = opts.stations || [];
     var byCode = {}; items.forEach(function (it) { if (it.code) byCode[String(it.code).toLowerCase()] = it; });
     var maxNo = {}; venues.forEach(function (v) { var mx = 0; items.forEach(function (it) { var mm = String(it.code || '').match(new RegExp('^' + v.prefix + '(\\d+)$')); if (mm) mx = Math.max(mx, parseInt(mm[1], 10)); }); maxNo[v.key] = mx; });
+    //  코드가 빈 기존 품목(장소+일본어명 → 품목들) — 내려받은 파일에는 코드 칸이 빈 줄로 나오므로, 다시 올릴 때 새 품목으로 복제되지 않게 이름으로 찾는다(재검수 2026-12-08)
+    var noCode = {}, ncKey = function (v2, n2) { return String(v2 || 'etc') + '|' + String(n2 || '').trim(); };
+    items.forEach(function (it) { if (!String(it.code == null ? '' : it.code).trim()) { var k0 = ncKey(it.venue, it.name_ja); (noCode[k0] = noCode[k0] || []).push(it); } });
     var byBar = {}, seenBar = {}; items.forEach(function (it) { var b = invCodeNorm(it.barcode); if (b) byBar[b] = it; });
     var seen = {}, cell = function (row, k) { return map[k] == null ? '' : (row[map[k]] == null ? '' : row[map[k]]); }, txt = function (v) { return String(v).trim(); };
     var lower = function (o) { var q = {}, k2; for (k2 in (o || {})) q[String(k2).toLowerCase()] = o[k2]; return q; }, vAl = lower(opts.venueAlias), cAl = lower(opts.catAlias);
@@ -1527,6 +1533,9 @@
       }
       t = _half(txt(cell(row2, 'active'))).toLowerCase();
       if (t) { if (/^(1|y|yes|o|○|true|판매|販売|on)$/.test(t)) v.active = true; else if (/^(0|n|no|x|×|false|중지|停止|off)$/.test(t)) v.active = false; else { err('badActive', t); bad = true; } }
+      if (!code && !ex && v.name_ja) { var cand = noCode[ncKey(v.venue || opts.defVenue || 'etc', v.name_ja)] || [];
+        if (cand.length > 1) { err('dupNoCode', v.name_ja); continue; }
+        if (cand.length === 1) { if (seen['#' + cand[0].id]) { err('dupCode', v.name_ja); continue; } ex = cand[0]; seen['#' + ex.id] = 1; } }
       //  바코드: 빈 칸 = 그대로 · 파일 안 겹침·다른 품목이 쓰는 바코드는 오류(DB 유일 인덱스에 걸리기 전에 줄 번호로 알린다)
       t = invCodeNorm(cell(row2, 'barcode'));
       if (t) { if (seenBar[t] || (byBar[t] && byBar[t] !== ex)) { err('dupBarcode', t); bad = true; } else { v.barcode = t; } }

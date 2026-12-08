@@ -127,7 +127,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=95"></script>
+<script src="../assets/saizen-core.js?v=96"></script>
 <script src="../assets/saizen-ops.js?v=46.4"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -624,8 +624,13 @@ function renderPrepaid(){
   el.querySelectorAll('[data-pp]').forEach(b=>b.addEventListener('click',()=>prepaidPull([Number(b.dataset.pp)])));
   const all=el.querySelector('#pp-all'); if(all) all.addEventListener('click',()=>prepaidPull(todo.map(p=>p.event_seq)));
 }
+let _ppBusy=false;   // 응답 전에 한 번 더 누르면 같은 팀에 가산 줄이 두 번 들어간다(재검수 2026-12-08)
 async function prepaidPull(seqs){
   if(LOADERR){ toast(tx('loadFail'),'err'); return; }
+  if(_ppBusy) return; _ppBusy=true;
+  try{ await prepaidPullNow(seqs); } finally{ _ppBusy=false; }
+}
+async function prepaidPullNow(seqs){
   const rows=PREPAID.filter(p=>seqs.includes(p.event_seq) && !prepaidHas(p.event_seq)).map((p,i)=>({event_seq:p.event_seq, etype:'싱글차지', is_add:true, amount:p.amount, note:tx('ppNote')(p.n,p.nights), session_ym:YM, updated_by:curUser(), sort_no:EXLIST.length+i}));
   if(!rows.length) return;
   try{ const {data,error}=await supa.from('settle_extras').insert(rows).select(); if(error) throw error;
