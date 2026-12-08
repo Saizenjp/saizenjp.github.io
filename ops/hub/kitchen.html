@@ -280,6 +280,7 @@ async function connect(){
   }
 }
 
+let EVNO={};   // event_seq → 행사번호(태그가 없는 주문의 대체 표시)
 let UNI={}, uniSeen=new Set();   // event_seq → 묶음 통일 태그(표시용). 티켓에 저장된 team_tag 는 원래 코드.
 async function refresh(){
   if(!supa) return;
@@ -305,6 +306,8 @@ async function refresh(){
       ns.forEach(v=>uniSeen.add(v));
       const g=await __so_groupTags(supa, ns);
       Object.keys(g).forEach(k=>{ UNI[k]=g[k]; });
+      const {data:en}=await supa.from('bookings').select('event_seq,event_no').in('event_seq',ns.map(Number).filter(Boolean)) /* 대기 무관: 주문이 들어온 팀의 번호 표시 */;
+      (en||[]).forEach(x=>{ const no=String(x.event_no||'').trim(); if(no) EVNO[x.event_seq]=no; });
     }
   }catch(e){}
   render();
@@ -330,7 +333,7 @@ function render(){
       : `<button class="accept" data-accept="${tk.id}">${t('ki_accept')}</button>`;
     card.innerHTML=`
       <div class="th">
-        <span class="tteam">${esc(UNI[tk.event_seq]||tk.team_tag||('#'+tk.event_seq))}</span>
+        <span class="tteam">${esc(UNI[tk.event_seq]||tk.team_tag||('#'+(EVNO[tk.event_seq]||tk.event_seq)))}</span>
         <span class="tage ${ageTxtCls}">${agoText(sec)}${t('ki_ago')}</span>
       </div>
       <div class="titem">${esc(tk.item_name)} <span class="tqty">×${Number(tk.qty)}</span></div>

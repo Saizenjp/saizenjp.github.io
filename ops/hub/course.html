@@ -570,6 +570,8 @@ function applyStatic(){
 }
 
 let supa=null, YM=null, DATESEL=null;
+let EVNO={};        // event_seq → 행사번호. 태그가 없는 팀의 대체 표시에 쓴다(현장은 행사번호로 관리 — Min 2026-12-08)
+function evL(seq){ return '#'+(EVNO[seq]||seq); }
 let TEAMS=[];        // {seq,dep,arr,accom,tag,rep,isPus,pax}
 let BOARD=[];        // 조 [{id?,seq,course,slot,tee,pax,holes,note,late}]
 let DBIDS=[];        // 로드 시점 DB에 있던 조 id (저장 때 삭제 대상 판정)
@@ -1015,9 +1017,10 @@ async function load(){
     const {start,end}=monthBounds(ym);
     const bs=[]; { let from=0;
       // 귀국일이 그 달 1일인 팀도 읽는다(gte) — 부산편은 귀국일 오전에 라운딩한다. gt 면 그 라운딩이 어느 달 화면에도 안 잡힌다.
-      for(;;){ const {data,error}=await supa.from('bookings').select('event_seq,dep_date,arr_date,rep_name,origin')
+      for(;;){ const {data,error}=await supa.from('bookings').select('event_seq,event_no,dep_date,arr_date,rep_name,origin')
           .lte('dep_date',end).gte('arr_date',start).neq('status','대기').order('event_seq').range(from,from+999);
         if(error)throw error; if(stale()) return; bs.push(...(data||[])); if(!data||data.length<1000) break; from+=1000; } }
+    EVNO={}; (bs||[]).forEach(b=>{ const no=String(b.event_no||'').trim(); if(no) EVNO[b.event_seq]=no; });
     const seqs=(bs||[]).map(b=>b.event_seq);
     const gs = seqs.length? await pagedIn('guests','event_seq,accom,group_code,team_tag','event_seq',seqs):[];
     if(stale()) return;
@@ -1066,7 +1069,7 @@ async function load(){
         const d=dstr(w.walk_date);
         walk[w.event_seq]={holes:w.holes||18, tee:w.tee_pref||'', course:w.course||'', phone:w.phone||'', note:w.note||''};
         teams.push({ seq:w.event_seq, dep:d, arr:d, accom:'', walkin:true,
-          tag:tx('wkTag'), rep:w.name||('#'+w.event_seq), isPus:false, pax:w.pax||1 });
+          tag:tx('wkTag'), rep:w.name||evL(w.event_seq), isPus:false, pax:w.pax||1 });
         roster[w.event_seq]=[];   // 명단 없음 — 조원은 사람이 확인해서 넣는다
       });
     }
@@ -1641,7 +1644,7 @@ function printCartSheet(){
     const ev=EVQ[String(g.seq)]||0, no=gnoOf(i);
     const note=[g.note||'', g.pmTee?`昼食後 ${g.pmTee} ${cj(g.pmCourse||'')}`:'', g.lunch?`${g.lunch}H後 昼食`:''].filter(Boolean).join(' · ');
     return `<tr><td class="tee">${esc(sg?st:(g.tee||''))}</td><td class="c">${esc(cj(g.course))}${(sg&&g.hole)?` <i>H${g.hole}</i>`:''}</td>`
-      +`<td class="tag">${esc(g.tag||('#'+g.seq))}${no?`<i>${no}組目</i>`:''}</td><td class="nm">${esc(pn(g.rep,''))}様${isWalkinSeq(g.seq)?' <i>当日</i>':''}</td>`
+      +`<td class="tag">${esc(g.tag||evL(g.seq))}${no?`<i>${no}組目</i>`:''}</td><td class="nm">${esc(pn(g.rep,''))}様${isWalkinSeq(g.seq)?' <i>当日</i>':''}</td>`
       +`<td class="c">${p}</td><td class="ct ${esc(g.ctype||'')}">${esc(TN[g.ctype]||'')}</td><td class="no${g.cart?'':' miss'}">${esc(g.cart||'—')}</td>`
       +`<td class="c">${ev?`${ev}台`:''}</td><td class="c">${lo?`${lo}本`:(lb?'返却済':'')}</td><td class="note">${esc(note)}</td></tr>`; }).join('');
   const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>組・カート・貸出表_${DATESEL}</title>
@@ -1864,7 +1867,7 @@ function groupAt(course,slot){ return BOARD.findIndex(g=>g.course===course && g.
 function gLabel(g,gi){
   if(!g) return '';
   const no=(gi!=null&&gi>=0)?gnoOf(gi):0;
-  return `<b>${esc(g.tag||('#'+g.seq))}</b>${no?` ${esc(tx('grpNo',no))}`:''} ${esc(courseL(g.course))} ${esc(g.tee||'')}`;
+  return `<b>${esc(g.tag||evL(g.seq))}</b>${no?` ${esc(tx('grpNo',no))}`:''} ${esc(courseL(g.course))} ${esc(g.tee||'')}`;
 }
 //  moveGroup 과 같은 판정 — 빈 칸 / 끼워넣기(아래로 밀기) / 맞바꾸기(아래가 끝까지 찼을 때)
 function moveKind(gi, course, slot){
@@ -1881,14 +1884,14 @@ function pendHTML(){
     const g=BOARD[PEND.gi]; if(!g) return '';
     const mk=moveKind(PEND.gi, PEND.c, PEND.slot);
     const to=`${esc(courseL(PEND.c))} ${esc(SLOTS[PEND.slot-1]||'')}`;
-    const ot=mk.other?(mk.other.tag||('#'+mk.other.seq)):'';
+    const ot=mk.other?(mk.other.tag||evL(mk.other.seq)):'';
     const how= mk.kind==='free'? tx('pendFree') : mk.kind==='shift'? tx('pendShift',ot) : tx('pendSwapG',ot);
     return `<span class="pend">${tx('pendMove', gLabel(g,PEND.gi), to)} <small>(${esc(how)})</small></span>`;
   }
   if(PEND.kind==='mmulti'){
     const gs=(PEND.gis||[]).map(i=>BOARD[i]).filter(Boolean); if(!gs.length) return '';
     const to=`${esc(courseL(PEND.c))} ${esc(SLOTS[PEND.slot-1]||'')}`;
-    return `<span class="pend">${tx('pendMulti', gs.length, to)} <small>(${gs.map(g=>esc(g.tag||('#'+g.seq))).join(' · ')})</small></span>`;
+    return `<span class="pend">${tx('pendMulti', gs.length, to)} <small>(${gs.map(g=>esc(g.tag||evL(g.seq))).join(' · ')})</small></span>`;
   }
   if(PEND.kind==='swap'){
     const A=BOARD[PEND.a.gi], B=BOARD[PEND.b.gi]; if(!A||!B) return '';
@@ -1944,7 +1947,7 @@ function groupTeams(g){
   return {main, others, cols};
 }
 function memberColor(g,m){ const gt=groupTeams(g); if(!gt.others.length) return ''; return gt.cols[String(m.seq||g.seq)]||''; }
-function teamRep(seq){ const t=TEAMS.find(x=>String(x.seq)===String(seq)); return t?(pn(t.rep,'')||t.tag||('#'+seq)):('#'+seq); }
+function teamRep(seq){ const t=TEAMS.find(x=>String(x.seq)===String(seq)); return t?(pn(t.rep,'')||t.tag||evL(seq)):evL(seq); }
 function teamStripeHTML(g){
   const gt=groupTeams(g);
   const cs=[gt.cols[gt.main],...gt.others.map(q=>gt.cols[q])];
@@ -2097,7 +2100,7 @@ function qaNoteMulti(){
 function buildSnapshot(){
   _tcMap=null;
   const list=BOARD.map((g,i)=>({g,i})).filter(o=>o.g.course&&o.g.slot).sort((a,b)=>(a.g.slot-b.g.slot)||String(a.g.course).localeCompare(String(b.g.course)));
-  const groups=list.map(({g,i})=>({ course:g.course, slot:g.slot, tee:g.tee||SLOTS[g.slot-1]||'', tag:g.tag||('#'+g.seq), rep:g.rep||'',
+  const groups=list.map(({g,i})=>({ course:g.course, slot:g.slot, tee:g.tee||SLOTS[g.slot-1]||'', tag:g.tag||evL(g.seq), rep:g.rep||'',
     pax:(g.members&&g.members.length)||g.pax||0, gno:gnoOf(i), walkin:isWalkinSeq(g.seq), hole:g.hole||null, cart:g.cart||null, cart_type:g.ctype||null,
     ev:(g.ctype==='electric')||(!g.ctype&&(EVQ[String(g.seq)]||0)>0), ev_qty:EVQ[String(g.seq)]||0, pm_tee:g.pmTee||null, pm_course:g.pmCourse||null, lunch:g.lunch||null,
     holes:gHoles(g)||null }));
@@ -2176,7 +2179,7 @@ function renderSelBar(){
   if(!g){ bar.style.display='none'; bar.innerHTML=''; return; }
   const no=gnoOf(SELG);
   const walk=isWalkinSeq(g.seq);
-  bar.innerHTML=`<span class="who"><b>${esc(g.tag||('#'+g.seq))}</b> ${esc(pn(g.rep,''))}${esc(tx('teamOf'))}`
+  bar.innerHTML=`<span class="who"><b>${esc(g.tag||evL(g.seq))}</b> ${esc(pn(g.rep,''))}${esc(tx('teamOf'))}`
     +`${no?` <i style="font-style:normal;font-size:11px;font-weight:800;opacity:.85">${tx('grpNo',no)}</i>`:''}`
     +` <span style="opacity:.9;font-weight:700">${(g.members&&g.members.length)||g.pax}${tx('person')}</span></span>`
     +`<span class="at">${esc(courseL(g.course))} ${esc(g.tee||'')}</span>`
@@ -2248,7 +2251,7 @@ function _render(){
   const skipped=teams.filter(t=>isSkip(t.seq) && teamHit(t.seq));
   const unHTML = un.length? un.map(t=>{
     const rest=paxOn(DATESEL,t)-(placed[t.seq]||0);   // 불참자는 빼고 센다(Min 2026-08)
-    return `<span class="un" data-seq="${t.seq}"><b>${esc(t.tag||('#'+t.seq))}</b>`
+    return `<span class="un" data-seq="${t.seq}"><b>${esc(t.tag||evL(t.seq))}</b>`
       +`<small>${esc(pn(t.rep,''))} · ${rest}${tx('person')} · ${holesOn(t,DATESEL)}${tx('holesU')}</small>`
       +`${isLate(t)?`<span class="lateb" title="${esc(tx('lateT'))}">${tx('late')}</span>`:''}`
       +`<button type="button" class="skipb" data-skip="${t.seq}">${tx('excl')}</button></span>`;
@@ -2266,7 +2269,7 @@ function _render(){
     const g0=list[0].g;
     const done=BOARD.filter(x=>String(x.seq)===String(seq)).reduce((n,x)=>n+((x.members||[]).length),0);
     return `<div class="ckrow">
-      <div class="ck-hd"><span class="ck-tag">${esc(g0.tag||('#'+seq))}</span>
+      <div class="ck-hd"><span class="ck-tag">${esc(g0.tag||evL(seq))}</span>
         <span class="ck-rep">${esc(pn(g0.rep,''))}${esc(tx('teamOf'))}</span>
         <span class="ck-pax">${teamPax(seq)}${tx('person')}</span>
         <span class="ck-st">${tx('memCnt',done,teamPax(seq))}</span>
@@ -2283,7 +2286,7 @@ function _render(){
     </div>`;
   }).join('') : `<span class="cnt" style="color:var(--muted)">${tx('chkNone')}</span>`;
   const skHTML = skipped.length? skipped.map(t=>
-    `<span class="un off"><b>${esc(t.tag||('#'+t.seq))}</b><small>${esc(pn(t.rep,''))} · ${t.pax}${tx('person')}</small>`
+    `<span class="un off"><b>${esc(t.tag||evL(t.seq))}</b><small>${esc(pn(t.rep,''))} · ${t.pax}${tx('person')}</small>`
     +`<button type="button" class="skipb on" data-skip="${t.seq}">${tx('incl')}</button></span>`).join('')
     : `<span class="cnt" style="color:var(--muted)">${tx('exclNone')}</span>`;
 
@@ -2300,7 +2303,7 @@ function _render(){
         +`${(MULTI&&MSEL.has(gi))?'<i class="msk">✓</i>':''}`
         +`<span class="grip" title="${esc(tx('dragHint'))}">≡</span>`
         +`<span class="g-x" data-del="${gi}">✕</span>`
-        +`<span class="g-tag">${esc(g.tag||('#'+g.seq))}</span>`
+        +`<span class="g-tag">${esc(g.tag||evL(g.seq))}</span>`
         +`<span class="g-rep">${esc(pn(g.rep,''))}${esc(tx('teamOf'))}${gnoOf(gi)?`<i class="gno">${tx('grpNo',gnoOf(gi))}</i>`:''}</span>`
         +plusTeamsHTML(g)
         +`<span class="g-pax">${(g.members&&g.members.length)?tx('memCnt',g.members.length,g.pax):g.pax+tx('person')}</span>`
@@ -2463,7 +2466,7 @@ function exceptionsHTML(){
     const nAbs=(ROSTER[seq]||[]).filter(m=>abs.has(String(m.id))).length;
     return `<div class="exrow${sk?' skip':''}">
       <div class="exhd">
-        <b>${esc(t.tag||('#'+seq))}</b> <span class="exrep">${esc(pn(t.rep,''))}</span>
+        <b>${esc(t.tag||evL(seq))}</b> <span class="exrep">${esc(pn(t.rep,''))}</span>
         <span class="cnt">${t.pax}${tx('person')}${nAbs?` · <span class="exabs">${tx('exAbsN',nAbs)}</span>`:''}</span>
         <span class="exsp"></span>
         <span class="exeff">${sk?tx('exNoPlay'):tx('exHoles',eff)}${(!sk&&ov)?'<i>*</i>':''}</span>
@@ -2553,7 +2556,7 @@ function rosterHTML(){
     ? ownF.map(m=>memChip(m,'','add')).join('')
       + others.map(m=>memChip({...m,name:m.name+' ('+(m._tag||tx('rosOther'))+')'},'oth','add')).join('')
     : `<span class="cnt" style="color:var(--muted)">-</span>`;
-  return `<h3>${tx('rosH')} <span class="cnt">${esc(g.tag||('#'+g.seq))} · ${esc(courseL(g.course))} ${esc(g.tee||'')} · ${tx('memCnt',(g.members||[]).length,g.pax)}</span>
+  return `<h3>${tx('rosH')} <span class="cnt">${esc(g.tag||evL(g.seq))} · ${esc(courseL(g.course))} ${esc(g.tee||'')} · ${tx('memCnt',(g.members||[]).length,g.pax)}</span>
       <span style="flex:1"></span>
       <button class="btn xs ghost" id="r-all" type="button">${tx('rosAll')}</button>
       <span class="cnt">${tx('cartLbl')}</span>
@@ -3128,7 +3131,7 @@ function renderTV(){
       if(gi<0) return '<td></td>';
       const g=BOARD[gi];
       const no=gnoOf(gi);
-      return `<td><b>${esc(g.tag||('#'+g.seq))}</b>${no?`<i>${tx('grpNo',no)}</i>`:''}${(isShotgun(DATESEL)&&g.hole)?`<i>H${g.hole}</i>`:''}${g.lunch?`<i>${esc(tx('lunchB',g.lunch))}</i>`:''} `
+      return `<td><b>${esc(g.tag||evL(g.seq))}</b>${no?`<i>${tx('grpNo',no)}</i>`:''}${(isShotgun(DATESEL)&&g.hole)?`<i>H${g.hole}</i>`:''}${g.lunch?`<i>${esc(tx('lunchB',g.lunch))}</i>`:''} `
         +`<span class="nm">${esc(pn(g.rep,''))}${tx('teamOf')}</span> <span class="pax">${(g.members&&g.members.length)||g.pax}${tx('person')}</span></td>`;
     }).join('');
     return `<tr class="${past?'past':''}"><td class="tee">${esc(tee)}</td>${tds}</tr>`;
@@ -3169,7 +3172,7 @@ function boardRowsHTML(forPrint){
         return hh?` <span class="h">${hh}H${ov?'*':''}</span>`:''; })();
       const hole=(isShotgun(DATESEL)&&g.hole)?` <span class="h">H${g.hole}</span>`:'';   // 샷건 날 = 조별 스타트 홀
       const lunch=g.lunch?` <span class="h">${esc(tx('lunchB',g.lunch))}</span>`:'';   // 식사 시점(9H/18H 뒤 식사) — 손님 표에도(Min 2026-10-25)
-      return `<td><b>${esc(g.tag||('#'+g.seq))}</b>${no?`<i>${tx('grpNo',no)}</i>`:''} ${who}`
+      return `<td><b>${esc(g.tag||evL(g.seq))}</b>${no?`<i>${tx('grpNo',no)}</i>`:''} ${who}`
         +` <span class="p">${(g.members&&g.members.length)||g.pax}${forPrint?'名':tx('person')}</span>`
         +holes+hole+lunch+`</td>`;
     }).join('');
@@ -3185,7 +3188,7 @@ function pmPrintHTML(){
   return `<div class="pm"><h3>${esc(tx('pvPm'))}</h3><table class="pmt"><tbody>${gs.map(({g,i})=>{
     const no=gnoOf(i);
     return `<tr><td class="tee">${esc(g.pmTee)}</td><td class="pc">${esc(courseL(g.pmCourse||''))}</td>`
-      +`<td><b>${esc(g.tag||('#'+g.seq))}</b>${no?`<i>${tx('grpNo',no)}</i>`:''} ${esc(pn(g.rep,''))}${tx('teamOf')} <span class="p">${(g.members&&g.members.length)||g.pax}名</span></td></tr>`;
+      +`<td><b>${esc(g.tag||evL(g.seq))}</b>${no?`<i>${tx('grpNo',no)}</i>`:''} ${esc(pn(g.rep,''))}${tx('teamOf')} <span class="p">${(g.members&&g.members.length)||g.pax}名</span></td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 function headHTML(){
