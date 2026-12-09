@@ -35,8 +35,9 @@ import { spawnSync } from 'node:child_process';
 const ROOT = process.cwd();
 
 /* 일부러 두는 파일 — [저장소 기준 경로, 이유]. 금지 확장자 검사만 건너뛴다(본문 검사는 그대로).
-   지금은 없다(2026-11 현재 추적 파일 가운데 금지 확장자 0개). */
+   데이터가 든 파일은 넣지 않는다 — 여기 적는 것은 누구에게나 보내는 빈 서식뿐이다. */
 const ALLOW = new Map([
+  ['ops/assets/forms/booking_request_form.xlsx', '여행사에 보내는 빈 수배서 양식(입력 칸·호텔/골프장 이름 목록뿐 — 금액·고객 정보 없음). 수배 화면 [수배서 양식 받기] 가 내려준다(Min 2026-12-09)'],
 ]);
 
 const BAD_EXT = new Set([
