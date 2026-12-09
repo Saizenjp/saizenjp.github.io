@@ -1449,6 +1449,7 @@ function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem
 //   (증상: 화면이 반만 그려지고 connect()의 catch에 걸려 「연결 실패」로 표시됨)
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function zoneL(z){ return (window.SZCore&&SZCore.zoneLabel)?SZCore.zoneLabel(z,lang()):(z||''); }   // 층·구역 표시 라벨(7층→7階/7F, 돔하우스→ドームステイ). 저장값·필터 키는 그대로
+function roomL(no){ return (window.SZCore&&SZCore.roomNoLabel)?SZCore.roomNoLabel(no,lang()):(no==null?'':String(no)); }   // 방 번호 표시(소보 1호→HINOKI 1 · 아소별장→ASO PRESTIGE …). 저장값·검색·기록은 그대로
 function accomL(a){ return (window.SZCore&&SZCore.accomLabel)?SZCore.accomLabel(a,lang()):(a||''); }   // 숙소·구역 표시 라벨(ja/ko/en) = saizen-core 단일 진실원
 function tx(k,...a){ const d=L[lang()]||L.ja; let v=d[k]; if(v===undefined) v=L.ja[k]; if(v===undefined) return k; return (typeof v==='function')?v(...a):v; }
 // 정적 chrome(버튼·라벨·placeholder·title) 언어 적용. data-i18n/rm_* 는 saizen-ops.js가 처리하므로 여기선 미커버 항목만.
@@ -1647,7 +1648,7 @@ function roomUsedPax(inv){
 }
 // 한 사람의 배정 객실(분할이면 여러 개) · 라벨 · 일괄 해제
 function memberRooms(mid){return state.rooms.filter(r=>r.member_id===mid);}
-function memberRoomLabel(mid){const rs=memberRooms(mid);return rs.length?[...new Set(rs.map(r=>r.room_no))].join(', '):tx('assignedDone');}
+function memberRoomLabel(mid){const rs=memberRooms(mid);return rs.length?[...new Set(rs.map(r=>roomL(r.room_no)))].join(', '):tx('assignedDone');}
 async function unassignMember(mid){
   const rs=memberRooms(mid); const snaps=[];
   for(const r of rs){ const s=await unassign(r.id,{silent:true}); if(s) snaps.push(s); }
@@ -2076,7 +2077,7 @@ function renderTimeline(){
     const pfx=(PFX[inv.facility]||'X').toLowerCase();
     html+=`<tr><td class="tl-room" title="${esc(accomL(inv.facility))} · ${esc(typeLabel(inv.room_type,inv.facility,inv.zone))}">`
       +`<span class="tl-fac" style="background:var(--${pfx})"></span>`
-      +`<b>${esc(inv.room_no)}</b>${zonePin(inv)}<span>${esc(inv.room_type)}</span></td>`;
+      +`<b>${esc(roomL(inv.room_no))}</b>${zonePin(inv)}<span>${esc(inv.room_type)}</span></td>`;
     const rr=state.rooms.filter(r=>r.inventory_id===inv.id);
     dates.forEach(d=>{
       const _dw=new Date(d+'T00:00:00').getDay(); const wd=WD[_dw];
@@ -2208,7 +2209,7 @@ function noteLinkedHtml(g, editable){
       border:1px solid ${p.hit?'var(--accent2)':'var(--border2)'};border-radius:99px;padding:1px 7px;margin:2px 3px 0 0;font-size:11.5px">
       <b style="color:${p.hit?'var(--accent2)':'var(--text)'}">${esc(p.nm)}</b>`
     + (p.rooms.length
-        ? `<b style="font-family:var(--mono);color:var(--accent)">${esc(p.rooms.join(','))}</b>`
+        ? `<b style="font-family:var(--mono);color:var(--accent)">${esc(p.rooms.map(roomL).join(','))}</b>`
           + (editable?`<button type="button" class="wz-un" data-mid="${esc(String(p.mid))}" title="${esc(tx('wzUnT'))}"
               style="border:none;background:none;color:var(--err);font-weight:900;font-size:12px;line-height:1;cursor:pointer;padding:0 1px">✕</button>`:'')
         : `<span style="color:var(--err);font-weight:800">${tx('wzLinkedNone')}</span>`)
@@ -2433,7 +2434,7 @@ function wzBody(){
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:7px">
         ${byZone[z].map(c=>`<button type="button" class="wz-room" data-inv="${c.inv.id}" data-hay="${esc((String(c.inv.room_no||'')+' '+(c.inv.facility||'')).toLowerCase())}"
           style="text-align:left;font-family:inherit;background:${_wzMine.has(c.inv.id)?'var(--accentSoft)':'var(--surface)'};border:${_wzMine.has(c.inv.id)?'2px solid var(--accent)':'1px solid var(--border2)'};border-radius:8px;padding:7px 10px;cursor:pointer">
-          <b style="font-family:var(--mono);font-size:14px">${esc(c.inv.room_no)}</b>
+          <b style="font-family:var(--mono);font-size:14px">${esc(roomL(c.inv.room_no))}</b>
           <span style="display:block;font-size:10.5px;color:var(--text2)">${esc(wzTypeLabel(c.inv))}</span>
           <span style="display:block;font-size:10.5px;font-weight:800;color:${c.over?'var(--err)':'var(--ok)'}">${c.used}/${c.inv.capacity}${c.over?' '+tx('over'):''}</span>
           ${c.otherN?`<span style="display:block;margin-top:2px;font-size:10px;font-weight:800;color:#fff;background:var(--err);border-radius:4px;padding:1px 5px" title="${esc(tx('wzOtherTeamT'))}">${tx('wzOtherTeam')} ${esc(c.otherWho.join('·'))}</span>`:''}
@@ -2448,7 +2449,7 @@ function wzBody(){
   const mineBar = mine.length ? `<div style="font-size:12px;background:var(--accentSoft);border:1px solid var(--accent);border-radius:8px;padding:6px 10px;margin-bottom:9px">
       <b style="color:var(--accent)">${tx('wzMine')}</b>
       ${mine.map(x=>`<span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0 2px 7px;vertical-align:middle">
-        <b style="font-family:var(--mono)">${esc(x.inv.room_no)}</b>
+        <b style="font-family:var(--mono)">${esc(roomL(x.inv.room_no))}</b>
         <span style="font-size:10.5px;color:var(--text2)">${esc(wzTypeLabel(x.inv))}</span>
         ${(x.people||[]).map(pp=>`<span style="display:inline-flex;align-items:center;gap:3px;background:var(--surface);border:1px solid var(--border2);border-radius:99px;padding:1px 4px 1px 8px">
           <span style="color:var(--text2)">${esc(pp.name)}</span>
@@ -2632,7 +2633,7 @@ function renderWizard(){
       if(!c.own) parts.push(c.inv.facility||'');
       return parts.filter(Boolean).join(' · ');
     };
-    const preview=use.map((c,i)=>`${mName(memberById(ids[i]))} → ${c.inv.room_no}  (${why(c)})`).join('\n');
+    const preview=use.map((c,i)=>`${mName(memberById(ids[i]))} → ${roomL(c.inv.room_no)}  (${why(c)})`).join('\n');
     const head=tx('wzSoloOrder', teamNights(g), (_rank? [..._rank.keys()].join('·') : '-'))
       + (_oneFloor? ('\n'+tx('wzSoloOneFloor', _oneFloor)) : (left?'':('\n'+tx('wzSoloSpread'))));
     if(!confirm(tx('wzSoloAsk',use.length,preview)+'\n\n'+head+(left?('\n'+tx('wzSoloShort',left)):''))) return;
@@ -2668,18 +2669,18 @@ function renderWizard(){
     if(!ids.length){ toast(tx('wzPickWho'),'warn'); return; }
     // 싱글(빈자리 1)에 3명을 넣으려 하면 앞에서 1명만 — 정원 초과를 애초에 만들지 않는다
     const free=(inv.max_capacity||inv.capacity)-roomOccOver(inv.id,_g().dep,_g().arr).peak;
-    if(ids.length>free){ toast(tx('wzCap',inv.room_no,free),'warn'); ids=ids.slice(0,Math.max(1,free)); }
+    if(ids.length>free){ toast(tx('wzCap',roomL(inv.room_no),free),'warn'); ids=ids.slice(0,Math.max(1,free)); }
     const names=ids.map(id=>{ const m=memberById(id); return mName(m); }).filter(Boolean).join(', ');
     // 팀은 한 층에 모으는 것이 원칙 — 이미 쓰는 층과 다른 층을 누르면 한 번 되묻는다(Min 2026-08).
     //   막지는 않는다. 그 층이 꽉 차서 어쩔 수 없이 나누는 경우가 실제로 있다.
     let _warn='';
     { const _c=wzRooms(_g(),1).find(x=>String(x.inv.id)===String(inv.id));
-      if(_c && _c.otherN) _warn+=tx('wzMixAsk', inv.room_no, _c.otherWho.join(', '))+'\n\n'; }
+      if(_c && _c.otherN) _warn+=tx('wzMixAsk', roomL(inv.room_no), _c.otherWho.join(', '))+'\n\n'; }
     { const f=floorOf(inv);
       const mineF=[...new Set([..._wzMine.keys()].map(id=>{ const iv=invById(id); return iv?floorOf(iv):0; }).filter(Boolean))];
       if(f && mineF.length && !mineF.includes(f)) _warn+=tx('wzOtherFloor', mineF.join('·'), f)+'\n\n';
     }
-    if(!confirm(_warn+tx('wzAsk',inv.room_no,wzTypeLabel(inv),names,ids.length))) return;
+    if(!confirm(_warn+tx('wzAsk',roomL(inv.room_no),wzTypeLabel(inv),names,ids.length))) return;
     await assignMembers(ids,inv);
     const g2=state.guests.find(x=>x.event_seq===_wzSeq);
     if(g2 && unassignedMembers(g2.event_seq).length===0){                // 그 팀 끝나면 목록으로
@@ -2943,7 +2944,7 @@ function openRoomOccupants(inv, focusRowId){
   const bg=document.createElement('div'); bg.className='modal-bg'; bg.id='room-occ';
   bg.innerHTML=`<div class="modal" style="max-width:560px">
     <h2 style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <span>${esc(accomL(inv.facility||''))} ${esc(inv.room_no)} <span style="font-size:12px;font-weight:600;color:var(--muted)">${tx('pickerScope',dayScopeLabel())}</span></span>
+      <span>${esc(accomL(inv.facility||''))} ${esc(roomL(inv.room_no))} <span style="font-size:12px;font-weight:600;color:var(--muted)">${tx('pickerScope',dayScopeLabel())}</span></span>
       <span style="font-size:12px;font-weight:700;color:${used>cap?'var(--err)':'var(--accent2)'}">${used}/${cap}${used>cap?' '+tx('over'):''}</span>
     </h2>
     <div style="padding:8px 18px 0;font-size:12px;color:var(--text2)">${tx('roHint')}</div>
@@ -3071,7 +3072,7 @@ function openSwapPicker(srcIds){
     }).join('');
     const isMine=g.rows.some(r=>srcSeqs.has(r.event_seq));
     return `<div class="sw-room" data-inv="${g.inv.id}" data-q="${esc((g.inv.room_no||'')+' '+g.rows.map(r=>{const m=memberById(r.member_id);return m?((m.name_kr||'')+' '+mName(m)):'';}).join(' '))}">
-      <div class="sw-h"><b>${esc(g.inv.room_no)}</b> <span class="sw-t">${esc(wzTypeLabel(g.inv))}</span>
+      <div class="sw-h"><b>${esc(roomL(g.inv.room_no))}</b> <span class="sw-t">${esc(wzTypeLabel(g.inv))}</span>
         ${isMine?`<span class="sw-mine">${tx('swMine')}</span>`:''}
         <button class="btn xs" type="button" data-sw-go="${g.inv.id}" style="margin-left:auto">${tx('swDo')}</button></div>
       ${rowsHtml}</div>`;
@@ -3082,7 +3083,7 @@ function openSwapPicker(srcIds){
     : `<div style="padding:26px;text-align:center;color:var(--muted)">${tx('swNone')}</div>`;
   const bg=document.createElement('div'); bg.className='modal-bg'; bg.id='swap-picker';
   bg.innerHTML=`<div class="modal" style="max-width:640px">
-    <h2>${esc(tx('swTitle',(inv&&inv.room_no)||''))} <span style="font-size:12px;font-weight:700;color:var(--text2)">· ${fmtMD(ci)}~${fmtMD(co)} · ${tx('swSrc',src.length)}</span></h2>
+    <h2>${esc(tx('swTitle',(inv&&roomL(inv.room_no))||''))} <span style="font-size:12px;font-weight:700;color:var(--text2)">· ${fmtMD(ci)}~${fmtMD(co)} · ${tx('swSrc',src.length)}</span></h2>
     <div style="padding:9px 18px 0"><input class="inp" id="sw-q" type="search" autocomplete="off" placeholder="${esc(tx('swSearchPh'))}" style="width:100%"></div>
     <div class="mbody" style="max-height:54vh;overflow:auto;padding:6px 12px 10px">${body}</div>
     <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center">
@@ -3124,7 +3125,7 @@ async function doSwap(aIds, bIds){
   rebuildAssignMap(); render();
   const nm=ids=>ids.map(id=>{const r=state.rooms.find(x=>x.id===id);const m=r&&memberById(r.member_id);return mName(m);}).filter(Boolean).join('·');
   logAssign('맞바꾸기', `${(aInv||{}).room_no||''}(${nm(aIds)}) ↔ ${(bInv||{}).room_no||''}(${nm(bIds)})`);
-  toast(tx('swDone',(aInv||{}).room_no||'',(bInv||{}).room_no||''),'ok');
+  toast(tx('swDone',roomL((aInv||{}).room_no)||'',roomL((bInv||{}).room_no)||''),'ok');
 }
 
 // 여러 배정 행을 통째로 다른 방으로 — 기존 '체류 전체 이동'(whole)을 다건으로 확장
@@ -3148,9 +3149,9 @@ function closeAssignPicker(){ const m=$('#assign-picker'); if(m) m.remove(); ren
 // ── 빈 방 클릭 → "이 방·이 날짜에 배정 가능한 미배정 인원" 팝업 ──
 function openAssignPicker(inv){
   closeAssignPicker();
-  if(!inv.active){ toast(inv.room_no+': '+tx('inactiveRoomT'),'warn'); return; }
+  if(!inv.active){ toast(roomL(inv.room_no)+': '+tx('inactiveRoomT'),'warn'); return; }
   const _cloF=roomClosedFocus(inv.id);
-  if(_cloF){ toast(tx('closedRange',inv.room_no,_cloF.from_date,_cloF.to_date,_cloF.reason),'warn'); return; }
+  if(_cloF){ toast(tx('closedRange',roomL(inv.room_no),_cloF.from_date,_cloF.to_date,_cloF.reason),'warn'); return; }
   // 표기는 **정원(capacity)** 기준 — 「현재 2/2」. 초과 배정 허용치(max_capacity)는 판정에만 쓴다(Min 2026-08).
   const cap=inv.capacity||0, capMax=inv.max_capacity||inv.capacity||0;
   const usedNow=roomUsedPax(inv);
@@ -3188,7 +3189,7 @@ function openAssignPicker(inv){
   const bg=document.createElement('div'); bg.className='modal-bg'; bg.id='assign-picker';
   bg.innerHTML=`<div class="modal" style="max-width:580px">
     <h2 style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <span>${esc(accomL(inv.facility||''))} ${esc(inv.room_no)} <span style="font-size:12px;font-weight:600;color:var(--muted)">${tx('pickerScope',dayScopeLabel())}</span></span>
+      <span>${esc(accomL(inv.facility||''))} ${esc(roomL(inv.room_no))} <span style="font-size:12px;font-weight:600;color:var(--muted)">${tx('pickerScope',dayScopeLabel())}</span></span>
       <span style="font-size:12px;font-weight:700;color:${remain?'var(--accent2)':'var(--err)'}">${tx('pickerCap',usedNow,cap,remain)}</span>
     </h2>
     <div style="padding:9px 18px 0"><input class="inp" id="ap-q" type="search" autocomplete="off" placeholder="${tx('pickSearch')}" style="width:100%"></div>
@@ -3196,7 +3197,7 @@ function openAssignPicker(inv){
     <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center">
       <span id="ap-cnt" style="margin-right:auto;font-size:12px;color:var(--text2)">${tx('selN',0,0,false)}</span>
       <button class="btn ghost sm" type="button" id="ap-close">${tx('close')}</button>
-      <button class="btn sm" type="button" id="ap-go" disabled>${tx('assignTo',inv.room_no)}</button>
+      <button class="btn sm" type="button" id="ap-go" disabled>${tx('assignTo',roomL(inv.room_no))}</button>
     </div>
   </div>`;
   bg.addEventListener('click',e=>{ if(e.target===bg) closeAssignPicker(); });
@@ -3366,7 +3367,7 @@ function asoCandidates(){
 function asoNowRooms(g){
   const seqs=new Set(asoPartners(g).map(t=>t.event_seq));
   const nos=[...new Set(state.rooms.filter(r=>seqs.has(r.event_seq)).map(r=>r.room_no).filter(Boolean))];
-  return nos.length?nos.join(', '):null;
+  return nos.length?nos.map(roomL).join(', '):null;
 }
 function asoRowHtml(g){
   const ps=asoPartners(g), pax=asoPax(g);
@@ -3428,7 +3429,7 @@ async function moveToAso(g){
   //    예전엔 보고 있는 하루만 보고 기존 배정을 먼저 지워, 배정이 막히면 팀 전원이 미배정으로 떨어졌다.
   { const sp=ps.filter(t=>t.dep&&t.arr), cap=inv.max_capacity||inv.capacity||ASO_CAP;
     for(const t of sp){ const c=roomClosure(inv.id,t.dep,t.arr);
-      if(c){ toast(tx('assignClosedT',inv.room_no,c.from_date,c.to_date,c.reason),'warn'); return; } }
+      if(c){ toast(tx('assignClosedT',roomL(inv.room_no),c.from_date,c.to_date,c.reason),'warn'); return; } }
     if(sp.length){
       const sFrom=sp.map(t=>t.dep).reduce((a,b)=>a<b?a:b), sTo=sp.map(t=>t.arr).reduce((a,b)=>a>b?a:b);
       const oc=await pagedQuery(()=>supa.from('rooms').select('id,inventory_id,assigned_pax,check_in,check_out,member_id,event_seq').eq('inventory_id',inv.id).lt('check_in',sTo).gt('check_out',sFrom).order('id'));
@@ -3436,7 +3437,7 @@ async function moveToAso(g){
       const used=(oc.data||[]).filter(r=>!mids.includes(r.member_id) && sp.some(t=>overlaps(t.dep,t.arr,r.check_in,r.check_out)));
       if(used.length && used.reduce((s,r)=>s+(r.assigned_pax||0),0)+mids.length>cap){
         const who=[...new Set(used.map(r=>`${teamGroupCode(r.event_seq)||evNo(r.event_seq)||tx('unknown')} ${fmtMD(r.check_in)}~${fmtMD(r.check_out)}`))].join(' / ');
-        toast(tx('assignBlocked',inv.room_no,who),'warn'); return; }
+        toast(tx('assignBlocked',roomL(inv.room_no),who),'warn'); return; }
     }
   }
   if(!confirm(tx('asoConfirm',code,mids.length))) return;
@@ -3719,7 +3720,7 @@ function teamRoomsHtml(seqs, curInvId){
       teamRoomList(bk.seq).forEach(x=>{
         const cur=(String(x.invId)===String(curInvId));
         chips.push(`<button type="button" class="trchip${cur?' cur':''}" data-jump="${x.invId}" data-jd="${x.ci||''}"
-          title="${esc(accomL(x.facility)+' '+x.roomNo+' · '+x.names.join(', '))}">${bk.mate?'<span class="trg">🔗</span>':''}${esc(x.roomNo)}<small>${x.n}</small></button>`);
+          title="${esc(accomL(x.facility)+' '+roomL(x.roomNo)+' · '+x.names.join(', '))}">${bk.mate?'<span class="trg">🔗</span>':''}${esc(roomL(x.roomNo))}<small>${x.n}</small></button>`);
       });
     });
     // 이 방 하나뿐이면 보여줄 게 없다(줄만 늘어남)
@@ -3803,7 +3804,7 @@ function renderRoom(inv){
   div.innerHTML=`
     <span class="cap">${usedPax}/${inv.capacity}</span>
     <span class="lock" data-inv-id="${inv.id}" title="${inv.active?tx('lockOnT'):tx('lockOffT')}">${inv.active?'🔓':'🔒'}</span>
-    <div class="rn">${esc(inv.room_no)}${zonePin(inv)}${noteMark(inv)}</div>
+    <div class="rn">${esc(roomL(inv.room_no))}${zonePin(inv)}${noteMark(inv)}</div>
     <div class="rt">${esc(typeLabel(inv.room_type,inv.facility,inv.zone))}</div>
     ${inv.note?`<div class="note">${esc(inv.note)}</div>`:''}
     ${closureLines(inv,clo,'div')}
@@ -3833,12 +3834,12 @@ function wireRoomEl(div,inv){
   div.addEventListener('click',ev=>{
     if(ev.target.closest('.cx')||ev.target.closest('.lock')||ev.target.closest('.mm-name')) return;
     if(window.getSelection) window.getSelection().removeAllRanges(); // 텍스트 파란선택 해제
-    if(!inv.active){toast(inv.room_no+': '+tx('inactiveRoomShort'),'warn');return;}
+    if(!inv.active){toast(roomL(inv.room_no)+': '+tx('inactiveRoomShort'),'warn');return;}
     if(state.splitPending){ commitSplit(inv); return; }
     // 선택 인원이 있으면 곧바로 배정하던 것을 **확인 후 배정**으로. 표가 전폭이라
     // 빈 곳을 눌렀다가 사람이 들어가는 사고가 있었다(Min 2026-08).
     const _n=selCount();
-    if(_n>0 && !confirm(tx('assignAsk',inv.room_no,_n))) return;
+    if(_n>0 && !confirm(tx('assignAsk',roomL(inv.room_no),_n))) return;
     assignSelectedTo(inv);
   });
   // 드롭
@@ -3867,7 +3868,7 @@ function renderRoomRow(inv){
   const refDay = _span ? null : (state.focus||state.from);
   const chips=roomChipsHtml(assigned, refDay, true);
   tr.innerHTML=`
-    <td class="c-no">${esc(inv.room_no)}${zonePin(inv)}${noteMark(inv)}<span class="lock" data-inv-id="${inv.id}" title="${inv.active?tx('lockOnT'):tx('lockOffT')}">${inv.active?'🔓':'🔒'}</span></td>
+    <td class="c-no">${esc(roomL(inv.room_no))}${zonePin(inv)}${noteMark(inv)}<span class="lock" data-inv-id="${inv.id}" title="${inv.active?tx('lockOnT'):tx('lockOffT')}">${inv.active?'🔓':'🔒'}</span></td>
     <td class="c-ty">${esc(typeLabel(inv.room_type,inv.facility,inv.zone))}</td>
     <td class="c-cap"><span${usedPax>inv.capacity?' style="color:var(--err);font-weight:800"':''}>${usedPax}/${inv.capacity}</span>${usedPax>inv.capacity?` <span class="badge">${tx('over')}${usedPax>cap?'!':''}</span>`:''}</td>
     <td class="c-gu">${chips}${closureLines(inv,clo,'span')}${inv.note?`<span class="c-clo" style="color:var(--muted);font-weight:600">${esc(inv.note)}</span>`:''}</td>`;
@@ -3985,7 +3986,7 @@ function openMemberModal(roomId){
   const mine=memberRooms(m.id).slice().sort((a,b)=>String(a.check_in).localeCompare(String(b.check_in)));
   const nowHtml=mine.length?mine.map(r=>{
     const inv=state.inventory.find(x=>x.id===r.inventory_id);
-    return `<div class="mm-now">${esc((inv&&inv.zone)?zoneL(inv.zone):accomL(r.facility||''))} <b>${esc(r.room_no||'')}</b> · ${fmtMD(r.check_in)}~${fmtMD(r.check_out)}</div>`;
+    return `<div class="mm-now">${esc((inv&&inv.zone)?zoneL(inv.zone):accomL(r.facility||''))} <b>${esc(roomL(r.room_no)||'')}</b> · ${fmtMD(r.check_in)}~${fmtMD(r.check_out)}</div>`;
   }).join(''):`<div class="mm-now" style="color:var(--muted)">${tx('mmNoRoom')}</div>`;
   // 이동 기준일 = 이 행의 체크인 ~ 체크아웃 전날
   const mvMin=row.check_in, mvMax=isoShift(row.check_out,-1);
@@ -4092,7 +4093,7 @@ function openSplitPicker(srcRow){
     const items=g.list.sort((a,b)=>String(a.inv.room_no).localeCompare(String(b.inv.room_no),undefined,{numeric:true}))
       .map(c=>`<button type="button" class="sp-room" data-inv-id="${c.inv.id}"
           style="text-align:left;font-family:inherit;background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:7px 10px;cursor:pointer">
-          <b style="font-family:var(--mono);font-size:14px">${esc(c.inv.room_no)}</b>
+          <b style="font-family:var(--mono);font-size:14px">${esc(roomL(c.inv.room_no))}</b>
           <span style="display:block;font-size:10.5px;color:var(--text2)">${esc(wzTypeLabel(c.inv))}</span>
           <span style="display:block;font-size:10.5px;font-weight:800;color:${c.over?'var(--err)':'var(--ok)'}">${c.used}/${c.inv.capacity}${c.over?' '+tx('over'):''}</span>
           ${c.otherN?`<span style="display:block;margin-top:2px;font-size:10px;font-weight:800;color:#fff;background:var(--err);border-radius:4px;padding:1px 5px" title="${esc(tx('wzOtherTeamT'))}">${tx('wzOtherTeam')} ${esc(c.otherWho.join('·'))}</span>`:''}
@@ -4145,15 +4146,15 @@ async function commitSplit(inv){
   const cap=inv.max_capacity||inv.capacity;
   // 폐쇄 가드(자동·수기·피커와 동일하게 분할에도 적용)
   const _cloSp=roomClosure(inv.id,sp.from,sp.to);
-  if(_cloSp){ toast(tx('splitClosedT',inv.room_no,_cloSp.from_date,_cloSp.to_date,_cloSp.reason),'warn'); return; }
+  if(_cloSp){ toast(tx('splitClosedT',roomL(inv.room_no),_cloSp.from_date,_cloSp.to_date,_cloSp.reason),'warn'); return; }
   // 정원 = DB 권위 점유(다른 달 포함, 원행 제외). state.rooms만 보던 월경계 회귀 수정.
   const used=await dbRoomUsedPax(inv.id, sp.from, sp.to, [sp.srcId]);
-  if(used+1>cap){ toast(tx('capOverShort',inv.room_no,sp.from,sp.to),'warn'); return; }
+  if(used+1>cap){ toast(tx('capOverShort',roomL(inv.room_no),sp.from,sp.to),'warn'); return; }
   // 여러 명 통째 이동 — 각 행의 방만 바꾼다(기간 불변)
   if(sp.multi){
     const need=sp.srcIds.length;
     const usedM=await dbRoomUsedPax(inv.id, sp.from, sp.to, sp.srcIds);
-    if(usedM+need>cap){ toast(tx('capOverShort',inv.room_no,sp.from,sp.to),'warn'); return; }
+    if(usedM+need>cap){ toast(tx('capOverShort',roomL(inv.room_no),sp.from,sp.to),'warn'); return; }
     const {error:eM}=await supa.from('rooms')
       .update({inventory_id:inv.id, facility:inv.facility, room_type:inv.room_type, room_no:inv.room_no, assign_source:'manual'})
       .in('id',sp.srcIds);
@@ -4163,7 +4164,7 @@ async function commitSplit(inv){
     state.splitPending=null;
     rebuildAssignMap(); render();
     logAssign('방 이동', `${sp.name||''}(${teamGroupCode(sp.event_seq)||evNo(sp.event_seq)||''}) ${need}명 → ${inv.facility||''} ${inv.room_no} (${sp.from}~${sp.to})`);
-    toast(tx('mmMovedN',need,inv.room_no),'ok');
+    toast(tx('mmMovedN',need,roomL(inv.room_no)),'ok');
     return;
   }
   // 체류 전체 이동 — 행을 쪼개지 않고 그 행의 방만 바꾼다
@@ -4177,7 +4178,7 @@ async function commitSplit(inv){
     state.splitPending=null;
     rebuildAssignMap(); render();
     logAssign('방 이동', `${sp.name||''}(${teamGroupCode(sp.event_seq)||evNo(sp.event_seq)||''}) → ${inv.facility||''} ${inv.room_no} (${sp.from}~${sp.to})`);
-    toast(tx('mmMoved',sp.name||'',inv.room_no),'ok');
+    toast(tx('mmMoved',sp.name||'',roomL(inv.room_no)),'ok');
     return;
   }
   // 1) 원래 행을 앞부분으로 단축(수기 표시)
@@ -4192,7 +4193,7 @@ async function commitSplit(inv){
   state.splitPending=null;
   rebuildAssignMap(); render();
   logAssign('분할', `${sp.name||''}(${teamGroupCode(sp.event_seq)||evNo(sp.event_seq)||''}) ${srcRow?(srcRow.facility||'')+' '+srcRow.room_no+' ':''}→ ${inv.facility||''} ${inv.room_no} (${sp.from}부터)`);
-  toast(tx('splitDone',sp.from,inv.room_no),'ok');
+  toast(tx('splitDone',sp.from,roomL(inv.room_no)),'ok');
 }
 // 이동·분할 모드 안내 = 화면 하단 고정 바(Min 2026-08 — 목록을 내리면 배너가 위로 사라져
 //  '클릭이 안 되는' 상태로 보였다. 모드가 켜져 있는 동안은 어디서든 [취소]가 보이게 한다).
@@ -4351,14 +4352,14 @@ async function toggleActive(inv){
   // 비활성으로 끄는데 배정이 들어있으면 확인
   if(!next){
     const assigned=state.rooms.filter(r=>r.inventory_id===inv.id);
-    if(assigned.length && !confirm(tx('toggleConfirm',inv.room_no))) return;
+    if(assigned.length && !confirm(tx('toggleConfirm',roomL(inv.room_no)))) return;
   }
   const {data:_up,error}=await supa.from('room_inventory').update({active:next}).eq('id',inv.id).select('id');
   if(!error && !(_up&&_up.length)){toast(tx('invActiveToggleFail',tx('noRowChanged')),'err');return;}   // 0행 = 권한 없음 — 화면만 바뀌지 않게
   if(error){toast(tx('invActiveToggleFail',error.message),'err');return;}
   inv.active=next;
   render();
-  toast(`${inv.room_no} → ${next?tx('roomNowUsable'):tx('roomNowInactive')}`, next?'ok':'warn');
+  toast(`${roomL(inv.room_no)} → ${next?tx('roomNowUsable'):tx('roomNowInactive')}`, next?'ok':'warn');
 }
 
 // ── 단면도(원형 평면도) 프리뷰 모달 ──
@@ -4601,10 +4602,10 @@ function compactBlocked(seq, inv){
 }
 function compactBlockMsg(seqs, inv){
   const bad=[...new Set(seqs)].filter(s=>compactBlocked(s,inv)); if(!bad.length) return '';
-  return tx('cmpOnly27',inv.room_no,bad.map(s=>teamGroupCode(s)||evNo(s)||s).join(', '));
+  return tx('cmpOnly27',roomL(inv.room_no),bad.map(s=>teamGroupCode(s)||evNo(s)||s).join(', '));
 }
 async function assignMembers(memberIds, inv, opts={}){
-  if(!inv.active){toast(inv.room_no+': '+tx('inactiveRoomShort'),'warn');return;}
+  if(!inv.active){toast(roomL(inv.room_no)+': '+tx('inactiveRoomShort'),'warn');return;}
   const cap=inv.max_capacity||inv.capacity;
   // 대상 멤버를 팀별로 모아 검증/삽입
   const targets=[];
@@ -4636,7 +4637,7 @@ async function assignMembers(memberIds, inv, opts={}){
     const g=state.guests.find(x=>x.event_seq===m.event_seq);
     if(!g){blocked++;continue;}
     const _clo=roomClosure(inv.id,g.dep,g.arr);
-    if(_clo){ blocked++; blockMsg.push(tx('assignClosedT',inv.room_no,_clo.from_date,_clo.to_date,_clo.reason)); break; }
+    if(_clo){ blocked++; blockMsg.push(tx('assignClosedT',roomL(inv.room_no),_clo.from_date,_clo.to_date,_clo.reason)); break; }
     // 이 방에서 기간 겹치는 기존 배정만 정원 합산(DB 권위 점유 = 다른 달 포함)
     const overlapRows=_occBase.filter(r=>r.inventory_id===inv.id && overlaps(g.dep,g.arr,r.check_in,r.check_out));
     const roomUsed=overlapRows.reduce((s,r)=>s+(r.assigned_pax||0),0);
@@ -4650,7 +4651,7 @@ async function assignMembers(memberIds, inv, opts={}){
         const who=nm?(gc?`${nm}(${gc})`:nm):(gc||tx('unknown'));
         return `${who} ${fmtMD(r.check_in)}~${fmtMD(r.check_out)}`;
       }))].join(' / ');
-      blockMsg.push(tx('assignBlocked',inv.room_no,others));
+      blockMsg.push(tx('assignBlocked',roomL(inv.room_no),others));
       break; // 더 넣어도 같은 방은 꽉 참
     }
     const row={
@@ -4683,7 +4684,7 @@ async function assignMembers(memberIds, inv, opts={}){
     if(x) openSingleFeeModal(x.g, inv, x.nights, x.roomId, x.m); }
   // quiet = 1인 1실 분배처럼 여러 방을 연달아 넣을 때. 토스트가 방 수만큼 쌓이지 않게 한 번만 알린다.
   if(!opts.quiet){
-    if(ok)   toast(tx('assignedN',inv.room_no,ok,blocked), blocked?'warn':'ok');
+    if(ok)   toast(tx('assignedN',roomL(inv.room_no),ok,blocked), blocked?'warn':'ok');
     else     toast(blockMsg[0]||tx('assignFail'),'warn');
   }
   // 별채 온천 사전신청 추가요금: 확정 경로면 바로 기록, 수기 배정이면 모달로 확인
@@ -4708,9 +4709,9 @@ async function recordByeolche(g, inv, nights, m){
 function openByeolcheModal(inv, list){
   const bg=document.createElement('div'); bg.className='modal-bg';
   bg.innerHTML=`<div class="modal">
-    <h2>${tx('bzTitle',inv.room_no)}</h2>
+    <h2>${tx('bzTitle',roomL(inv.room_no))}</h2>
     <div class="mbody">
-      <p style="font-size:12.5px;color:var(--text2);margin-bottom:10px">${tx('bzDesc',inv.room_no)}</p>
+      <p style="font-size:12.5px;color:var(--text2);margin-bottom:10px">${tx('bzDesc',roomL(inv.room_no))}</p>
       <div class="mrow" style="grid-template-columns:1fr"><div>
         ${list.map((x,i)=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer">
           <input type="checkbox" class="bz-chk" data-i="${i}" style="width:16px;height:16px">
@@ -5622,7 +5623,7 @@ async function clearZone(fac,zone){
       if(inv.facility==='시즈노야도 료칸' && inv.zone==='별채'){
         const r2=await takeRoomFee('byeolche_charge', row.event_seq, inv.room_no, row.member_id); if(r2.error) feeErr={e:r2.error,no:inv.room_no}; fees.push(...r2.fees); }
       if(fees.length && snaps[i]){ snaps[i]._fees=fees; snaps[i]._feeRoom=inv.room_no; } }
-    if(feeErr) toast(tx('feeClearFail', feeErr.no, rpcErrMsg(feeErr.e)),'warn'); }
+    if(feeErr) toast(tx('feeClearFail', roomL(feeErr.no), rpcErrMsg(feeErr.e)),'warn'); }
   state.rooms=state.rooms.filter(r=>!ids.includes(r.id));
   rebuildAssignMap(); render();
   logAssign('해제', `${fac} ${zone} 층 비우기 ${ids.length}건 (${d} 하룻밤)`);
@@ -5637,7 +5638,7 @@ function openSingleFeeModal(g, inv, nights, roomId, preMember){
   const remark=g.remark||'';
   const bg=document.createElement('div'); bg.className='modal-bg';
   bg.innerHTML=`<div class="modal">
-    <h2>${tx('sfTitle',inv.facility,inv.room_no)}</h2>
+    <h2>${tx('sfTitle',accomL(inv.facility),roomL(inv.room_no))}</h2>
     <div class="mbody">
       <p style="font-size:13px;margin-bottom:6px">${tx('sfDescA',FEE_SINGLE[inv.facility].toLocaleString(),nights,amount.toLocaleString())}</p>
       <div style="font-size:11.5px;color:var(--text2);background:var(--surface3);border-radius:7px;padding:8px 10px;margin-bottom:14px">
@@ -5705,7 +5706,7 @@ async function unassign(roomId, opts){
       const {error:eF,fees}=await takeRoomFee('byeolche_charge', row.event_seq, inv.room_no, row.member_id); if(eF) _feeErr=eF; _fees.push(...fees);
     }
     if(snap && _fees.length){ snap._fees=_fees; snap._feeRoom=inv.room_no; }
-    if(_feeErr) toast(tx('feeClearFail', inv.room_no, rpcErrMsg(_feeErr)),'warn');
+    if(_feeErr) toast(tx('feeClearFail', roomL(inv.room_no), rpcErrMsg(_feeErr)),'warn');
   }
   state.rooms=state.rooms.filter(r=>r.id!==roomId);
   if(opts.silent) return snap;     // 일괄 호출(unassignMember)에서 모아서 처리
@@ -5841,10 +5842,10 @@ async function loadCancelHist(reset){
       const who=r.changed_by?` · ${_lsEsc(r.changed_by)}`:'';
       let main;
       if(team){
-        const rms=(c.rooms||[]).map(m=>`${_lsEsc(m.name||'')}${m.eng?(' '+_lsEsc(m.eng)):''}(${_lsEsc(accomL(m.facility||''))} ${_lsEsc(m.room||'')})`).join(', ');
+        const rms=(c.rooms||[]).map(m=>`${_lsEsc(m.name||'')}${m.eng?(' '+_lsEsc(m.eng)):''}(${_lsEsc(accomL(m.facility||''))} ${_lsEsc(roomL(m.room||''))})`).join(', ');
         main=`<b>${_lsEsc(c.rep||'')}</b> · ${c.pax||0}${_cxT('명','名','')}${rms?` · <span style="color:var(--err)">${_cxT('방 해제','部屋解除','room freed')}: ${rms}</span>`:''}`;
       } else {
-        const rm=c.room?` · <span style="color:var(--err)">${_lsEsc(accomL(c.facility||''))} ${_lsEsc(c.room||'')} ${_cxT('방 해제','部屋解除','room freed')}</span>`:'';
+        const rm=c.room?` · <span style="color:var(--err)">${_lsEsc(accomL(c.facility||''))} ${_lsEsc(roomL(c.room||''))} ${_cxT('방 해제','部屋解除','room freed')}</span>`:'';
         main=`${_lsEsc(c.rep||'')}${c.rep?_cxT('팀 ','チーム ',' team '):''}<b>${_lsEsc(c.name||'')}</b>${c.eng?(' '+_lsEsc(c.eng)):''}${rm}`;
       }
       return `<div style="display:flex;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--border);font-size:12.5px">
@@ -5875,14 +5876,14 @@ function openClosureModal(){
   const today=(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date());   // 현장 날짜 — UTC 로 뽑으면 09시 전에는 어제가 기본값이 된다
   const invs=(state.inventory||[]).slice().sort((a,b)=>String(a.facility).localeCompare(String(b.facility))||(a.sort_order||0)-(b.sort_order||0));
   if(!invs.length){toast(tx('closeLoadInv'),'warn');return;}
-  const optRows=invs.map(r=>({id:r.id, text:accomL(r.facility)+' · '+r.room_no+(r.zone?(' ('+zoneL(r.zone)+')'):''), key:r.facility+' '+(r.zone||'')}));
+  const optRows=invs.map(r=>({id:r.id, text:accomL(r.facility)+' · '+roomL(r.room_no)+(r.zone?(' ('+zoneL(r.zone)+')'):''), key:r.facility+' '+(r.zone||'')+' '+r.room_no}));
   const optHtml=rows=>rows.map(o=>`<option value="${o.id}">${_lsEsc(o.text)}</option>`).join('');
   const opts=optHtml(optRows);
   // ① 카드 자물쇠로 잠근 영구 잠금 객실(room_inventory.active=false) — 날짜 없음
   const lockRows=(state.inventory||[]).filter(r=>r.active===false)
     .slice().sort((a,b)=>String(a.facility).localeCompare(String(b.facility))||(a.sort_order||0)-(b.sort_order||0)).map(r=>{
     return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:12.5px">
-      <b style="font-family:var(--mono)">${_lsEsc(accomL(r.facility)+' · '+r.room_no)}</b>
+      <b style="font-family:var(--mono)">${_lsEsc(accomL(r.facility)+' · '+roomL(r.room_no))}</b>
       <span style="color:var(--accent2);font-weight:700">${tx('closureLockPerm')}</span>
       <button class="btn ghost sm" data-unlock-inv="${r.id}" style="margin-left:auto;color:var(--accent);border-color:#b4cda0">${tx('closureUnlock')}</button>
     </div>`;
@@ -5891,7 +5892,7 @@ function openClosureModal(){
   const cloRows=(state.closures||[]).slice().sort((a,b)=>String(a.from_date).localeCompare(String(b.from_date))).map(c=>{
     const inv=invs.find(x=>x.id===c.inventory_id);
     return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:12.5px">
-      <b style="font-family:var(--mono)">${inv?_lsEsc(accomL(inv.facility)+' · '+inv.room_no):_lsEsc(c.inventory_id)}</b>
+      <b style="font-family:var(--mono)">${inv?_lsEsc(accomL(inv.facility)+' · '+roomL(inv.room_no)):_lsEsc(c.inventory_id)}</b>
       <span style="font-size:10.5px;font-weight:700;color:var(--accent2);background:var(--accentSoft);border-radius:5px;padding:1px 6px">${tx('closurePeriodTag')}</span>
       <span style="font-family:var(--mono)">${c.from_date}~${c.to_date}</span>
       <span style="color:var(--text2)">${c.reason?_lsEsc(c.reason):''}</span>
@@ -5937,7 +5938,7 @@ async function unlockInv(invId){
   const {error}=await supa.from('room_inventory').update({active:true}).eq('id',invId);
   if(error){toast(tx('invActiveToggleFail',error.message),'err');return;}
   inv.active=true; render();
-  toast(`${inv.room_no} → ${tx('roomNowUsable')}`,'ok');
+  toast(`${roomL(inv.room_no)} → ${tx('roomNowUsable')}`,'ok');
   const bg=document.getElementById('closure-modal'); if(bg)bg.remove(); openClosureModal();   // 문서의 첫 .modal-bg(숨은 취소 이력 상자)가 아니라 폐쇄 창을 닫는다
 }
 async function saveClosure(bg){
@@ -6124,7 +6125,7 @@ try{ applyStaticRoom(); }catch(e){}
       return `<div class="rs-item${cur?' seen':''}" data-inv="${r.inventory_id}" data-date="${r.check_in||''}">
         <b>${_lsEsc(h.nameKr||h.gcode||'-')}</b>${h.nameEn?`<span class="rs-en">${_lsEsc(h.nameEn)}</span>`:''}
         <span class="rs-tag">${_lsEsc(h.tag||h.gcode)}</span>${h.eno?`<span class="rs-eno">#${_lsEsc(h.eno)}</span>`:''}
-        <span class="rs-loc">→ ${_lsEsc(accomL(r.facility||''))} ${_lsEsc(r.room_no||'')} · ${fmtMD(r.check_in)}~${fmtMD(r.check_out)}</span>
+        <span class="rs-loc">→ ${_lsEsc(accomL(r.facility||''))} ${_lsEsc(roomL(r.room_no)||'')} · ${fmtMD(r.check_in)}~${fmtMD(r.check_out)}</span>
       </div>`; }).join('');
     const uHtml=unhits.slice(0,40).map(h=>
       `<div class="rs-item" data-date="${h.dep}" data-uns="1">
