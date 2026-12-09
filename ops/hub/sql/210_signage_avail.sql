@@ -11,6 +11,8 @@
 --       가능 인원 = 그 체류의 모든 밤 가운데 가장 적은 잔여 객실 × 한 방 인원(소보 테라스 4 · 아소 프레스티지 8 · 그 밖 2).
 --       하룻밤이라도 잔여가 없거나 운영이 없는 밤(묵는 예약이 어느 숙소에도 없다 = 휴장기)이 끼면 그 출발일은 내보내지 않는다.
 --     잔여 = 활성 객실 − (배정됐거나 폐쇄된 객실) − 아직 방을 못 받은 인원의 필요실(예약별 2인 1실 올림)
+--       · 야마나미 호텔동(Min 2026-12-09 「엠클릭 블록 수와 동일하게 72개로」): 디럭스·스탠다드 트윈만 센다 — 싱글(1인실)·컴팩트 트윈(별도 상품)은 뺀다.
+--         보유 = least(그 객실 수, signage_texts.avail_hotel_cap 의 숫자 = 72). 블록을 바꾸면 공지 보드에서 숫자만 고친다.
 --       · 대기·견적 예약도 필요실로 센다 — 손님에게 갈 수 있다고 잘못 보이는 쪽을 피한다(현장 집계와 다른 점).
 --       · 야마나미는 구역 줄(호텔동·돔스테이·소보 테라스·히노키 스테이·아소 프레스티지). 방 없는 팀의 구역은
 --         상품명으로 가른다(SZCore.saleTypeFromProduct 와 같은 낱말).
@@ -23,7 +25,8 @@
 
 insert into public.signage_texts(key, ko, ja) values
   ('avail_contact', E'예약 문의는 메리트투어로 연락해 주세요', E'ご予約のお問い合わせはメリットツアーまでご連絡ください'),
-  ('avail_qr', '', '')
+  ('avail_qr', '', ''),
+  ('avail_hotel_cap', '72', '')
 on conflict (key) do nothing;
 
 create or replace function public._signage_avail_core(p_months int default 3)
@@ -51,8 +54,9 @@ inv as (
               when i.zone = '아소별장' then 'aso'
               else 'hotel' end as grp
     from room_inventory i where i.active is not false
+     and not (i.facility = '야마나미리조트' and coalesce(i.zone, '') not in ('돔하우스', '소보별장', '아소별장') and i.room_type in ('싱글', '컴팩트트윈'))   -- 호텔동 = 디럭스·트윈만(싱글 = 1인실 · 컴팩트 = 별도 상품)
 ),
-cap as (select grp, count(*)::int as cap, case grp when 'sobo' then 4 when 'aso' then 8 else 2 end as per from inv group by 1),
+cap as (select grp, case when grp = 'hotel' then least(count(*)::int, coalesce((select nullif(regexp_replace(t.ko, '\D', '', 'g'), '')::int from signage_texts t where t.key = 'avail_hotel_cap'), count(*)::int)) else count(*)::int end as cap, case grp when 'sobo' then 4 when 'aso' then 8 else 2 end as per from inv group by 1),
 busy as (   -- 배정됐거나 폐쇄된 객실(한 방은 한 번)
   select d.d, inv.grp, count(*)::int as n
     from d join inv on true
