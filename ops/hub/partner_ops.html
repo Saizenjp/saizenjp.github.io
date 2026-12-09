@@ -513,7 +513,7 @@ function brandShort(b){ return (window.SZCore&&SZCore.partnerLabel)?SZCore.partn
 function agencyOf(t){ const o=ops(t.seq); return (o.agency&&o.agency.trim())||t.agency||''; }
 function repMember(t){ const ms=t.members||[]; return ms.find(m=>m.is_rep)||ms[0]||null; }
 function portOf(origin,flight){ try{ return (window.SZCore&&SZCore.originPort)?SZCore.originPort(origin,flight):''; }catch(e){ return ''; } }
-function flightLine(t){ const m=repMember(t); if(!m) return {in:'',out:''}; const port=portOf(m.origin||t.origin,m.dep_flight||t.airline);
+function flightLine(t,mem){ const rep=repMember(t), m=(mem&&(mem.dep_flight||mem.ret_flight))?mem:rep; if(!m) return {in:'',out:''}; /* mem = 그 사람의 항공편(네임택) — 편이 비어 있으면 대표자 편 */ const port=portOf(m.origin||t.origin,m.dep_flight||t.airline);
   return { in:[m.dep_flight,hhmm(m.loc_arr_time)?hhmm(m.loc_arr_time)+'着':'',port].filter(Boolean).join(' '), out:[m.ret_flight,hhmm(m.ret_dep_time)?hhmm(m.ret_dep_time)+'発':''].filter(Boolean).join(' ') }; }
 //  번호 줄 = 엠클릭 행사번호 + (LGC 에서 받아 이관한 예약이면) LGC 예약번호(Min 2026-11-25)
 function noLine(t){ return '#'+t.no+(t.lgc?' · '+t.lgc:''); }
@@ -1519,8 +1519,9 @@ async function printTags(ts,start){
   const need=ts.filter(t=>!t.tag).map(t=>t.seq);
   if(need.length){ const {data,error}=await supa.rpc('partner_tag_ensure',{p_seqs:need}); if(error){ toast(tx('saveFail')+': '+error.message,'err'); return false; } ts.forEach(t=>{ if(data&&data[String(t.seq)]) t.tag=data[String(t.seq)]; }); renderList(); }
   const col={kumamoto:'#1A4D8F',trial:'#2E6B3A'};
-  const cells=[]; ts.slice().sort((a,b)=>a.dep.localeCompare(b.dep)||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true})).forEach(t=>{ const fl=flightLine(t);
-    (t.members||[]).forEach(m=>{ const c={tag:t.tag||('#'+t.no), color:col[t.brand]||'#1A2540', kor:m.name_kr||'', eng:m.name_en||'', inL:`${mmdd(t.dep)} ${fl.in||''}`.trim(), outL:`${mmdd(t.arr)} ${fl.out||''}`.trim()}; cells.push(c,c); }); });   // 1인 2장(연속 2칸)
+  const cells=[]; ts.slice().sort((a,b)=>a.dep.localeCompare(b.dep)||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true})).forEach(t=>{
+    (t.members||[]).forEach(m=>{ const fl=flightLine(t,m);   // 동반자별 항공편(Min 2026-12-09) — 같은 팀이어도 편이 다르면 각자 편으로
+      const c={tag:t.tag||('#'+t.no), color:col[t.brand]||'#1A2540', kor:m.name_kr||'', eng:m.name_en||'', inL:`${mmdd(t.dep)} ${fl.in||''}`.trim(), outL:`${mmdd(t.arr)} ${fl.out||''}`.trim()}; cells.push(c,c); }); });   // 1인 2장(연속 2칸)
   const PER=24, pages=[], slots=[...Array(Math.max(0,start-1)).fill(null), ...cells];
   for(let i=0;i<slots.length;i+=PER){ const pg=slots.slice(i,i+PER); while(pg.length<PER) pg.push(null); pages.push(pg); }
   const cell=c=>c?`<div class="lp-cell"><div class="lp-hole"></div><div class="lp-body"><div class="lp-r1" style="color:${c.color}">${esc(c.tag)}</div><div class="lp-r2"><span class="lp-kor">${esc(c.kor||c.eng)}</span> <span class="lp-r2-eng">${c.kor&&c.eng?'('+esc(c.eng)+')':''}</span></div><div class="lp-r3">IN&nbsp; ${esc(c.inL)}</div><div class="lp-r4">OUT ${esc(c.outL)}</div></div></div>`:'<div class="lp-cell lp-cell-empty"></div>';
