@@ -102,19 +102,19 @@
     return accomLabel(s, lang);
   }
   // 방 번호(room_inventory.room_no · rooms.room_no) 화면 표시명 — 저장값은 옛 글자 그대로 두고 표시만 바꾼다(Min 2026-12-09).
-  //   소보 1~4호 → 히노키 1~4호 · 소보 5호 → 소보 테라스(한 동뿐이라 호수 없이) · 아소별장 → 아소 프레스티지(한 동뿐) · 쿠주 N호 → 쿠쥬 N호.
-  //   그 밖(호텔동 1503호 · 돔 N호 · 시즈노야도 방 이름)은 그대로 돌려준다. ⚠ 배정·필터·자동배정 규칙(5호 판정)은 저장값을 본다 — 여기 결과를 키로 쓰지 않는다.
+  //   별채·별동은 「호」 없는 영문 표기로 통일한다 — 키 라벨과 같은 글자, 언어를 타지 않는다(Min 「dome1 hinoki 1~4 이런 식으로 호를 빼고」):
+  //   소보 1~4호 → HINOKI 1~4 · 소보 5호 → SOBO TERRACE(한 동뿐) · 아소별장 → ASO PRESTIGE(한 동뿐) · 돔 N호 → DOME N · 쿠주 N호 → KUJU N.
+  //   그 밖(호텔동 1503호 · 시즈노야도 방 이름)은 그대로 돌려준다. lang 은 호출 모양을 맞추려고 받을 뿐 쓰지 않는다.
+  //   ⚠ 배정·필터·자동배정 규칙(5호 판정)은 저장값을 본다 — 여기 결과를 키로 쓰지 않는다.
   function roomNoLabel(no, lang) {
     var s = no == null ? '' : String(no).trim();
-    var lg = (lang === 'ko' || lang === 'en') ? lang : 'ja';
-    if (/^아소\s*별장$/.test(s)) return accomLabel('아소별장', lg);
-    var m = s.match(/^소보\s*(\d+)\s*호$/);
-    if (m) {
-      if (m[1] === '5') return accomLabel('소보5동', lg);
-      return lg === 'ko' ? ('히노키 ' + m[1] + '호') : (lg === 'en' ? ('Hinoki ' + m[1]) : ('ヒノキ ' + m[1] + '号'));
-    }
-    m = s.match(/^쿠주\s*(\d+)\s*호$/);
-    if (m) return lg === 'ko' ? ('쿠쥬 ' + m[1] + '호') : (lg === 'en' ? ('Kuju ' + m[1]) : ('久住 ' + m[1] + '号'));
+    if (/^아소\s*별장$/.test(s)) return 'ASO PRESTIGE';
+    var m = s.match(/^소보\s*(\d+)\s*호?$/);
+    if (m) return m[1] === '5' ? 'SOBO TERRACE' : ('HINOKI ' + m[1]);
+    m = s.match(/^돔\s*(\d+)\s*호?$/);
+    if (m) return 'DOME ' + m[1];
+    m = s.match(/^쿠주\s*(\d+)\s*호?$/);
+    if (m) return 'KUJU ' + m[1];
     return s;
   }
 

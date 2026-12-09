@@ -697,20 +697,17 @@ test('golfRows·mealPlan: 골프장 수기 지정(play_course)이 규칙보다 �
   assert.equal(SZ.mealPlan({ accom: '야마나미리조트', dep: '2026-11-18', arr: '2026-11-24', isPus: false }, '2026-11-20', '九重高原CC').lunchKind, 'cont');
 });
 
-test('roomNoLabel: 방 번호 표시 — 저장값은 옛 글자, 화면은 2027 이름', () => {
+test('roomNoLabel: 방 번호 표시 — 저장값은 옛 글자, 화면은 호 없는 영문 표기(언어 무관)', () => {
   const f = SZCore.roomNoLabel;
-  assert.equal(f('소보 1호', 'ko'), '히노키 1호');
-  assert.equal(f('소보 4호', 'ja'), 'ヒノキ 4号');
-  assert.equal(f('소보 3호', 'en'), 'Hinoki 3');
-  assert.equal(f('소보 5호', 'ko'), '소보 테라스');     // 한 동뿐 — 호수 없이
-  assert.equal(f('소보 5호', 'ja'), '祖母テラス');
-  assert.equal(f('아소별장', 'ko'), '아소 프레스티지');  // 한 동뿐
-  assert.equal(f('아소별장', 'en'), 'Aso Prestige');
-  assert.equal(f('쿠주 10호', 'ko'), '쿠쥬 10호');
-  assert.equal(f('쿠주 2호', 'ja'), '久住 2号');
-  assert.equal(f('돔 1호', 'ko'), '돔 1호');            // 바뀌지 않는 이름
-  assert.equal(f('1503호', 'ko'), '1503호');
+  assert.equal(f('소보 1호', 'ko'), 'HINOKI 1');
+  assert.equal(f('소보 4호', 'ja'), 'HINOKI 4');
+  assert.equal(f('소보 5호', 'ko'), 'SOBO TERRACE');   // 한 동뿐 — 번호 없이
+  assert.equal(f('아소별장', 'en'), 'ASO PRESTIGE');   // 한 동뿐
+  assert.equal(f('돔 1호', 'ko'), 'DOME 1');
+  assert.equal(f('쿠주 10호', 'ja'), 'KUJU 10');
+  assert.equal(f('소보 2', 'ko'), 'HINOKI 2');         // 「호」를 뗀 값이 와도
+  assert.equal(f('1503호', 'ko'), '1503호');           // 호텔동은 그대로
   assert.equal(f('合歓', 'ja'), '合歓');
   assert.equal(f(null, 'ko'), '');
-  assert.equal(f('소보 2호'), 'ヒノキ 2号');            // 언어 없으면 일본어
+  assert.equal(f('소보 3호'), 'HINOKI 3');
 });
