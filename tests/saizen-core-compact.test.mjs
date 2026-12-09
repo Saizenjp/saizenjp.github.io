@@ -91,3 +91,12 @@ test('compactSplit — 이미 컴팩트 방에 든 실 수(used)는 N 에서 뺀
   assert.equal(C.compactSplit([], g, { kind: 'n', n: 1 }).compact.length, 1);
   assert.equal(C.compactSplit([], g, { kind: 'all' }, 1).compact.length, 2);
 });
+
+test('compactRequest — 「소형 트윈」도 컴팩트로 읽는다(Min 2026-12-09 참고용)', () => {
+  assert.deepEqual(C.compactRequest('', '소형 트윈', D27), { kind: 'all', src: 'roomtype' });
+  assert.deepEqual(C.compactRequest('', '소형트윈', D27), { kind: 'all', src: 'roomtype' });
+  assert.deepEqual(C.compactRequest('소형 트윈 2실', '', D27), { kind: 'n', n: 2, src: 'remark' });
+  assert.deepEqual(C.compactRequest('소형트윈', '트윈', D27), { kind: 'all', src: 'remark' });
+  assert.equal(C.compactRequest('소형 캐리어 2개', '트윈', D27), null);        // 「소형」만으로는 아니다
+  assert.equal(C.compactRequest('', '소형 트윈', D26), null);                   // 2026 은 종전 규칙
+});
