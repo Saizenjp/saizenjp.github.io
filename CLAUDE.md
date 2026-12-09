@@ -107,7 +107,7 @@
 - **개인 회원권**: `member_codes`(= 메리트투어 `회원_배정_현황` 시트로 최초 적재 — 당시 약 5,814행). **각 행 = 회원 개인 1명.**
   `member_key` = 이름+생년6자리(예 `홍길동700101`), `member_class` = 등급(다이아몬드/다이아몬드Ⅱ/골드/특별/EWRC/EWRCⅡ/EWRC이용권).
   **이름+생년6자리 ↔ `member_key` 매칭은 그룹코드(태그) 조회에 쓴다**(step1 이 대표자 키로 RPC `match_group_codes` 를 부른다 · 코드 관리는 `groupcodes.html`). **개인별 회원 여부는 이 대조가 아니라 일행별예약의 고객등급·회원권구분·회원구분 3컬럼 OR 로 판정한다(`SZCore.isMember` — §13).** 같은 팀에 회원·비회원이 섞일 수 있고, `is_rep`(대표)는 회원 보장이 아니다.
-- **비고 파싱**: `팀:xxx` 형식으로 팀 구분.
+- **비고 = 현지비고만(Min 2026-12-09)**: 엠클릭 예약리스트의 「현지비고」 열만 ops 로 들어온다(`bookings.remark_local`). 「비고」「항공비고」는 메리트 내부 전달용이라 step1 이 읽지 않고 `bookings.remark` 는 항상 null 로 올린다. **`팀:xxx` 팀 구분 표기도 현지비고에서 읽는다.**
 - **Supabase 스키마(요약)**: `bookings`(팀)·`passengers`(개인+항공)·`guests`(팀 태그/숙소)·`guest_members`(개인 태그, rooms FK 대상)·`member_codes`(회원 마스터)·`room_inventory`(객실)·`rooms`(배정 **1행=1명**, `member_id`=guest_members.id uuid)·`import_log`·`event_notes`(팀 운영 주석, event_seq PK·bookings cascade)·`event_note_log`(주석 수정이력). 여기 적은 것은 초기 코어 표(SQL `01~16`)뿐이다 — 그 뒤에 생긴 표는 `ops/hub/sql/` 번호 파일을 본다.
 
 ## 7. 화면·섹션 구조 (코드 기준이 유일한 정답)

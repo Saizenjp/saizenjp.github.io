@@ -746,8 +746,8 @@ function partnerRowsFrom(res, ilh, sessYm){
       member_type:String(r['회원권구분']||'').trim()||null, pax:Number(r['예약']||0)||0, dep_date:dep, arr_date:arr,
       seg_from:seg.from||dep, seg_to:seg.to||arr, seg_nights:seg.nights||null, seg_sure:!!seg.sure, combo:!!SZCore.accomFromProduct(pname),
       product_name:pname||null, nights_label:String(r['기간']||'').trim()||null, origin:String(r['출발지']||'').trim()||null, airline:String(r['항공']||'').trim()||null,
-      remark:pick(r,'비고','비 고','비고사항')||null, remark_local:pick(r,'현지 비고','현지비고','현지전달비고','현지 전달비고')||null,
-      agency:(SZCore.partnerAgency?SZCore.partnerAgency({ explicit:pick(r,'여행사','거래처','판매처','대리점'), remark:pick(r,'비고','비 고','비고사항'), remark_local:pick(r,'현지 비고','현지비고','현지전달비고','현지 전달비고'), product_name:pname }):null),   // 여행사(SQL 160, 컬럼 없으면 적재 직전 제거)
+      remark:null /* 2026-12-09 Min: 현지비고만 ops 로 — 엠클릭 「비고」「항공비고」는 메리트 내부 전달용이라 저장하지 않는다 */, remark_local:pick(r,'현지 비고','현지비고','현지전달비고','현지 전달비고')||null,
+      agency:(SZCore.partnerAgency?SZCore.partnerAgency({ explicit:pick(r,'여행사','거래처','판매처','대리점'), remark:'', remark_local:pick(r,'현지 비고','현지비고','현지전달비고','현지 전달비고'), product_name:pname }):null),   // 여행사(SQL 160, 컬럼 없으면 적재 직전 제거)
       reserved_at:birthISO(r['예약일자']||r['예약일'])||null, session_ym:(dep||'').slice(0,7)||sessYm||null, synced_at:new Date().toISOString() });
     out.byBrand[brand]=(out.byBrand[brand]||0)+1; out.seqs.add(seq); repOf[seq]=rep;
   });
@@ -965,7 +965,9 @@ async function run(){
       if(!accom){ offRegion.add(seq); return; }
       // ⚠ 헤더 표기 흔들림 대비(공백 유무·표현 차이) — 한 칸이라도 놓치면 카트·수배서에서 통째로 빠진다
       const pick = (...ks)=>{ for(const k of ks){ const v=r[k]; if(v!=null && String(v).trim()) return String(v).trim(); } return ''; };
-      const remark = pick('비고','비 고','비고사항');
+      //  2026-12-09 Min 「현지 비고만 ops 시스템으로 넘어오고 기존 비고, 항공 비고는 넘어오지 않게 제한」 — 「비고」「항공비고」 열은 읽지 않는다.
+      //  remark 는 항상 null 로 올린다(다시 올린 팀의 옛 비고도 지워진다). 「팀:○○」 묶음 표기도 현지비고에서 읽는다.
+      const remarkLocal = pick('현지 비고','현지비고','현지전달비고','현지 전달비고');
       const _depYm = (birthISO(r['출발일자'])||'').slice(0,7);
       if(!_depYm) badDate++;                                          // 출발일자 인식 실패
       const rowYm = _depYm || ym;   // 팀별 출발월(인식 실패 시 세션월로 추정 — 경고 표시)
@@ -986,10 +988,10 @@ async function run(){
         pax,
         sales_amount:Number(r['판매금액']||0),
         unpaid_amount:Number(r['미수금액']||0),
-        remark:remark||null,
-        remark_local:pick('현지 비고','현지비고','현지전달비고','현지 전달비고')||null,
+        remark:null,
+        remark_local:remarkLocal||null,
         remark_etc:pick('기타 비고','기타비고')||null,
-        team_label:parseTeam(remark),
+        team_label:parseTeam(remarkLocal),
         session_ym:rowYm
       });
       ymBySeq[seq]=rowYm;
