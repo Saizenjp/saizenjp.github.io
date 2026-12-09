@@ -101,6 +101,22 @@
     if (m) return lang === 'ja' ? (m[1] + '階') : (lang === 'en' ? (m[1] + 'F') : s);
     return accomLabel(s, lang);
   }
+  // 방 번호(room_inventory.room_no · rooms.room_no) 화면 표시명 — 저장값은 옛 글자 그대로 두고 표시만 바꾼다(Min 2026-12-09).
+  //   소보 1~4호 → 히노키 1~4호 · 소보 5호 → 소보 테라스(한 동뿐이라 호수 없이) · 아소별장 → 아소 프레스티지(한 동뿐) · 쿠주 N호 → 쿠쥬 N호.
+  //   그 밖(호텔동 1503호 · 돔 N호 · 시즈노야도 방 이름)은 그대로 돌려준다. ⚠ 배정·필터·자동배정 규칙(5호 판정)은 저장값을 본다 — 여기 결과를 키로 쓰지 않는다.
+  function roomNoLabel(no, lang) {
+    var s = no == null ? '' : String(no).trim();
+    var lg = (lang === 'ko' || lang === 'en') ? lang : 'ja';
+    if (/^아소\s*별장$/.test(s)) return accomLabel('아소별장', lg);
+    var m = s.match(/^소보\s*(\d+)\s*호$/);
+    if (m) {
+      if (m[1] === '5') return accomLabel('소보5동', lg);
+      return lg === 'ko' ? ('히노키 ' + m[1] + '호') : (lg === 'en' ? ('Hinoki ' + m[1]) : ('ヒノキ ' + m[1] + '号'));
+    }
+    m = s.match(/^쿠주\s*(\d+)\s*호$/);
+    if (m) return lg === 'ko' ? ('쿠쥬 ' + m[1] + '호') : (lg === 'en' ? ('Kuju ' + m[1]) : ('久住 ' + m[1] + '号'));
+    return s;
+  }
 
   // ── 회원 판정 (3컬럼 OR · 회원 우선) ─────────────────────────────────────
   //  고객등급(T)·회원권구분(V)·회원구분(U) 셋 중 하나라도 회원신호면 회원.
@@ -2893,6 +2909,7 @@
     accomLabel: accomLabel,
     roomTypeLabel: roomTypeLabel,
     zoneLabel: zoneLabel,
+    roomNoLabel: roomNoLabel,
     gradeLabel: gradeLabel,
     fmtDate: fmtDate,
     parseFlexDate: parseFlexDate, SHEET_FIX_MS: SHEET_FIX_MS,
