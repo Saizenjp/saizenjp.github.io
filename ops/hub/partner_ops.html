@@ -179,6 +179,12 @@
   .fbox th{font-size:11.5px;color:var(--text2)} .fbox .fn{font-family:var(--mono);font-size:11px;color:var(--text2);word-break:break-all}
   .fbox .w{color:var(--warn);font-size:11.5px} .fbox .e{color:var(--err);font-size:11.5px;font-weight:700}
   .fbox .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+  tr.cx td{color:var(--err)} tr.cx td small{color:var(--err);opacity:.8} tr.cxh td{font-size:11.5px;font-weight:700;color:var(--err);background:var(--surface2);padding:5px 8px}
+  .dck{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);font-size:12.5px}
+  .dck.on{border-color:var(--ok);background:var(--surface)} .dck label{display:flex;gap:6px;align-items:center;font-weight:700;cursor:pointer} .dck small{color:var(--text2)}
+  .teebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  table.tee{width:100%;border-collapse:collapse;font-size:13px} table.tee th,table.tee td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:middle} table.tee th{font-size:11.5px;color:var(--text2)}
+  table.tee tr.crs td{background:var(--surface2);font-weight:800} table.tee input.inp{width:86px;padding:4px 6px;font-family:var(--mono)} table.tee a{color:var(--accent);font-weight:700;text-decoration:none;cursor:pointer}
   .bd.src{background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
   .savebar{position:sticky;top:0;z-index:6;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--surface);border-bottom:1px solid var(--border);padding:6px 8px 8px;margin:4px 0 6px;font-size:12px;font-weight:700;color:var(--muted)}
   .savebar.on{background:#fbf3e2;border:1px solid #e8d7a8;color:#7a5a16;border-radius:8px}
@@ -239,7 +245,7 @@
   @media (min-width:1400px) and (max-width:1799px){ .cols:not(.nosel) .lt .cdp{display:none} }
   .detail textarea.inp{width:100%;min-height:64px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=46.9">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=47.0">
 </head>
 <body data-so-area="partner_kumamoto partner_trial">
 <div class="topbar so-bar">
@@ -275,6 +281,7 @@
     <div class="chips" id="brand-chips"></div>
     <div class="tabs" id="tabs">
       <button type="button" data-v="list" class="on" id="t-tabList"></button>
+      <button type="button" data-v="tee" id="t-tabTee"></button>
       <button type="button" data-v="def" id="t-tabDef"></button>
     </div>
     <input class="inp" id="q" autocomplete="off" style="padding:5px 9px;min-width:160px">
@@ -282,6 +289,7 @@
     <button class="btn sm ghost" id="btn-print" type="button"></button>
     <button class="btn sm" id="btn-form" type="button"></button>
     <input type="file" id="form-file" accept=".xlsx,.xlsm,.xls" multiple hidden>
+    <button class="btn sm ghost" id="btn-tag" type="button"></button>
     <span class="sum" id="sum"></span>
   </div>
   <div class="desc" id="t-desc"></div>
@@ -293,6 +301,13 @@
     <div class="cols">
       <div class="panel" style="padding:6px 8px;overflow:auto"><table class="lt" id="list"><thead></thead><tbody></tbody></table></div>
       <div class="panel detail" id="detail"></div>
+    </div>
+  </section>
+
+  <section id="v-tee" hidden>
+    <div class="panel">
+      <div class="teebar"><button class="btn xs ghost" id="tee-prev" type="button">◀</button><input class="inp" type="date" id="tee-date" style="padding:5px 8px"><button class="btn xs ghost" id="tee-next" type="button">▶</button><span class="hint" id="tee-sum"></span></div>
+      <div id="tee-body"></div>
     </div>
   </section>
 
@@ -309,7 +324,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=46.9"></script>
+<script src="../assets/saizen-ops.js?v=47.0"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -319,7 +334,8 @@ let HAS_PTS=false, HAS_ALIASES=false, HAS_AUTOSIG=false, HAS_GAUTO=false, HAS_QF
 
 // ── i18n(로컬 사전, ja/ko/en 키 동일) ──
 const L={
-  ja:{ formBtn:'手配書を登録', formT:'手配書の登録', formHint:'旅行会社から受け取った手配書(Excel)を読みました。内容を確認して登録してください。Mクリックから来たチームには影響しません。', fFile:'ファイル', fTeam:'旅行会社 · 代表者', fDates:'日程', fPax:'人数', fWhat:'処理', fNote:'確認', fNew:'新規', fUpd:'上書き', fCancel:'取消(削除)', fSkip:'登録しない', fGo:n=>`${n}件を登録`, fClose:'閉じる', fNoSql:'SQL 211 が未適用のため登録できません', fLib:'Excel 読み込みライブラリを取得できませんでした', fDone:(a,b,c)=>`手配書: 新規 ${a} · 上書き ${b} · 取消 ${c}`, fFail:'登録に失敗', fRead:'読み込めません', fNoMatchCancel:'取消対象のチームが見つかりません', fAsNew:'「変更」ですが既存チームがないため新規登録', fAsUpd:'同じチームが登録済みのため上書き', fRooms:(t,s,r)=>`ツイン${t}${s?' · シングル'+s:''}${r?' · トリプル'+r:''}`, srcForm:'手配書', fe_notForm:'この様式の手配書ではありません', fe_noAgency:'旅行会社が空欄', fe_badDates:'到着日・帰国日を確認', fe_noMembers:'名簿が空', fw_memberGaps:'名簿に未記入(ローマ字・性別・生年月日)あり', fw_noFlightIn:'入国便なし', fw_noFlightOut:'帰国便なし', fw_roomMismatch:'部屋数と人数が合いません',
+  ja:{ tabTee:'ティーオフ(日別)', teeNone:'この日のラウンドはありません', teeH:['ゴルフ場','チーム','人数','旅行会社','ティーオフ','H','備考'], teeSum:(n,m)=>`${n}組 · 未入力 ${m}`, teeNoRow:'ラウンド行なし(手配書で追加)', teeSaved:'ティーオフを保存しました', teeDirty:'このチームは編集中です — 先に保存してください', teeBad:'時刻は 09:30 の形式で', tagBtn:'ネームタグ', tagT:'ネームタグ印刷', tagWho:'対象', tagSel:'選択中のチーム', tagDay:'到着日のチーム全部', tagStart:'開始マス(1〜24)', tagGo:'印刷プレビュー', tagNone:'対象のチームがありません', tagNeedSql:'SQL 212 未適用のためコードを付けられません', tagMeta:(n,p)=>`${n}枚 · ${p}ページ(1名2枚)`, popupBlocked:'ポップアップがブロックされました', dck:'ダブルチェック完了', dckBy:(w,t)=>`${w} · ${t}`, dckNone:'未確認', regBy:(w,t)=>`登録: ${w} · ${t}`, cxH:n=>`キャンセル ${n}件`, cxBadge:'取消', cxAt:(t,w)=>`取消 ${t}${w?' · '+w:''}`, dckBadge:'確認済',
+    formBtn:'手配書を登録', formT:'手配書の登録', formHint:'旅行会社から受け取った手配書(Excel)を読みました。内容を確認して登録してください。Mクリックから来たチームには影響しません。', fFile:'ファイル', fTeam:'旅行会社 · 代表者', fDates:'日程', fPax:'人数', fWhat:'処理', fNote:'確認', fNew:'新規', fUpd:'上書き', fCancel:'取消(表示のみ残す)', fSkip:'登録しない', fGo:n=>`${n}件を登録`, fClose:'閉じる', fNoSql:'SQL 211 が未適用のため登録できません', fLib:'Excel 読み込みライブラリを取得できませんでした', fDone:(a,b,c)=>`手配書: 新規 ${a} · 上書き ${b} · 取消 ${c}`, fFail:'登録に失敗', fRead:'読み込めません', fNoMatchCancel:'取消対象のチームが見つかりません', fAsNew:'「変更」ですが既存チームがないため新規登録', fAsUpd:'同じチームが登録済みのため上書き', fRooms:(t,s,r)=>`ツイン${t}${s?' · シングル'+s:''}${r?' · トリプル'+r:''}`, srcForm:'手配書', fe_notForm:'この様式の手配書ではありません', fe_noAgency:'旅行会社が空欄', fe_badDates:'到着日・帰国日を確認', fe_noMembers:'名簿が空', fw_memberGaps:'名簿に未記入(ローマ字・性別・生年月日)あり', fw_noFlightIn:'入国便なし', fw_noFlightOut:'帰国便なし', fw_roomMismatch:'部屋数と人数が合いません',
     step:'熊本市内・トライアル · 手配リスト', connHint:'接続情報はこのブラウザにのみ保存されます。',
     desc:'月ごとに1行=1チーム。期間・人数・代表者・旅行会社・航空・備考は登録データ(エムクリック)から自動で、備考のホテル・部屋数・ゴルフ場と、航空時刻から計算した配車も自動で入ります。ここでは必要なところだけ直し(チームを押すと右で編集 → [保存])、赤い「必須確認」を消していけば完了です。ホテル・ゴルフ場のブロック・車両・担当・料金は「基本設定」で。',
     tabList:'手配リスト', tabDisp:'配車(日別)', tabDef:'基本設定', q:'検索（代表者・旅行会社・ホテル・ゴルフ場）', cnt:n=>n+'件', print:'印刷 月リスト', noWrite:'保存されませんでした — 編集権限がない（閲覧専用）か、すでに変更された行です',
@@ -363,7 +379,8 @@ const L={
     defHint:'1行＝ブロック(確保数・開始・終了)とその料金(1名・円)。直したら[保存]を1回。料金が空欄なら一番上の「共通」の値を使い(薄い数字)、期間が重なるときは狭い期間が優先します。ゴルフの区分: 月〜木・金・土・日祝。コースが未定のラウンドは「共通」の値。', defHintHotel:'ホテルごとに入力します(共通の値はありません)。1行＝ブロック(確保数・開始・終了)とその料金(1名・1泊・円)。直したら[保存]を1回。夜の区分: 月〜木・金・土・日 — 祝前日の夜は土、月〜木の祝日の夜は日。トリプルが空欄ならツインの値。期間が重なるときは狭い期間が優先。ホテル未定のチームは見積が「料金なし」になります。', d4_mt:'月〜木', d4_fri:'金', d4_sat:'土', d4_sun:'日', d4_sunG:'日・祝', gdDay:'通常日', gdNoround:'ラウンドなし', gdArr:'入国日', gdDep:'帰国日', defHintVeh:'車両ごとの定員と送迎料金(1台・1日)。空欄は「共通」の値。見積の送迎＝配車のある日 × 車両。', defHintGuide:'1名・1日あたりの料金です。入国日から帰国日まで日ごとに加算: 入国日・帰国日・ラウンドのない日はその欄、ほかは「通常日」。入国日・ラウンドなしが空欄なら通常日の値、帰国日が空欄なら0(薄い数字)。送迎費は別に取らず、この料金に含めます。商品を選んだ行はその商品のチームだけに使い、「全商品共通」の行は商品別の行がない、または空欄のところに使います(薄い数字)。期間で変わるときは[＋ 料金の行]で行を追加。', needSql166s:'SQL 166 後', needSql166c:'ゴルフ場ブロック(組・期間)は SQL 166 適用後に保存されます', nameEmpty:'名称が空です',
     colProduct:'商品', prodAll:'全商品共通', rowAddG:'＋ 料金の行', rowAddGT:'商品・期間が違う料金をもう1行', rDupGuide:'同じ商品・同じ期間の行が2つあります', vehHint:'定員は自動配車で車両を分ける基準です。送迎費は引率料金に含めます(車両ごとの料金欄はありません)。',
     fail:'失敗', popupBlocked:'ポップアップがブロックされました — このサイトのポップアップを許可してください', pvPrint:'印刷' },
-  ko:{ formBtn:'수배서 올리기', formT:'수배서 등록', formHint:'여행사에서 받은 수배서(엑셀)를 읽었습니다. 내용을 확인하고 등록하세요. 엠클릭에서 온 팀에는 영향이 없습니다.', fFile:'파일', fTeam:'여행사 · 대표자', fDates:'일정', fPax:'인원', fWhat:'처리', fNote:'확인', fNew:'새로', fUpd:'덮어쓰기', fCancel:'취소(삭제)', fSkip:'등록 안 함', fGo:n=>`${n}건 등록`, fClose:'닫기', fNoSql:'SQL 211 이 적용되지 않아 등록할 수 없습니다', fLib:'엑셀 읽기 라이브러리를 받지 못했습니다', fDone:(a,b,c)=>`수배서: 새로 ${a} · 덮어쓰기 ${b} · 취소 ${c}`, fFail:'등록 실패', fRead:'읽을 수 없음', fNoMatchCancel:'취소할 팀을 찾지 못했습니다', fAsNew:'「변경」이지만 등록된 팀이 없어 새로 등록', fAsUpd:'같은 팀이 이미 있어 덮어씁니다', fRooms:(t,s,r)=>`트윈${t}${s?' · 싱글'+s:''}${r?' · 트리플'+r:''}`, srcForm:'수배서', fe_notForm:'이 양식의 수배서가 아닙니다', fe_noAgency:'여행사가 비어 있음', fe_badDates:'도착일·귀국일 확인', fe_noMembers:'명단이 비어 있음', fw_memberGaps:'명단에 빈 칸(영문명·성별·생년월일) 있음', fw_noFlightIn:'입국편 없음', fw_noFlightOut:'귀국편 없음', fw_roomMismatch:'방 수와 인원이 안 맞음',
+  ko:{ tabTee:'티오프(날짜별)', teeNone:'이 날 라운딩이 없습니다', teeH:['골프장','팀','인원','여행사','티오프','홀','비고'], teeSum:(n,m)=>`${n}팀 · 미입력 ${m}`, teeNoRow:'라운딩 줄 없음(수배서에서 추가)', teeSaved:'티오프를 저장했습니다', teeDirty:'이 팀은 고치는 중입니다 — 먼저 저장하세요', teeBad:'시각은 09:30 처럼 적어 주세요', tagBtn:'네임택', tagT:'네임택 인쇄', tagWho:'대상', tagSel:'선택한 팀', tagDay:'도착일의 팀 전부', tagStart:'시작 칸(1~24)', tagGo:'인쇄 미리보기', tagNone:'대상 팀이 없습니다', tagNeedSql:'SQL 212 가 적용되지 않아 코드를 붙일 수 없습니다', tagMeta:(n,p)=>`${n}장 · ${p}쪽(1인 2장)`, popupBlocked:'팝업이 차단되었습니다', dck:'더블 체크 완료', dckBy:(w,t)=>`${w} · ${t}`, dckNone:'미확인', regBy:(w,t)=>`등록: ${w} · ${t}`, cxH:n=>`취소 ${n}건`, cxBadge:'취소', cxAt:(t,w)=>`취소 ${t}${w?' · '+w:''}`, dckBadge:'확인완료',
+    formBtn:'수배서 올리기', formT:'수배서 등록', formHint:'여행사에서 받은 수배서(엑셀)를 읽었습니다. 내용을 확인하고 등록하세요. 엠클릭에서 온 팀에는 영향이 없습니다.', fFile:'파일', fTeam:'여행사 · 대표자', fDates:'일정', fPax:'인원', fWhat:'처리', fNote:'확인', fNew:'새로', fUpd:'덮어쓰기', fCancel:'취소(표시만 남김)', fSkip:'등록 안 함', fGo:n=>`${n}건 등록`, fClose:'닫기', fNoSql:'SQL 211 이 적용되지 않아 등록할 수 없습니다', fLib:'엑셀 읽기 라이브러리를 받지 못했습니다', fDone:(a,b,c)=>`수배서: 새로 ${a} · 덮어쓰기 ${b} · 취소 ${c}`, fFail:'등록 실패', fRead:'읽을 수 없음', fNoMatchCancel:'취소할 팀을 찾지 못했습니다', fAsNew:'「변경」이지만 등록된 팀이 없어 새로 등록', fAsUpd:'같은 팀이 이미 있어 덮어씁니다', fRooms:(t,s,r)=>`트윈${t}${s?' · 싱글'+s:''}${r?' · 트리플'+r:''}`, srcForm:'수배서', fe_notForm:'이 양식의 수배서가 아닙니다', fe_noAgency:'여행사가 비어 있음', fe_badDates:'도착일·귀국일 확인', fe_noMembers:'명단이 비어 있음', fw_memberGaps:'명단에 빈 칸(영문명·성별·생년월일) 있음', fw_noFlightIn:'입국편 없음', fw_noFlightOut:'귀국편 없음', fw_roomMismatch:'방 수와 인원이 안 맞음',
     step:'구마모토 시내 · 트라이얼 · 수배 목록', connHint:'연결 정보는 이 브라우저에만 저장됩니다.',
     desc:'월 단위 1행=1팀. 기간·인원·대표·여행사·항공·비고는 등록 데이터(엠클릭)에서 자동이고, 비고의 호텔·객실 수·골프장과 항공 시각에서 계산한 배차도 자동으로 들어갑니다. 여기서는 필요한 것만 고치고(팀을 누르면 오른쪽에서 수정 → [저장]), 빨간 「필수 확인」을 없애면 됩니다. 호텔·골프장 블록·차량·담당·요금은 「기본 설정」에서.',
     tabList:'수배 목록', tabDisp:'배차(날짜별)', tabDef:'기본 설정', q:'검색(대표·여행사·호텔·골프장)', cnt:n=>n+'건', print:'인쇄 월 목록', noWrite:'저장되지 않았습니다 — 수정 권한이 없거나(읽기 전용) 이미 바뀐 줄입니다',
@@ -407,7 +424,8 @@ const L={
     defHint:'한 줄 = 블록(확보 수·시작·종료)과 그 요금(1인·円)입니다. 고친 뒤 [저장] 한 번. 요금 칸을 비우면 맨 위 「공통」 값을 쓰고(흐린 숫자), 기간이 겹치면 좁은 기간이 우선합니다. 골프 구분: 월~목·금·토·일공휴일. 골프장이 정해지지 않은 라운드는 「공통」 값.', defHintHotel:'호텔마다 따로 적습니다(공통 값은 없습니다). 한 줄 = 블록(확보 수·시작·종료)과 그 요금(1인·1박·円). 고친 뒤 [저장] 한 번. 밤 구분: 월~목·금·토·일 — 공휴일 전날 밤은 토, 월~목 공휴일 밤은 일. 트리플을 비우면 트윈 값. 기간이 겹치면 좁은 기간이 우선. 호텔이 정해지지 않은 팀은 견적이 「요금 없음」으로 나옵니다.', d4_mt:'월~목', d4_fri:'금', d4_sat:'토', d4_sun:'일', d4_sunG:'일·공휴일', gdDay:'일반일', gdNoround:'라운딩 없는 날', gdArr:'입국일', gdDep:'귀국일', defHintVeh:'차량마다 정원과 송영 요금(1대·1일). 비우면 「공통」 값. 견적의 송영 = 배차가 있는 날 × 차량.', defHintGuide:'1인·1일 기준입니다. 입국일부터 귀국일까지 날마다 더합니다: 입국일·귀국일·라운딩 없는 날은 그 칸, 나머지는 「일반일」. 입국일·라운딩 없는 날을 비우면 일반일 값, 귀국일을 비우면 0(흐린 숫자). 송영 비용은 따로 받지 않고 이 요금에 포함합니다. 상품을 고른 줄은 그 상품 팀에만 쓰고, 「전 상품 공통」 줄은 상품별 줄이 없거나 칸이 빈 곳에 씁니다(흐린 숫자). 기간에 따라 바뀌면 [＋ 요금 줄]로 줄을 더합니다.', needSql166s:'SQL 166 후', needSql166c:'골프장 블록(조·기간)은 SQL 166 적용 후 저장됩니다', nameEmpty:'이름이 비어 있습니다',
     colProduct:'상품', prodAll:'전 상품 공통', rowAddG:'＋ 요금 줄', rowAddGT:'상품·기간이 다른 요금을 한 줄 더', rDupGuide:'같은 상품·같은 기간의 줄이 두 개입니다', vehHint:'정원은 자동 배차에서 차량을 나누는 기준입니다. 송영 비용은 인솔 요금에 포함합니다(차량별 요금 칸은 없습니다).',
     fail:'실패', popupBlocked:'팝업이 차단되었습니다 — 이 사이트의 팝업을 허용해 주세요', pvPrint:'인쇄' },
-  en:{ formBtn:'Upload request form', formT:'Register request forms', formHint:'Read the booking request forms (Excel) from the agencies. Check and register. Teams that came from M-Click are not affected.', fFile:'File', fTeam:'Agency · lead', fDates:'Dates', fPax:'Pax', fWhat:'Action', fNote:'Check', fNew:'New', fUpd:'Overwrite', fCancel:'Cancel (delete)', fSkip:'Not registered', fGo:n=>`Register ${n}`, fClose:'Close', fNoSql:'SQL 211 is not applied — cannot register', fLib:'Could not load the Excel reader', fDone:(a,b,c)=>`Forms: ${a} new · ${b} overwritten · ${c} cancelled`, fFail:'Register failed', fRead:'Unreadable', fNoMatchCancel:'Team to cancel not found', fAsNew:'Marked “change” but no existing team — registered as new', fAsUpd:'Same team already exists — overwritten', fRooms:(t,s,r)=>`Twin ${t}${s?' · Single '+s:''}${r?' · Triple '+r:''}`, srcForm:'Form', fe_notForm:'Not this request form', fe_noAgency:'Agency is empty', fe_badDates:'Check arrival/return dates', fe_noMembers:'Roster is empty', fw_memberGaps:'Roster has blanks (romanized name · sex · birth date)', fw_noFlightIn:'No inbound flight', fw_noFlightOut:'No return flight', fw_roomMismatch:'Rooms do not match pax',
+  en:{ tabTee:'Tee times (by day)', teeNone:'No rounds on this day', teeH:['Course','Team','Pax','Agency','Tee off','H','Note'], teeSum:(n,m)=>`${n} teams · ${m} missing`, teeNoRow:'No round row (add in the team sheet)', teeSaved:'Tee time saved', teeDirty:'This team is being edited — save it first', teeBad:'Use a time like 09:30', tagBtn:'Name tags', tagT:'Print name tags', tagWho:'Who', tagSel:'Selected team', tagDay:'All teams arriving that day', tagStart:'Start cell (1–24)', tagGo:'Print preview', tagNone:'No teams to print', tagNeedSql:'SQL 212 is not applied — cannot assign codes', tagMeta:(n,p)=>`${n} labels · ${p} page(s) (2 per guest)`, popupBlocked:'Pop-up blocked', dck:'Double-checked', dckBy:(w,t)=>`${w} · ${t}`, dckNone:'Not checked', regBy:(w,t)=>`Registered: ${w} · ${t}`, cxH:n=>`${n} cancelled`, cxBadge:'Cancelled', cxAt:(t,w)=>`Cancelled ${t}${w?' · '+w:''}`, dckBadge:'Checked',
+    formBtn:'Upload request form', formT:'Register request forms', formHint:'Read the booking request forms (Excel) from the agencies. Check and register. Teams that came from M-Click are not affected.', fFile:'File', fTeam:'Agency · lead', fDates:'Dates', fPax:'Pax', fWhat:'Action', fNote:'Check', fNew:'New', fUpd:'Overwrite', fCancel:'Cancel (kept, marked)', fSkip:'Not registered', fGo:n=>`Register ${n}`, fClose:'Close', fNoSql:'SQL 211 is not applied — cannot register', fLib:'Could not load the Excel reader', fDone:(a,b,c)=>`Forms: ${a} new · ${b} overwritten · ${c} cancelled`, fFail:'Register failed', fRead:'Unreadable', fNoMatchCancel:'Team to cancel not found', fAsNew:'Marked “change” but no existing team — registered as new', fAsUpd:'Same team already exists — overwritten', fRooms:(t,s,r)=>`Twin ${t}${s?' · Single '+s:''}${r?' · Triple '+r:''}`, srcForm:'Form', fe_notForm:'Not this request form', fe_noAgency:'Agency is empty', fe_badDates:'Check arrival/return dates', fe_noMembers:'Roster is empty', fw_memberGaps:'Roster has blanks (romanized name · sex · birth date)', fw_noFlightIn:'No inbound flight', fw_noFlightOut:'No return flight', fw_roomMismatch:'Rooms do not match pax',
     step:'Kumamoto city · Trial · Arrangement list', connHint:'Connection info is stored only in this browser.',
     desc:'One row per team per month. Dates, pax, representative, agency, flights and remarks come from registered data (M-Click); the hotel, rooms and courses in the remark and the dispatch computed from flight times are filled in automatically. Edit only what needs changing (click a team, edit on the right, then [Save]) and clear the red “Must check” items. Hotel and course blocks, vehicles, staff and prices are under “Defaults”.',
     tabList:'Arrangement list', tabDisp:'Dispatch (by day)', tabDef:'Defaults', q:'Search (rep · agency · hotel · course)', cnt:n=>n+' rows', print:'Print month list', noWrite:'Not saved — no edit permission (read-only) or the row has already changed',
@@ -457,7 +475,7 @@ function lang(){ if(PRINT_JA) return 'ja'; return (window.SaizenOps&&SaizenOps.l
 function inJa(fn){ PRINT_JA=true; try{ return fn(); } finally{ PRINT_JA=false; } }   // 토스트·팝업 버튼은 화면 언어로 남게, 조립이 끝나면 바로 내린다
 function tx(k,...a){ const d=L[lang()]||L.ja; let v=(d[k]!==undefined)?d[k]:L.ja[k]; if(typeof v==='function') return a.length?v(...a):v; return v===undefined?k:v; }
 function applyStatic(){
-  [['t-step','step'],['t-connHint','connHint'],['t-desc','desc'],['t-tabList','tabList'],['t-tabDef','tabDef'],['btn-print','print'],['btn-form','formBtn'],['t-blocks','blocks'],['t-blocksHint','blocksHint'],['nosql','noSql']]
+  [['t-step','step'],['t-connHint','connHint'],['t-desc','desc'],['t-tabList','tabList'],['t-tabDef','tabDef'],['btn-print','print'],['btn-form','formBtn'],['btn-tag','tagBtn'],['t-tabTee','tabTee'],['t-blocks','blocks'],['t-blocksHint','blocksHint'],['nosql','noSql']]
     .forEach(([id,k])=>{ const e=document.getElementById(id); if(e) e.textContent=tx(k); });
   $('#q').placeholder=tx('q');
 }
@@ -718,14 +736,18 @@ async function load(){
   const m1=dstr(YM,1), mEnd=dstr(YM,daysIn(YM));
   $('#sum').textContent=tx('loading');
   try{
+    if(HAS_212==null){ const cp=await supa.from('partner_bookings').select('cancelled_at',{count:'exact',head:true}); HAS_212=!cp.error; }   // SQL 212(취소 표시·등록자·네임택 코드·더블 체크) 적용 여부
     if(HAS_SRC==null){ const sp=await supa.from('partner_bookings').select('source',{count:'exact',head:true}); HAS_SRC=!sp.error; }   // SQL 211(수배서 올리기) 적용 여부
-    const {data:bs,error}=await supa.from('partner_bookings').select('event_seq,brand,event_no,status,rep_name,pax,dep_date,arr_date,seg_from,seg_to,seg_nights,seg_sure,combo,product_name,origin,airline,remark,remark_local,agency'+(HAS_SRC?',source,ext_no':''))
+    const {data:bs,error}=await supa.from('partner_bookings').select('event_seq,brand,event_no,status,rep_name,pax,dep_date,arr_date,seg_from,seg_to,seg_nights,seg_sure,combo,product_name,origin,airline,remark,remark_local,agency'+(HAS_SRC?',source,ext_no':'')+(HAS_212?',cancelled_at,cancelled_by,created_by,created_at,tag_code':''))
       .lte('seg_from',mEnd).gte('seg_to',m1).neq('status','대기').order('seg_from').order('event_seq'); if(error) throw error;
-    const seqs=(bs||[]).map(b=>b.event_seq);
+    //  취소된 예약은 지우지 않고 목록 맨 아래에 빨간 글씨로만 보인다 — 블록·배차·견적·점검은 TEAMS(살아 있는 팀)만 보므로 계산에는 들어가지 않는다
+    const live=(bs||[]).filter(b=>!b.cancelled_at);
+    CANC=(bs||[]).filter(b=>b.cancelled_at).map(b=>({seq:b.event_seq, brand:b.brand, no:String(b.event_no||b.event_seq), rep:b.rep_name||'', pax:Number(b.pax||0)||0, dep:String(b.seg_from||b.dep_date||'').slice(0,10), arr:String(b.seg_to||b.arr_date||'').slice(0,10), agency:b.agency||'', src:b.source||'mclick', at:b.cancelled_at, by:b.cancelled_by||''}));
+    const seqs=live.map(b=>b.event_seq);
     if(HAS_PASSPORT==null){ const pp=await supa.from('partner_members').select('passport_no',{count:'exact',head:true}); HAS_PASSPORT=!pp.error; }   // SQL 164(호텔 제출 명단 열) 적용 여부
     const ms=await fetchIn('partner_members','id,event_seq,seq_in_team,is_rep,name_kr,name_en,gender,dep_flight,ret_flight,origin,airline,dep_time,loc_arr_time,ret_dep_time,kor_arr_time'+(HAS_PASSPORT?',name_en_last,name_en_first,birth,passport_no,passport_exp,passport_country':''),'event_seq',seqs);
     const byTeam={}; ms.forEach(m=>{ (byTeam[m.event_seq]=byTeam[m.event_seq]||[]).push(m); });
-    TEAMS=(bs||[]).map(b=>({ seq:b.event_seq, brand:b.brand, no:String(b.event_no||b.event_seq), src:b.source||'mclick', ext:b.ext_no||'', lgc:(b.source==='form')?'':((window.SZCore&&SZCore.lgcNo)?SZCore.lgcNo(b.remark_local,b.remark):''), rep:b.rep_name||'', pax:Number(b.pax||0)||0, status:b.status,
+    TEAMS=live.map(b=>({ seq:b.event_seq, brand:b.brand, no:String(b.event_no||b.event_seq), src:b.source||'mclick', ext:b.ext_no||'', tag:b.tag_code||'', regBy:b.created_by||'', regAt:b.created_at||'', lgc:(b.source==='form')?'':((window.SZCore&&SZCore.lgcNo)?SZCore.lgcNo(b.remark_local,b.remark):''), rep:b.rep_name||'', pax:Number(b.pax||0)||0, status:b.status,
       dep:String(b.seg_from||b.dep_date||'').slice(0,10), arr:String(b.seg_to||b.arr_date||'').slice(0,10), fullDep:String(b.dep_date||'').slice(0,10), fullArr:String(b.arr_date||'').slice(0,10),
       combo:!!b.combo, sure:b.seg_sure!==false, product:b.product_name||'', origin:b.origin||'', airline:b.airline||'', remark:b.remark||'', remark_local:b.remark_local||'', agency:b.agency||'',
       members:(byTeam[b.event_seq]||[]).sort((a,c)=>(a.seq_in_team||0)-(c.seq_in_team||0)) }));
@@ -749,11 +771,15 @@ async function load(){
       HAS_ALIASES=HOTELS.some(h=>Object.prototype.hasOwnProperty.call(h,'aliases'))||COURSES.some(c=>Object.prototype.hasOwnProperty.call(c,'aliases'));
     }catch(e){ const m=String(e&&e.message||e); if(/partner_(ops|golf|dispatch|hotels|courses|vehicles|staff|settings)|schema cache|does not exist/i.test(m)){ HAS_OPS=false; $('#nosql').hidden=false; } else throw e; }
     if(ymQ!==YM) return;   // 조회 중에 달이 바뀌었다 → 낡은 달은 그리지 않는다(finally 가 최신 달로 다시 조회)
+    if(PENDSEL&&TEAMS.some(t=>t.seq===PENDSEL)){ SEL=PENDSEL; }   // 스케줄(월간 숙박 현황표)에서 넘어온 팀
+    PENDSEL=null;
     if(SEL&&!TEAMS.some(t=>t.seq===SEL)) SEL=null;
     renderAll();
+    if(VIEW==='tee') renderTee();
+    { const sr=document.querySelector('#list tr.tm.sel'); if(sr&&sr.scrollIntoView) sr.scrollIntoView({block:'nearest'}); }
     autoSync();   // 비고 자동 반영(기다리지 않는다 — 목록은 먼저 보이고, 끝나면 다시 그린다)
   }catch(e){ const msg=String(e&&e.message||e); toast(tx('loadFail')+': '+msg,'err');
-    if(ymQ===YM){ TEAMS=[]; OPS={}; GOLF={}; DISP={}; PLAN={}; DR=null; SEL=null; LOADERR=msg; renderAll(); }   // 실패한 달에 앞 달 팀·띠·합계를 남기지 않는다
+    if(ymQ===YM){ TEAMS=[]; CANC=[]; OPS={}; GOLF={}; DISP={}; PLAN={}; DR=null; SEL=null; LOADERR=msg; renderAll(); }   // 실패한 달에 앞 달 팀·띠·합계를 남기지 않는다
     $('#sum').textContent=''; }
   finally{ LOADING=false; if(LOAD_AGAIN||ymQ!==YM){ LOAD_AGAIN=false; load(); } }
 }
@@ -914,20 +940,26 @@ function renderList(){
   const all=visible(); renderMust(all); const vis=ISSF?all.filter(t=>issOf(t).some(i=>i.k===ISSF)):all;
   $('#list thead').innerHTML=`<tr><th>${esc(tx('hDate'))}</th><th class="n">${esc(tx('hPax'))}</th><th>${esc(tx('hRep'))}</th><th>${esc(tx('hIss'))}</th><th>${esc(tx('hHotel'))}</th><th>${esc(tx('hGolf'))}</th><th class="cdp" title="${esc(tx('hDispT'))}">${esc(tx('hDisp'))}</th><th>${esc(tx('hStaff'))}</th><th class="n">${esc(tx('hYen'))}</th></tr>`;
   if(LOADERR){ $('#list tbody').innerHTML=`<tr><td colspan="9"><div class="empty" style="color:var(--err)">${esc(tx('loadFail'))} — ${esc(LOADERR)} <button class="btn xs" type="button" data-act="reload">${esc(tx('retry'))}</button></div></td></tr>`; return; }
-  if(!vis.length){ $('#list tbody').innerHTML=`<tr><td colspan="9"><div class="empty">—</div></td></tr>`; return; }
+  if(!vis.length){ $('#list tbody').innerHTML=`<tr><td colspan="9"><div class="empty">—</div></td></tr>`+cxHTML(); return; }
   $('#list tbody').innerHTML=vis.map(t=>{ const o=ops(t.seq), h=hotelById(o.hotel_id), g=golf(t.seq).filter(r=>r.course_id||r.course_note), q=quoteFor(t), iss=issOf(t).slice().sort((a,b)=>sevRank(a)-sevRank(b)), p=planFor(t), ph=hotelById(p.hotelId), isD=DR&&DR.seq===t.seq&&DR.dirty;
     const gl=g.map(r=>`<div class="gl">${esc(mmdd(r.play_date))} ${esc(courseName(courseById(r.course_id),true)||r.course_note||'')}${r.tee_time?` <span class="mono">${esc(r.tee_time)}</span>`:''}</div>`).join('');   // 라운드별 한 줄(글자 단위 줄바꿈 금지)
     return `<tr class="tm${SEL===t.seq?' sel':''}${isD?' dirty':''}${iss.some(i=>i.sev==='err')?' haserr':''}" data-seq="${t.seq}">
       <td class="nw"><span class="mono">${esc(mmdd(t.dep))}→${esc(mmdd(t.arr))}</span>${ddayHTML(t)}<small>${esc(tx('nights',nightsOf(t).length))}${t.sure?'':` <span class="bd warn" title="${esc(tx('unsureT'))}">${esc(tx('unsure'))}</span>`}</small></td>
       <td class="n">${t.pax}</td>
-      <td class="nw"><b>${esc(t.rep)}</b> <span class="bd brand">${esc(brandShort(t.brand))}</span>${t.src==='form'?` <span class="bd src">${esc(tx('srcForm'))}</span>`:''}${t.combo?` <span class="bd info">${esc(tx('combo'))}</span>`:''}${isD?` <span class="bd warn">${esc(tx('unsavedBadge'))}</span>`:''}<small class="mono">${esc(noLine(t))}</small><small>${esc(agencyOf(t))}</small>${(t.remark||t.remark_local)?`<button class="rmkbtn${RMK_CLOSED.has(t.seq)?'':' on'}" data-act="rmk" data-seq="${t.seq}" type="button">${esc(tx(RMK_CLOSED.has(t.seq)?'rmkOpen':'rmkClose'))}</button>`:''}</td>
+      <td class="nw"><b>${esc(t.rep)}</b> <span class="bd brand">${esc(brandShort(t.brand))}</span>${t.src==='form'?` <span class="bd src">${esc(tx('srcForm'))}</span>`:''}${ops(t.seq).dcheck_at?` <span class="bd info">${esc(tx('dckBadge'))}</span>`:''}${t.combo?` <span class="bd info">${esc(tx('combo'))}</span>`:''}${isD?` <span class="bd warn">${esc(tx('unsavedBadge'))}</span>`:''}<small class="mono">${esc(noLine(t))}</small><small>${esc(agencyOf(t))}</small>${(t.remark||t.remark_local)?`<button class="rmkbtn${RMK_CLOSED.has(t.seq)?'':' on'}" data-act="rmk" data-seq="${t.seq}" type="button">${esc(tx(RMK_CLOSED.has(t.seq)?'rmkOpen':'rmkClose'))}</button>`:''}</td>
       <td class="iss">${iss.map(i=>`<span class="bd ${i.sev}">${esc(issLabel(i))}</span>`).join('')}</td>
       <td class="nw">${esc(hotelName(h)||(o.hotel_note||''))}${h&&h.block_twin>0&&o.use_block===false?` <span class="bd info">${esc(tx('blockOut'))}</span>`:''}<small>${esc(roomsText(o))}</small>${ph&&Number(o.hotel_id)!==ph.id?`<small class="sug">${esc(tx('remarkTag'))}: ${esc(hotelName(ph))}</small>`:''}</td>
       <td>${gl}<small>${g.length}/${nightsOf(t).length}</small></td>
       <td class="cdp">${dispLinesHTML(t)}</td>
       <td class="nw">${esc(o.staff||'')}</td>
-      <td class="n yen">${q&&q.ok&&(q.fixed||ratesReady())&&q.complete?yen(q.total):''}${q&&q.fixed?`<small class="fx">${esc(tx('fixed'))}</small>`:''}</td></tr>${((t.remark||t.remark_local)&&!RMK_CLOSED.has(t.seq))?rmkRowHTML(t):''}`; }).join('');
+      <td class="n yen">${q&&q.ok&&(q.fixed||ratesReady())&&q.complete?yen(q.total):''}${q&&q.fixed?`<small class="fx">${esc(tx('fixed'))}</small>`:''}</td></tr>${((t.remark||t.remark_local)&&!RMK_CLOSED.has(t.seq))?rmkRowHTML(t):''}`; }).join('')+cxHTML();
 }
+//  취소된 예약 — 지우지 않고 맨 아래에 빨간 글씨로(Min 2026-12-09). 고를 수 없고(수배 입력은 DB 에 남아 있다) 블록·배차·견적·점검에는 들어가지 않는다.
+function cxHTML(){ if(ISSF) return ''; const cs=CANC.filter(c=>!BR.size||BR.has(c.brand)); if(!cs.length) return '';
+  const dt=v=>{ try{ return new Date(v).toLocaleString('sv-SE',{timeZone:'Asia/Tokyo'}).slice(5,16); }catch(e){ return ''; } };
+  return `<tr class="cxh"><td colspan="9">${esc(tx('cxH',cs.length))}</td></tr>`+cs.map(c=>`<tr class="cx"><td class="nw"><span class="mono">${esc(mmdd(c.dep))}→${esc(mmdd(c.arr))}</span></td><td class="n">${c.pax}</td>
+    <td class="nw"><b>${esc(c.rep)}</b> <span class="bd err">${esc(tx('cxBadge'))}</span> <span class="bd brand">${esc(brandShort(c.brand))}</span><small class="mono"> #${esc(c.no)}</small></td>
+    <td colspan="6"><small>${esc(c.agency||'')}${c.agency?' · ':''}${esc(tx('cxAt',dt(c.at),c.by))}</small></td></tr>`).join(''); }
 $('#list').addEventListener('click',e=>{ if(e.target.closest('[data-act=reload]')){ load(); return; }   // 조회 실패 안내의 [다시 불러오기]
   const rb=e.target.closest('[data-act=rmk]'); if(rb){ e.stopPropagation(); const s=Number(rb.dataset.seq); if(RMK_CLOSED.has(s)) RMK_CLOSED.delete(s); else RMK_CLOSED.add(s); renderList(); return; }   // 비고 보기 토글(팀 선택과 무관)
   const tr=e.target.closest('tr.tm'); if(!tr) return; const seq=Number(tr.dataset.seq); if(seq===SEL) return; if(!canLeave()) return; DR=null; QOPEN=false; SEL=seq; renderList(); renderDetail(); });
@@ -980,6 +1012,7 @@ function renderDetail(){
     <h2>${esc(t.rep)} <small class="mono">${esc(noLine(t))}</small> <small>${t.pax}名 · ${esc(mmdd(t.dep))}→${esc(mmdd(t.arr))} ${esc(tx('nights',nights.length))}${t.combo?` · ${esc(tx('combo'))} ${esc(mmdd(t.fullDep))}→${esc(mmdd(t.fullArr))}`:''}</small> <span class="bd brand">${esc(brandShort(t.brand))}</span>${t.sure?'':`<span class="bd warn" title="${esc(tx('unsureT'))}">${esc(tx('unsure'))}</span>`}<button class="dclose" data-act="closeDetail" type="button" title="${esc(tx('closeDetail'))}">✕</button></h2>
     ${saveBarHTML(d)}
     ${mustHTML(t)}
+    ${dckHTML(t)}
     <div class="kv">
       <b>${esc(tx('dProduct'))}</b><span>${esc(t.product)}</span>
       <b>${esc(tx('dFlight'))}</b><span>${esc(tx('dIn'))} ${esc(fl.in||'—')} · ${esc(tx('dOut'))} ${esc(fl.out||'—')}</span>
@@ -1387,7 +1420,7 @@ function showForms(){
   bg.querySelector('#f-go').addEventListener('click',()=>commitForms(bg));
 }
 function formPayload(x){ const f=x.f;
-  return { match_seq:x.match, action:x.kind==='cancel'?'cancel':f.action, brand:f.brand, agency:f.agency, ext_no:f.ext_no, product:f.product, dep:f.dep, arr:f.arr, rep:f.rep, origin:f.origin, airline:f.airline, remark:f.remark,
+  return { by:who()||'', match_seq:x.match, action:x.kind==='cancel'?'cancel':f.action, brand:f.brand, agency:f.agency, ext_no:f.ext_no, product:f.product, dep:f.dep, arr:f.arr, rep:f.rep, origin:f.origin, airline:f.airline, remark:f.remark,
     fin:f.fin, fout:f.fout, members:f.members,
     form:{ staff:f.staff, contact:f.contact, hotelWish:f.hotelWish, hotelFix:f.hotelFix, hotelNote:f.hotelNote, twin:f.twin, single:f.single, triple:f.triple, price:f.price, golf:f.golf, request:f.request, local:f.local, file:x.name,
            rooming:(f.members||[]).map(m=>({n:m.seq_in_team, room:m.room, grp:m.grp, note:m.note})) } };
@@ -1413,13 +1446,119 @@ async function commitForms(bg){
   if(a+b+c) load();
 }
 function showFormsAfterFail(){ FORMS=FORMS.filter(x=>x.kind==='err'); FORMS.forEach(x=>{ if(x.rpcMsg){ x.notes=[]; } }); const bg=$('#fbg'); if(bg) bg.remove(); if(FORMS.length){ showForms(); const b=$('#fbg'); if(b) b.querySelectorAll('tbody tr').forEach((tr,i)=>{ const x=FORMS[i]; if(x&&x.rpcMsg){ tr.lastElementChild.innerHTML=`<div class="e">${esc(tx('fFail'))}: ${esc(x.rpcMsg)}</div>`; } }); } }
+
+// ── SQL 212: 더블 체크 · 등록자 · 날짜별 티오프 · 네임택 (Min 2026-12-09) ─────────────────────────
+let HAS_212=null, CANC=[], PENDSEL=null, TEE_D='';
+function stampL(v){ if(!v) return ''; try{ return new Date(v).toLocaleString('sv-SE',{timeZone:'Asia/Tokyo'}).slice(0,16); }catch(e){ return ''; } }
+//  더블 체크 = 수배서를 두 번째 사람이 확인했다는 표시. 초안(저장 버튼)과 따로, 누르는 즉시 확인자·일시와 함께 저장한다.
+function dckHTML(t){ const o=OPS[t.seq]||{}, on=!!o.dcheck_at, reg=(t.src==='form'&&(t.regBy||t.regAt))?`<small>${esc(tx('regBy',t.regBy||'—',stampL(t.regAt)))}</small>`:'';
+  return `<div class="dck${on?' on':''}"><label><input type="checkbox" data-dck="${t.seq}" ${on?'checked':''} ${HAS_OPS&&HAS_212?'':'disabled'}> ${esc(tx('dck'))}</label><small>${on?esc(tx('dckBy',o.dcheck_by||'—',stampL(o.dcheck_at))):esc(tx('dckNone'))}</small>${t.tag?`<span class="bd info mono">${esc(t.tag)}</span>`:''}<span style="flex:1"></span>${reg}</div>`; }
+$('#detail').addEventListener('change',async e=>{ const el=e.target.closest('[data-dck]'); if(!el) return; e.stopPropagation();
+  const seq=Number(el.dataset.dck), on=el.checked; el.disabled=true;
+  const ok=await saveOps(seq, on?{dcheck_at:new Date().toISOString(), dcheck_by:who()||''}:{dcheck_at:null, dcheck_by:null}, 'dcheck', true);
+  if(!ok) el.checked=!on; el.disabled=false;
+  const t=teamOf(seq), box=el.closest('.dck'); if(t&&box) box.outerHTML=dckHTML(t);   // 상세의 다른 초안 입력은 건드리지 않고 이 줄만 다시 그린다
+  renderList(); }, true);
+
+// 날짜별 티오프 표 — 그날 라운딩하는 모든 팀을 골프장별로. 티오프 칸을 고치면 그 줄만 바로 저장한다(골프 줄 자체의 추가·삭제는 팀 수배서에서).
+function teeRows(ds){ const rows=[]; visible().forEach(t=>{ golf(t.seq).filter(r=>r.play_date===ds).forEach(r=>rows.push({t,r})); }); return rows; }
+function renderTee(){
+  const box=$('#tee-body'); if(!box) return;
+  const m1=dstr(YM,1), mEnd=dstr(YM,daysIn(YM)), inp=$('#tee-date');
+  if(!TEE_D||TEE_D<m1||TEE_D>mEnd){ const td=today(); TEE_D=(td>=m1&&td<=mEnd)?td:m1; }
+  inp.min=m1; inp.max=mEnd; inp.value=TEE_D;
+  const rows=teeRows(TEE_D), cname=x=>courseName(courseById(x.r.course_id))||x.r.course_note||'—';
+  rows.sort((a,b)=>cname(a).localeCompare(cname(b))||(hhmm(a.r.tee_time)||'99').localeCompare(hhmm(b.r.tee_time)||'99')||a.t.seq-b.t.seq);
+  const stay=visible().filter(t=>t.dep<=TEE_D&&TEE_D<=t.arr&&!rows.some(x=>x.t.seq===t.seq));
+  $('#tee-sum').textContent=rows.length?tx('teeSum',rows.length,rows.filter(x=>!hhmm(x.r.tee_time)).length):'';
+  if(!rows.length&&!stay.length){ box.innerHTML=`<div class="empty">${esc(tx('teeNone'))}</div>`; return; }
+  const H=tx('teeH'); let last=null, html=`<table class="tee"><thead><tr>${H.slice(1).map((h,i)=>`<th${i===1?' class="n"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(x=>{ const cn=cname(x); if(cn!==last){ last=cn; html+=`<tr class="crs"><td colspan="6">${esc(cn)}</td></tr>`; }
+    html+=`<tr><td class="nw"><a data-go="${x.t.seq}">${esc(x.t.rep)}</a> <small class="mono">${esc(x.t.tag||('#'+x.t.no))}</small></td><td class="n">${x.t.pax}</td><td>${esc(agencyOf(x.t))}</td>
+      <td><input class="inp" data-tee="${x.r.id}" data-seq="${x.t.seq}" value="${esc(hhmm(x.r.tee_time)||'')}" placeholder="HH:MM" inputmode="numeric" ${HAS_OPS?'':'disabled'}></td><td>${esc(x.r.holes||'')}</td><td>${esc(x.r.note||'')}</td></tr>`; });
+  if(stay.length){ html+=`<tr class="crs"><td colspan="6">${esc(tx('teeNoRow'))}</td></tr>`+stay.map(t=>`<tr><td class="nw"><a data-go="${t.seq}">${esc(t.rep)}</a> <small class="mono">${esc(t.tag||('#'+t.no))}</small></td><td class="n">${t.pax}</td><td>${esc(agencyOf(t))}</td><td colspan="3"><small>${esc(mmdd(t.dep))}→${esc(mmdd(t.arr))}</small></td></tr>`).join(''); }
+  box.innerHTML=html+'</tbody></table>';
+}
+async function saveTee(el){ const id=Number(el.dataset.tee), seq=Number(el.dataset.seq), row=(GOLF[seq]||[]).find(r=>r.id===id); if(!row) return;
+  const raw=String(el.value||'').trim(), v=raw?hhmm(raw.replace(/^(\d{1,2})(\d{2})$/,'$1:$2')):''; if(raw&&!v){ toast(tx('teeBad'),'warn'); el.value=hhmm(row.tee_time)||''; return; }
+  if((hhmm(row.tee_time)||'')===v){ el.value=v; return; }
+  if(DR&&DR.seq===seq&&DR.dirty){ toast(tx('teeDirty'),'warn'); el.value=hhmm(row.tee_time)||''; return; }
+  const {data,error}=await supa.from('partner_golf').update({tee_time:v||null}).eq('id',id).select().single();
+  if(error||!data){ toast(tx('saveFail')+': '+((error&&error.message)||''),'err'); el.value=hhmm(row.tee_time)||''; return; }
+  const list=GOLF[seq]||[], i=list.findIndex(r=>r.id===id); if(i>=0) list[i]=data; if(DR&&DR.seq===seq) DR=null;
+  logChange(seq,'golf',`${data.play_date} ${courseName(courseById(data.course_id))||data.course_note||''} ${data.tee_time||''}`);
+  toast(tx('teeSaved'),'ok'); renderAll(); renderTee(); }
+$('#tee-body').addEventListener('change',e=>{ const el=e.target.closest('[data-tee]'); if(el) saveTee(el); });
+$('#tee-body').addEventListener('click',e=>{ const a=e.target.closest('[data-go]'); if(!a) return; if(!canLeave()) return; DR=null; QOPEN=false; SEL=Number(a.dataset.go); setView('list'); renderList(); renderDetail(); });
+$('#tee-date').addEventListener('change',e=>{ if(e.target.value){ TEE_D=e.target.value; renderTee(); } });
+$('#tee-prev').addEventListener('click',()=>{ const d=addDays(TEE_D,-1); if(d>=dstr(YM,1)){ TEE_D=d; renderTee(); } });
+$('#tee-next').addEventListener('click',()=>{ const d=addDays(TEE_D,1); if(d<=dstr(YM,daysIn(YM))){ TEE_D=d; renderTee(); } });
+
+// 네임택 — 야마나미 네임택(nametag.html)과 같은 라벨(Askul 70×33.9mm 24면 · 1인 2장). 그룹코드 대신 수배 코드(K0307-2 꼴, SQL 212 partner_tag_ensure)를 크게,
+//  아래에 이름(한글·영문)과 IN/OUT. 코드는 처음 뽑을 때 한 번 붙고 그 뒤로 바뀌지 않는다.
+function openTagDlg(){
+  const old=$('#fbg'); if(old) old.remove();
+  const sel=teamOf(SEL), days=[...new Set(visible().map(t=>t.dep))].sort();
+  if(!days.length){ toast(tx('tagNone'),'warn'); return; }
+  const bg=document.createElement('div'); bg.className='fbg'; bg.id='fbg';
+  bg.innerHTML=`<div class="fbox" style="max-width:460px"><h3>${esc(tx('tagT'))}</h3>
+    <div class="frm" style="display:grid;gap:10px;margin:10px 0">
+      <label>${esc(tx('tagWho'))}<select class="inp" id="tg-who">${sel?`<option value="sel">${esc(tx('tagSel'))} — ${esc(sel.rep)} (${sel.pax})</option>`:''}${days.map(d=>`<option value="${d}"${!sel&&d===(days.find(x=>x>=today())||days[0])?' selected':''}>${esc(tx('tagDay'))} — ${esc(mmdd(d))}(${esc(wd(d))}) · ${visible().filter(t=>t.dep===d).length}</option>`).join('')}</select></label>
+      <label>${esc(tx('tagStart'))}<input class="inp" type="number" id="tg-start" min="1" max="24" value="1"></label>
+    </div>
+    <div class="acts"><button class="btn sm ghost" type="button" id="tg-close">${esc(tx('fClose'))}</button><button class="btn sm" type="button" id="tg-go">${esc(tx('tagGo'))}</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.querySelector('#tg-close').addEventListener('click',()=>bg.remove());
+  bg.addEventListener('click',e=>{ if(e.target===bg) bg.remove(); });
+  bg.querySelector('#tg-go').addEventListener('click',async()=>{ const who_=bg.querySelector('#tg-who').value, start=Math.max(1,Math.min(24,parseInt(bg.querySelector('#tg-start').value,10)||1));
+    const ts=who_==='sel'?[teamOf(SEL)].filter(Boolean):visible().filter(t=>t.dep===who_); if(await printTags(ts,start)) bg.remove(); });
+}
+async function printTags(ts,start){
+  ts=(ts||[]).filter(t=>(t.members||[]).length); if(!ts.length){ toast(tx('tagNone'),'warn'); return false; }
+  if(!HAS_212){ toast(tx('tagNeedSql'),'err'); return false; }
+  const need=ts.filter(t=>!t.tag).map(t=>t.seq);
+  if(need.length){ const {data,error}=await supa.rpc('partner_tag_ensure',{p_seqs:need}); if(error){ toast(tx('saveFail')+': '+error.message,'err'); return false; } ts.forEach(t=>{ if(data&&data[String(t.seq)]) t.tag=data[String(t.seq)]; }); renderList(); }
+  const col={kumamoto:'#1A4D8F',trial:'#2E6B3A'};
+  const cells=[]; ts.slice().sort((a,b)=>a.dep.localeCompare(b.dep)||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true})).forEach(t=>{ const fl=flightLine(t);
+    (t.members||[]).forEach(m=>{ const c={tag:t.tag||('#'+t.no), color:col[t.brand]||'#1A2540', kor:m.name_kr||'', eng:m.name_en||'', inL:`${mmdd(t.dep)} ${fl.in||''}`.trim(), outL:`${mmdd(t.arr)} ${fl.out||''}`.trim()}; cells.push(c,c); }); });   // 1인 2장(연속 2칸)
+  const PER=24, pages=[], slots=[...Array(Math.max(0,start-1)).fill(null), ...cells];
+  for(let i=0;i<slots.length;i+=PER){ const pg=slots.slice(i,i+PER); while(pg.length<PER) pg.push(null); pages.push(pg); }
+  const cell=c=>c?`<div class="lp-cell"><div class="lp-hole"></div><div class="lp-body"><div class="lp-r1" style="color:${c.color}">${esc(c.tag)}</div><div class="lp-r2"><span class="lp-kor">${esc(c.kor||c.eng)}</span> <span class="lp-r2-eng">${c.kor&&c.eng?'('+esc(c.eng)+')':''}</span></div><div class="lp-r3">IN&nbsp; ${esc(c.inL)}</div><div class="lp-r4">OUT ${esc(c.outL)}</div></div></div>`:'<div class="lp-cell lp-cell-empty"></div>';
+  const lg=lang(), html=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>nametag_${YM}</title><style>${window.__SO_JP_FONT||''}
+  @page{size:A4 portrait;margin:0} *{box-sizing:border-box;margin:0;padding:0} html,body{font-family:'Meiryo','Malgun Gothic',sans-serif;background:#f5f5f5;color:#1a2540}
+  .lp-toolbar{position:sticky;top:0;background:#fff;padding:14px 20px;box-shadow:0 2px 8px rgba(0,0,0,.1);display:flex;align-items:center;gap:16px;z-index:100} .lp-toolbar h1{font-size:16px;font-weight:700} .lp-toolbar .meta{font-size:11px;color:#666}
+  .lp-toolbar button{padding:8px 20px;background:#15803D;color:#fff;border:none;border-radius:5px;font-size:13px;font-weight:600;cursor:pointer} .lp-toolbar .lp-close{background:#999} .lp-container{padding:20px}
+  .lp-page{width:210mm;height:297mm;margin:0 auto 20px;background:#fff;position:relative;padding:12.9mm 0;display:grid;grid-template-columns:repeat(3,70mm);grid-template-rows:repeat(8,33.9mm);box-shadow:0 2px 12px rgba(0,0,0,.08);page-break-after:always} .lp-page:last-child{page-break-after:auto}
+  .lp-cell{width:70mm;height:33.9mm;overflow:hidden;border:.3pt dashed #e0e0e0;position:relative;display:flex;align-items:center;justify-content:center;padding:1mm 3mm}
+  .lp-hole{position:absolute;left:1.6mm;top:50%;transform:translateY(-50%);width:2.4mm;height:2.4mm;border:.4pt solid #c8c8c8;border-radius:50%}
+  .lp-body{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .lp-cell-empty{border:.3pt dashed #e0e0e0;background:repeating-linear-gradient(45deg,#fafafa,#fafafa 6px,#f0f0f0 6px,#f0f0f0 12px)}
+  .lp-r1{font-size:29pt;font-weight:800;text-align:center;font-family:'Arial','Meiryo',sans-serif;letter-spacing:.5px;line-height:1;margin-bottom:.5mm;white-space:nowrap}
+  .lp-r2{font-size:24pt;font-weight:800;text-align:center;line-height:1;margin-bottom:.3mm;white-space:nowrap} .lp-r2-eng{display:block;font-size:9pt;color:#6b7a90;font-weight:600;margin-top:.1mm}
+  .lp-r3,.lp-r4{font-size:9.5pt;font-weight:600;text-align:center;font-family:'Consolas','Menlo','SZJpMono',monospace;color:#1a2540;line-height:1.15;white-space:nowrap}
+  @media print{html,body{background:#fff}.lp-toolbar{display:none}.lp-container{padding:0}.lp-page{margin:0 auto;box-shadow:none}.lp-cell{border:none}.lp-cell-empty{background:#fff;border:none}}
+  </style></head><body>
+  <script>
+  function lpFit(){ document.querySelectorAll('.lp-body').forEach(function(body){ var max=body.clientWidth, hole=body.parentNode.querySelector('.lp-hole');
+      if(hole){ var ov=hole.getBoundingClientRect().right-body.getBoundingClientRect().left; if(ov>0) max-=2*ov+2; }
+      body.querySelectorAll('.lp-r1,.lp-kor,.lp-r2-eng,.lp-r3,.lp-r4').forEach(function(el){ var rg=document.createRange(); rg.selectNodeContents(el); var pt=parseFloat(getComputedStyle(el).fontSize)*72/96;
+        for(var i=0;i<80 && pt>5 && rg.getBoundingClientRect().width>max; i++){ pt-=0.5; el.style.fontSize=pt+'pt'; } }); }); }
+  window.addEventListener('load',lpFit); window.addEventListener('beforeprint',lpFit);
+  <\/script>
+  <div class="lp-toolbar"><h1>${esc(tx('tagT'))}</h1><div class="meta">${esc(tx('tagMeta',cells.length,pages.length))}</div><div style="flex:1"></div>
+    <button onclick="window.print()">${lg==='ja'?'印刷':lg==='en'?'Print':'인쇄'}</button><button class="lp-close" onclick="window.close()">${lg==='ja'?'閉じる':lg==='en'?'Close':'닫기'}</button></div>
+  <div class="lp-container">${pages.map(pg=>`<div class="lp-page">${pg.map(cell).join('')}</div>`).join('')}</div></body></html>`;
+  const w=window.open('','_blank'); if(!w){ toast(tx('popupBlocked'),'err'); return false; }
+  w.document.write(html); w.document.close(); logChange(ts.length===1?ts[0].seq:0,'nametag',`${ts.length} · ${cells.length}`); return true;
+}
+$('#btn-tag').addEventListener('click',()=>openTagDlg());
 $('#btn-form').addEventListener('click',()=>{ if(!canLeave()) return; const fi=$('#form-file'); fi.value=''; fi.click(); });
 $('#form-file').addEventListener('change',e=>pickForms(Array.from(e.target.files||[])));
 
 window.addEventListener('beforeunload',e=>{ if(dirty()||defDirty()){ e.preventDefault(); e.returnValue=''; } });
 
 // ── 뷰·월·검색 ──
-function setView(v){ VIEW=v; $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); $('#v-list').hidden=v!=='list'; $('#v-def').hidden=v!=='def'; $('#btn-form').style.display=v==='list'?'':'none'; $('#btn-print').style.display=v==='list'?'':'none'; if(v==='def') renderDefs(); }
+function setView(v){ VIEW=v; $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); $('#v-list').hidden=v!=='list'; $('#v-def').hidden=v!=='def'; $('#v-tee').hidden=v!=='tee'; $('#btn-tag').style.display=v==='list'?'':'none'; if(v==='tee') renderTee(); $('#btn-form').style.display=v==='list'?'':'none'; $('#btn-print').style.display=v==='list'?'':'none'; if(v==='def') renderDefs(); }
 $('#tabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(b) setView(b.dataset.v); });
 function setMonth(ym){ if(!canLeave()){ $('#m').value=YM; return; } DR=null; ISSF=''; YM=ym; $('#m').value=YM; load(); }
 $('#m').addEventListener('change',()=>setMonth($('#m').value||today().slice(0,7))); $('#m-prev').addEventListener('click',()=>setMonth(shiftMonth(YM,-1))); $('#m-next').addEventListener('click',()=>setMonth(shiftMonth(YM,1)));
@@ -1443,6 +1582,7 @@ $('#btn-connect').addEventListener('click',connect);
 (function init(){
   const q=new URLSearchParams(location.search);
   YM=(q.get('ym')&&/^\d{4}-\d{2}$/.test(q.get('ym')))?q.get('ym'):today().slice(0,7); $('#m').value=YM;
+  if(/^\d{1,12}$/.test(q.get('seq')||'')) PENDSEL=Number(q.get('seq'));   // ?seq= — 스케줄에서 팀을 눌러 넘어온 경우 그 팀의 수배서를 연다
   if(q.get('view')==='def') setView('def');   // 옛 ?view=disp(배차 날짜별)는 목록으로 — 배차는 목록·띠에서 본다
   applyStatic(); loadCreds(); renderAll();
   if($('#sb-url').value && $('#sb-key').value) connect();
