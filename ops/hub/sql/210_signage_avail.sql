@@ -6,7 +6,8 @@
 --  ① signage_avail(p_key, p_months) — 로그인 없는 TV 가 부르는 RPC(다른 signage_* 와 같은 문: _signage_gate).
 --     내보내는 것 = 숙소 줄마다 **갈 수 있는 출발일**(날짜 · 박 수 · 가능 인원, 가까운 순 6개)뿐이다. 팀·이름·금액은 없고,
 --     인원은 8명에서 끊는다(plus=true 면 「8명 이상」) — 보유 객실 규모가 그대로 드러나지 않게.
---       출발 패턴 = 일별 체류 현황(occupancy.html STAY_PAT)과 같다: 3박 = 목요일 출발 · 4박 = 일요일 출발 · 7박 = 쿠주만 일요일 출발.
+--       출발 패턴 = 2027 예약 등록 자료의 주력 상품(2026-12-09 집계, Min 「7박은 야마나미도 넣어 · 등록 데이터로 주력 상품을 확인해」):
+--         3박 = 목요일 출발 · 4박 = 일요일 출발 · 7박 = 야마나미 호텔동은 수요일 출발, 그 밖의 숙소·구역은 목요일 출발.
 --       가능 인원 = 그 체류의 모든 밤 가운데 가장 적은 잔여 객실 × 한 방 인원(소보 테라스 4 · 아소 프레스티지 8 · 그 밖 2).
 --       하룻밤이라도 잔여가 없거나 운영이 없는 밤(묵는 예약이 어느 숙소에도 없다 = 휴장기)이 끼면 그 출발일은 내보내지 않는다.
 --     잔여 = 활성 객실 − (배정됐거나 폐쇄된 객실) − 아직 방을 못 받은 인원의 필요실(예약별 2인 1실 올림)
@@ -89,12 +90,12 @@ free as (   -- 숙소 줄 × 밤 잔여 객실(운영 없는 밤 = 0)
     left join busy on busy.grp = cap.grp and busy.d = d.d
     left join una  on una.grp  = cap.grp and una.d  = d.d
 ),
-pat(n, dow, only_grp) as (values (3, 4, null), (4, 0, null), (7, 0, '쿠주힐즈')),   -- 3박 목 · 4박 일 · 7박 일(쿠주만)
+pat(n, dow, only_grp, not_grp) as (values (3, 4, null, null), (4, 0, null, null), (7, 3, 'hotel', null), (7, 4, null, 'hotel')),   -- 3박 목 · 4박 일 · 7박 = 호텔동 수 / 그 밖 목
 dep as (   -- 출발일 후보마다 체류 밤 전체의 최소 잔여
   select f.grp, f.per, f.d, p.n as nights,
          (select min(x.n) from free x where x.grp = f.grp and x.d >= f.d and x.d < f.d + p.n) as minfree,
          (select count(*) from free x where x.grp = f.grp and x.d >= f.d and x.d < f.d + p.n) as have
-    from free f join pat p on extract(dow from f.d)::int = p.dow and (p.only_grp is null or p.only_grp = f.grp)
+    from free f join pat p on extract(dow from f.d)::int = p.dow and (p.only_grp is null or p.only_grp = f.grp) and (p.not_grp is null or p.not_grp <> f.grp)
    where f.d <= (select last_dep from lim) and f.d >= (select today + 7 from t)   -- 출발까지 7일은 있어야 예약을 받을 수 있다
 ),
 ok as (
