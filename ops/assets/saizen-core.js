@@ -1111,7 +1111,7 @@
     var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; };
     var from = String(o.from || '').slice(0, 10), to = String(o.to || '').slice(0, 10);
     var n = nightsBetween(from, to);
-    var empty = { ok: false, complete: false, missing: [], nights: 0, rounds: 0, twin: 0, single: 0, triple: 0, golf: 0, guide: 0, guideDays: { arr: 0, day: 0, noround: 0, dep: 0 }, persons: 0, pax: num(o.pax), total: 0, roomsMatch: true };
+    var empty = { ok: false, complete: false, missing: [], nights: 0, rounds: 0, twin: 0, single: 0, triple: 0, golf: 0, guide: 0, guideDays: { arr: 0, day: 0, noround: 0, dep: 0 }, short: 0, shortPax: 0, shortUnknown: false, twoPer: 0, twoPersons: 0, twoTotal: 0, persons: 0, pax: num(o.pax), total: 0, roomsMatch: true };
     if (!(n > 0)) return empty;
     var nights = []; for (var i = 0; i < n; i++) { var d = parseLocalDate(from); d.setDate(d.getDate() + i); nights.push(fmtDate(d)); }
     var golfs = Array.isArray(o.golf) ? o.golf.filter(function (g) { return g && g.date; }).map(function (g) { return { date: String(g.date).slice(0, 10), courseId: g.courseId == null ? null : g.courseId }; })
@@ -1147,10 +1147,19 @@
       guide += num(partnerPrice(rows, 'guide', gref, gds, gk === 'dep' ? [['dep']] : (gk === 'day' ? [['day']] : [[gk], ['day']])));
     }
     var adj = num(o.adj);
-    var pp = { twin: hotelOf('twin') + golf + guide + adj, single: hotelOf('single') + golf + guide + adj, triple: hotelOf('triple') + golf + guide + adj };
+    //  가산 두 가지(Min 2026-12-10 — LGC 요금표) — 요금은 인솔 줄의 칸(short3·short2·two_wk·two_hi, 상품 줄 > 공통 줄). 칸이 비면 0 = 종전과 같다.
+    //    인원 미달: 출발 인원(shortPax — 묶음이면 묶음 전체, 없으면 pax)이 3명 short3 · 2명 short2 를 **1인·1박마다**. 4명 이상 0. 1명은 규칙이 없어 더하지 않고 shortUnknown 만.
+    //    2인 1조: 2명인 조에 든 사람 수(twoSome)만큼, **라운드마다** 평일(금 포함) two_wk · 토·일·공휴일 two_hi. 사람마다 달라 1인 요금에 섞지 않고 팀 합계에 따로 더한다(twoTotal).
+    var spx = (o.shortPax == null || o.shortPax === '') ? pax : num(o.shortPax), skey = spx === 3 ? 'short3' : (spx === 2 ? 'short2' : ''), short = 0;
+    if (skey) nights.forEach(function (ds) { short += num(partnerPrice(rows, 'guide', gref, ds, [[skey]])); });
+    var twoN = Math.max(0, Math.floor(num(o.twoSome))), twoPer = 0;
+    if (twoN) golfs.forEach(function (g) { twoPer += num(partnerPrice(rows, 'guide', gref, g.date, [[partnerGolfType(g.date) === 'wk' ? 'two_wk' : 'two_hi']])); });
+    var twoTotal = twoPer * twoN;
+    var pp = { twin: hotelOf('twin') + golf + guide + adj + short, single: hotelOf('single') + golf + guide + adj + short, triple: hotelOf('triple') + golf + guide + adj + short };
     var persons = tw * 2 + sg + tr * 3;
     return { ok: true, complete: missing.length === 0, missing: missing, nights: n, rounds: golfs.length, twin: pp.twin, single: pp.single, triple: pp.triple, golf: golf, guide: guide,
-      guideDays: gdays, persons: persons, pax: pax, total: pp.twin * tw * 2 + pp.single * sg + pp.triple * tr * 3, roomsMatch: !pax || persons === pax };
+      guideDays: gdays, short: short, shortPax: spx, shortUnknown: spx === 1 && nights.some(function (ds) { return partnerPrice(rows, 'guide', gref, ds, [['short2'], ['short3']]) != null; }), twoPer: twoPer, twoPersons: twoPer ? twoN : 0, twoTotal: twoTotal,
+      persons: persons, pax: pax, total: pp.twin * tw * 2 + pp.single * sg + pp.triple * tr * 3 + twoTotal, roomsMatch: !pax || persons === pax };
   }
 
   // ── 재고 1단계(SQL 196, Min 2026-11-26 「재고 관리를 모두 수기 입력 할 순 없으니까」) ───────────

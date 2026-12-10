@@ -669,3 +669,34 @@ test('partnerQuote — 인솔 = 날마다: 입국일 arr · 귀국일 dep · 라
   const dflt = C.partnerQuote({ from: '2026-11-09', to: '2026-11-13', hotelId: 7, twin: 1, pax: 2 }, base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 5, noround: 1 } }]));
   assert.equal(dflt.guide, 5 * 4); assert.equal(dflt.guideDays.noround, 0);
 });
+
+test('partnerQuote — 인원 미달 가산(3명·2명, 1인·1박) · 2인 1조 할증(2명 조만, 라운드마다 평일/토·일·공휴일) — 가상 요금', () => {
+  const R = [
+    { id: 1, kind: 'hotel', ref_id: null, prices: { twin: { mt: 10, fri: 10, sat: 10, sun: 10 }, single: { mt: 20, fri: 20, sat: 20, sun: 20 } } },
+    { id: 2, kind: 'golf', ref_id: null, prices: { mt: 5, fri: 5, sat: 5, sun: 5 } },
+    { id: 3, kind: 'guide', ref_id: null, prices: { day: 1, short3: 30, short2: 50, two_wk: 7, two_hi: 9 } },
+  ];
+  // 2027-02-05(금)~02-08(월) 3박 · 라운드 금·토·일
+  const G = ['2027-02-05', '2027-02-06', '2027-02-07'];
+  const base = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 2, pax: 4, golfDates: G }, R);
+  assert.equal(base.short, 0); assert.equal(base.twoTotal, 0);
+  assert.equal(base.twin, 30 + 15 + 3); assert.equal(base.total, 48 * 4);
+  // 3명 = 1인·1박 30 → 1인 +90
+  const q3 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 1, single: 1, pax: 3, golfDates: G }, R);
+  assert.equal(q3.short, 90); assert.equal(q3.shortPax, 3); assert.equal(q3.twin, 48 + 90); assert.equal(q3.twoTotal, 0);
+  // 2명 = 미달 1인·1박 50 + 2인 1조(금 7 · 토 9 · 일 9 = 1인 25 × 2명)
+  const q2 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 1, pax: 2, golfDates: G, twoSome: 2 }, R);
+  assert.equal(q2.short, 150); assert.equal(q2.twoPer, 25); assert.equal(q2.twoPersons, 2); assert.equal(q2.twoTotal, 50);
+  assert.equal(q2.twin, 48 + 150); assert.equal(q2.total, (48 + 150) * 2 + 50);
+  // 묶음 전체 인원(shortPax)이 4명 이상이면 미달 아님 · 5명을 3·2 로 두면 2명분만 할증
+  const q5 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 1, pax: 2, shortPax: 6, golfDates: G, twoSome: 0 }, R);
+  assert.equal(q5.short, 0); assert.equal(q5.total, 48 * 2);
+  const q32 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 2, single: 1, pax: 5, golfDates: G, twoSome: 2 }, R);
+  assert.equal(q32.short, 0); assert.equal(q32.twoTotal, 50);
+  // 1명 = 규칙 없음 → 가산하지 않고 표시만
+  const q1 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', single: 1, pax: 1, golfDates: G }, R);
+  assert.equal(q1.short, 0); assert.equal(q1.shortUnknown, true);
+  // 요금 칸이 없으면 종전과 같다
+  const old = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 1, pax: 2, golfDates: G, twoSome: 2 }, R.map(r => r.kind === 'guide' ? { ...r, prices: { day: 1 } } : r));
+  assert.equal(old.short, 0); assert.equal(old.twoTotal, 0); assert.equal(old.total, 48 * 2);
+});
