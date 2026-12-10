@@ -1111,7 +1111,7 @@
     var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; };
     var from = String(o.from || '').slice(0, 10), to = String(o.to || '').slice(0, 10);
     var n = nightsBetween(from, to);
-    var empty = { ok: false, complete: false, missing: [], nights: 0, rounds: 0, twin: 0, single: 0, triple: 0, golf: 0, guide: 0, guideDays: { arr: 0, day: 0, noround: 0, dep: 0 }, short: 0, shortPax: 0, shortUnknown: false, twoPer: 0, twoPersons: 0, twoTotal: 0, persons: 0, pax: num(o.pax), total: 0, roomsMatch: true };
+    var empty = { ok: false, complete: false, missing: [], nights: 0, rounds: 0, twin: 0, single: 0, triple: 0, golf: 0, guide: 0, guideDays: { arr: 0, day: 0, noround: 0, dep: 0 }, short: 0, shortPax: 0, shortUnknown: false, twoPer: 0, twoPersons: 0, twoTotal: 0, fuk: 0, fukLegs: 0, vans: 0, vanDays: 0, persons: 0, pax: num(o.pax), total: 0, roomsMatch: true };
     if (!(n > 0)) return empty;
     var nights = []; for (var i = 0; i < n; i++) { var d = parseLocalDate(from); d.setDate(d.getDate() + i); nights.push(fmtDate(d)); }
     var golfs = Array.isArray(o.golf) ? o.golf.filter(function (g) { return g && g.date; }).map(function (g) { return { date: String(g.date).slice(0, 10), courseId: g.courseId == null ? null : g.courseId }; })
@@ -1139,13 +1139,23 @@
     //    첫날 arr · 마지막 날 dep · 그 사이 라운딩 없는 날 noround · 그 밖 day. 빈 칸: arr·noround = 같은 줄의 day(줄 단위) · dep = 없으면 0(종전 「귀국일 요금 없음」).
     //    → day 만 적힌 줄은 종전과 같은 금액(밤마다 1일분).
     var rdays = {}; golfs.forEach(function (g) { rdays[g.date] = 1; });
-    var guide = 0, gdays = { arr: 0, day: 0, noround: 0, dep: 0 };
+    var guide = 0, gdays = { arr: 0, day: 0, noround: 0, dep: 0 }, vanDays = 0;
+    //  차량 대수 = 출발 인원(묶음이면 묶음 전체) ÷ 1대 정원(van_cap 칸, 없으면 8) 올림
+    var vpax = (o.shortPax == null || o.shortPax === '') ? pax : num(o.shortPax);
+    var vansOn = function (ds) { var cap = num(partnerPrice(rows, 'guide', gref, ds, [['van_cap']])) || 8; return Math.max(1, Math.ceil(vpax / cap)); };
     for (var gi = 0; gi <= n; gi++) {
       var gd = parseLocalDate(from); gd.setDate(gd.getDate() + gi); var gds = fmtDate(gd);
       var gk = gi === 0 ? 'arr' : (gi === n ? 'dep' : (rdays[gds] ? 'day' : 'noround'));
       gdays[gk]++;
-      guide += num(partnerPrice(rows, 'guide', gref, gds, gk === 'dep' ? [['dep']] : (gk === 'day' ? [['day']] : [[gk], ['day']])));
+      //  5~8인 차량(Min 2026-12-10): 출발 인원이 5명 이상이고 그날 줄에 van58(1대 요금)이 있으면, 라운딩하는 날(귀국일 제외)의 1인 요금 = 1대 요금 × 대수 ÷ 인원.
+      var v58 = (vpax >= 5 && gk !== 'dep' && rdays[gds]) ? partnerPrice(rows, 'guide', gref, gds, [['van58']]) : null;
+      if (v58 != null) { guide += Math.round(v58 * vansOn(gds) / vpax); vanDays++; }
+      else guide += num(partnerPrice(rows, 'guide', gref, gds, gk === 'dep' ? [['dep']] : (gk === 'day' ? [['day']] : [[gk], ['day']])));
     }
+    //  후쿠오카 송영(입국·귀국 각각 fukLegs 0~2): 1대 요금(van_fuk) × 대수 ÷ 인원을 1인 요금에 더한다. 입국 쪽은 도착일, 귀국 쪽은 귀국일의 줄.
+    var fukDays = (o.fukIn != null || o.fukOut != null) ? [o.fukIn ? from : '', o.fukOut ? to : ''].filter(Boolean) : [from, to].slice(0, Math.max(0, Math.min(2, Math.floor(num(o.fukLegs)))));
+    var fukLegs = fukDays.length, fuk = 0;
+    if (vpax > 0) fukDays.forEach(function (ds) { fuk += Math.round(num(partnerPrice(rows, 'guide', gref, ds, [['van_fuk']])) * vansOn(ds) / vpax); });
     var adj = num(o.adj);
     //  가산 두 가지(Min 2026-12-10 — LGC 요금표) — 요금은 인솔 줄의 칸(short3·short2·two_wk·two_hi, 상품 줄 > 공통 줄). 칸이 비면 0 = 종전과 같다.
     //    인원 미달: 출발 인원(shortPax — 묶음이면 묶음 전체, 없으면 pax)이 3명 short3 · 2명 short2 를 **1인·1박마다**. 4명 이상 0. 1명은 규칙이 없어 더하지 않고 shortUnknown 만.
@@ -1155,10 +1165,10 @@
     var twoN = Math.max(0, Math.floor(num(o.twoSome))), twoPer = 0;
     if (twoN) golfs.forEach(function (g) { twoPer += num(partnerPrice(rows, 'guide', gref, g.date, [[partnerGolfType(g.date) === 'wk' ? 'two_wk' : 'two_hi']])); });
     var twoTotal = twoPer * twoN;
-    var pp = { twin: hotelOf('twin') + golf + guide + adj + short, single: hotelOf('single') + golf + guide + adj + short, triple: hotelOf('triple') + golf + guide + adj + short };
+    var pp = { twin: hotelOf('twin') + golf + guide + adj + short + fuk, single: hotelOf('single') + golf + guide + adj + short + fuk, triple: hotelOf('triple') + golf + guide + adj + short + fuk };
     var persons = tw * 2 + sg + tr * 3;
     return { ok: true, complete: missing.length === 0, missing: missing, nights: n, rounds: golfs.length, twin: pp.twin, single: pp.single, triple: pp.triple, golf: golf, guide: guide,
-      guideDays: gdays, short: short, shortPax: spx, shortUnknown: spx === 1 && nights.some(function (ds) { return partnerPrice(rows, 'guide', gref, ds, [['short2'], ['short3']]) != null; }), twoPer: twoPer, twoPersons: twoPer ? twoN : 0, twoTotal: twoTotal,
+      guideDays: gdays, short: short, shortPax: spx, shortUnknown: spx === 1 && nights.some(function (ds) { return partnerPrice(rows, 'guide', gref, ds, [['short2'], ['short3']]) != null; }), twoPer: twoPer, twoPersons: twoPer ? twoN : 0, twoTotal: twoTotal, fuk: fuk, fukLegs: fuk ? fukLegs : 0, vans: vpax > 0 ? vansOn(from) : 0, vanDays: vanDays,
       persons: persons, pax: pax, total: pp.twin * tw * 2 + pp.single * sg + pp.triple * tr * 3 + twoTotal, roomsMatch: !pax || persons === pax };
   }
 
