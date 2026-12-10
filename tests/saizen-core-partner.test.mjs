@@ -701,7 +701,7 @@ test('partnerQuote — 인원 미달 가산(3명·2명, 1인·1박) · 2인 1조
   assert.equal(old.short, 0); assert.equal(old.twoTotal, 0); assert.equal(old.total, 48 * 2);
 });
 
-test('partnerQuote — 후쿠오카 송영(1대 요금 × 대수 ÷ 인원, 입국·귀국 각각) · 5~8인 차량(라운딩 날 1대 요금 ÷ 인원, 9명부터 대수만큼) — 가상 요금', () => {
+test('partnerQuote — 후쿠오카 송영(1대 요금 × 대수 ÷ 인원, 입국·귀국 각각 · 9명부터 2대) — 가상 요금', () => {
   const base = [
     { id: 1, kind: 'hotel', ref_id: null, prices: { twin: { mt: 10, fri: 10, sat: 10, sun: 10 } } },
     { id: 2, kind: 'golf', ref_id: null, prices: { mt: 5, fri: 5, sat: 5, sun: 5 } },
@@ -718,18 +718,4 @@ test('partnerQuote — 후쿠오카 송영(1대 요금 × 대수 ÷ 인원, 입�
   // 10명 = 2대 → 100×2/10 = 20 · 나누어떨어지지 않으면 원 단위 반올림(3명 = 33)
   assert.equal(C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 5, pax: 10, golfDates: G, fukLegs: 1 }, R).fuk, 20);
   assert.equal(C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 1, single: 1, pax: 3, golfDates: G, fukLegs: 1 }, R).fuk, 33);
-  // 5~8인 차량: 칸이 없으면 종전(1인 day) · 있으면 라운딩 날은 van58 ÷ 인원(6명 = 30/6 = 5), 귀국일은 dep 그대로
-  const V = base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 4, dep: 2, van58: 30 } }]);
-  const v4 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 2, pax: 4, golfDates: G }, V);
-  assert.equal(v4.guide, 14); assert.equal(v4.vanDays, 0);
-  const v6 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 3, pax: 6, golfDates: G }, V);
-  assert.equal(v6.guide, 5 * 3 + 2); assert.equal(v6.vanDays, 3);
-  const v12 = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 6, pax: 12, golfDates: G }, V);   // 2대 = 60/12 = 5
-  assert.equal(v12.guide, 5 * 3 + 2); assert.equal(v12.vans, 2);
-  // 라운딩 없는 날은 차량 요금이 아니라 그날 칸(noround → day)
-  const vn = C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 3, pax: 6, golfDates: ['2027-02-05', '2027-02-07'] }, V);
-  assert.equal(vn.guide, 5 + 4 + 5 + 2);
-  // 1대 정원 칸(van_cap)을 적으면 그 정원으로 대수를 센다(10명·정원 10 = 1대)
-  const VC = base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 4, van_fuk: 100, van_cap: 10 } }]);
-  assert.equal(C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 5, pax: 10, golfDates: G, fukLegs: 1 }, VC).fuk, 10);
 });
