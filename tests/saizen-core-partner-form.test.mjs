@@ -95,6 +95,15 @@ test('partnerFormParse(2판) — 인원 칸: 명단 수와 다르면 알리고 �
   assert.ok(!C.partnerFormParse(base()).warns.includes('paxMismatch'));
 });
 
+test('partnerFormParse(2판) — 골프 줄의 첫 티업 시각(G 칸): 날짜별로 읽고, 비우면 빈 값, 비고의 「티오프(라운드 순)」에도 들어간다', () => {
+  const r = C.partnerFormParse(Object.assign(base(), { G19: T(11, 4), G21: '9:38' }));
+  assert.deepEqual(r.golf.map(g => [g.date, g.tee]), [['2027-03-07', '11:04'], ['2027-03-08', ''], ['2027-03-09', '09:38']]);
+  assert.ok(r.remark.includes('티오프(라운드 순): 11:04 · – · 09:38'));
+  assert.deepEqual(C.partnerFormParse(base()).golf.map(g => g.tee), ['', '', '']);
+  const c = base(); c.C22 = ''; c.G22 = T(8, 15);                                  /* 라운딩 칸이 비어도 시각을 적은 날은 라운딩으로 본다 */
+  assert.equal(C.partnerFormParse(c).golf.length, 4);
+});
+
 test('partnerFormParse — 이 양식이 아닌 파일 · 옛 1판 파일은 읽지 않는다', () => {
   assert.deepEqual(C.partnerFormParse({ A1: '견적서' }).errors, ['notForm']);
   assert.deepEqual(C.partnerFormParse({ N1: 'SZFORM:1', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어' }).errors, ['notForm']);
