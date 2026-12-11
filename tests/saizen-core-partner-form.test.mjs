@@ -65,6 +65,17 @@ test('partnerFormParse(2판) — 더블·트리플 · 구분(변경/취소) · �
   assert.ok(C.partnerFormParse(Object.assign(base(), { H14: 9, L14: 5 })).warns.includes('roomMismatch'));
 });
 
+test('partnerFormParse(2판) — 트윈 칸: 적은 수가 인원과 맞으면 그대로, 안 맞으면 알리고 인원으로 계산, 비우면 계산', () => {
+  let r = C.partnerFormParse(Object.assign(base(), { F14: 1 }));                    // 3명 = 트윈 1 + 싱글 1
+  assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(!r.warns.includes('roomMismatch'));
+  r = C.partnerFormParse(Object.assign(base(), { F14: 3 }));                        // 3명인데 트윈 3
+  assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(r.warns.includes('roomMismatch'));
+  r = C.partnerFormParse(Object.assign(base(), { F14: 0 }));                        // 0 은 「안 적음」과 같다(양식 기본값)
+  assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(!r.warns.includes('roomMismatch'));
+  r = C.partnerFormParse(Object.assign(base(), { F14: 1, H14: 0 }));                // 트윈 1뿐인데 3명 — 남는 1명
+  assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(r.warns.includes('roomMismatch'));
+});
+
 test('partnerFormParse — 이 양식이 아닌 파일 · 옛 1판 파일은 읽지 않는다', () => {
   assert.deepEqual(C.partnerFormParse({ A1: '견적서' }).errors, ['notForm']);
   assert.deepEqual(C.partnerFormParse({ N1: 'SZFORM:1', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어' }).errors, ['notForm']);

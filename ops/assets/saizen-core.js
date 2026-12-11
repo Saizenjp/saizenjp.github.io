@@ -529,7 +529,7 @@
   //  호텔·객실·골프장은 수배 화면의 「비고 자동 채움」이 읽는 글(remark)로 만들어 넘긴다 — 엠클릭 팀과 같은 길로 채워진다.
   //  2판(Min 「눈에 딱 들어오지 않는다 … 아예 바꾸자. 아직 사용 전」): 금액 계산·현지 기입 칸·변경내역을 없애고, 대표 연락처·픽업 피켓·희망 골프장(목록)·희망 티업을 넣었다. 1판 파일은 읽지 않는다.
   var PF = { marker: 'N1', agency: 'B5', staff: 'F5', contact: 'I5', dep: 'B6', arr: 'F6', kind: 'L6', product: 'B7', priceNote: 'L7', repTel: 'B8', picket: 'F8',
-    fin: 11, fout: 12, hotelWish: 'B14', single: 'H14', dbl: 'J14', triple: 'L14', hotelNote: 'B15', golfWish: 'B17', teeWish: 'I17',
+    fin: 11, fout: 12, hotelWish: 'B14', twin: 'F14', single: 'H14', dbl: 'J14', triple: 'L14', hotelNote: 'B15', golfWish: 'B17', teeWish: 'I17',
     golf0: 19, golfN: 8, mem0: 29, memN: 24, request: 'A54' };
   var PF_PORT = { ICN: '인천', PUS: '김해', GMP: '김포', TAE: '대구', CJJ: '청주', KMJ: '구마모토', FUK: '후쿠오카' };
   function _pfStr(v) { return v == null ? '' : (v instanceof Date ? '' : String(v)).replace(/ /g, ' ').trim(); }
@@ -608,12 +608,14 @@
     var pc = (out.fin.from.match(/^[A-Za-z]{3}/) || [''])[0].toUpperCase();
     out.origin = PF_PORT[pc] || out.fin.from.replace(/^[A-Za-z]{3}\s*/, '');
     out.airline = (out.fin.flight.match(/^[A-Z0-9]{2}(?=\d)/) || [''])[0];
-    // 객실 — 싱글·더블·트리플은 적은 값, 트윈은 인원에서
+    // 객실 — 싱글·더블·트리플은 적은 값, 트윈은 인원에서. 트윈 칸에 적은 수(1 이상)가 그 계산과 다르면 알린다(0·빈칸 = 안 적음)
     var asked = _pfInt(cells[PF.single]);
     out.single = Math.min(asked, out.pax); out.triple = _pfInt(cells[PF.triple]); out.dbl = _pfInt(cells[PF.dbl]);
     var rest = out.pax - out.single - out.triple * 3 - out.dbl * 2;
     if (rest < 0) { out.warns.push('roomMismatch'); rest = Math.max(0, out.pax - out.single); out.triple = 0; out.dbl = 0; }
     out.twin = Math.floor(rest / 2); if (rest % 2) out.single += 1;
+    var twAsk = _pfInt(cells[PF.twin]);
+    if (twAsk > 0 && (twAsk !== out.twin || rest % 2) && out.warns.indexOf('roomMismatch') < 0) out.warns.push('roomMismatch');
     out.hotelWish = _pfStr(cells[PF.hotelWish]); out.hotelFix = ''; out.hotelNote = _pfStr(cells[PF.hotelNote]);
     var hotel = out.hotelWish; if (/동급|현지\s*지정|同等|現地指定/.test(hotel)) hotel = '';
     out.hotel = hotel;
