@@ -635,11 +635,11 @@
     var golf = [];
     for (i = 0; i < PF.golfN && out.dep; i++) {
       r = PF.golf0 + i; var ds = isoShift(out.dep, i); if (out.arr && ds > out.arr) break;
-      var rd = _pfStr(cells['C' + r]), cw = _pfStr(cells['D' + r]);
-      var on = /^[○◯oO0〇]$/.test(rd) || (!/^[–\-−ー—xX×]?$/.test(rd)) || (!rd && cw);
+      var rd = _pfStr(cells['C' + r]), cw = _pfStr(cells['D' + r]), tee = _pfTime(cells['G' + r]) || '';
+      var on = /^[○◯oO0〇]$/.test(rd) || (!/^[–\-−ー—xX×]?$/.test(rd)) || (!rd && (cw || tee));
       if (!on) continue;
       var course = cw; if (/현지\s*지정|現地指定|3\s*색|3\s*色/.test(course)) course = '';
-      golf.push({ date: ds, course: course, hole: 18, tee: '', wish: cw, fixed: false, note: _pfStr(cells['H' + r]) });
+      golf.push({ date: ds, course: course, hole: 18, tee: tee, wish: cw, fixed: false, note: _pfStr(cells['H' + r]) });
     }
     out.golf = golf;
     out.golfWish = _pfStr(cells[PF.golfWish]); out.teeWish = _pfStr(cells[PF.teeWish]);
