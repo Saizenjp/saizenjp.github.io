@@ -706,7 +706,11 @@ test('roomNoLabel: 방 번호 표시 — 저장값은 옛 글자, 화면은 호 
   assert.equal(f('돔 1호', 'ko'), 'DOME 1');
   assert.equal(f('쿠주 10호', 'ja'), 'KUJU 10');
   assert.equal(f('소보 2', 'ko'), 'HINOKI 2');         // 「호」를 뗀 값이 와도
-  assert.equal(f('1503호', 'ko'), '1503호');           // 호텔동은 그대로
+  assert.equal(f('1503호', 'ko'), '1503호');           // 호텔동 — 한국어는 그대로
+  assert.equal(f('1503호', 'ja'), '1503号');           // 일본어 화면(Min 2026-12-11)
+  assert.equal(f('1503호', 'en'), '1503');
+  assert.equal(f('1503호'), '1503호');                 // 언어를 안 넘기면 저장값(손님용 한국어 인쇄물)
+  assert.equal(f('201호', 'ja'), '201号');
   assert.equal(f('合歓', 'ja'), '合歓');
   assert.equal(f(null, 'ko'), '');
   assert.equal(f('소보 3호'), 'HINOKI 3');

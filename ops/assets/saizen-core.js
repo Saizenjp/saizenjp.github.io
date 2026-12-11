@@ -104,7 +104,7 @@
   // 방 번호(room_inventory.room_no · rooms.room_no) 화면 표시명 — 저장값은 옛 글자 그대로 두고 표시만 바꾼다(Min 2026-12-09).
   //   별채·별동은 「호」 없는 영문 표기로 통일한다 — 키 라벨과 같은 글자, 언어를 타지 않는다(Min 「dome1 hinoki 1~4 이런 식으로 호를 빼고」):
   //   소보 1~4호 → HINOKI 1~4 · 소보 5호 → SOBO TERRACE(한 동뿐) · 아소별장 → ASO PRESTIGE(한 동뿐) · 돔 N호 → DOME N · 쿠주 N호 → KUJU N.
-  //   그 밖(호텔동 1503호 · 시즈노야도 방 이름)은 그대로 돌려준다. lang 은 호출 모양을 맞추려고 받을 뿐 쓰지 않는다.
+  //   호텔동 「1503호」는 lang 이 ja·en 일 때만 그 언어 표기(1503号 · 1503), 그 밖(시즈노야도 방 이름 등)은 그대로 돌려준다.
   //   ⚠ 배정·필터·자동배정 규칙(5호 판정)은 저장값을 본다 — 여기 결과를 키로 쓰지 않는다.
   function roomNoLabel(no, lang) {
     var s = no == null ? '' : String(no).trim();
@@ -115,6 +115,10 @@
     if (m) return 'DOME ' + m[1];
     m = s.match(/^쿠주\s*(\d+)\s*호?$/);
     if (m) return 'KUJU ' + m[1];
+    //  호텔동·간지호텔의 「1503호」 — 언어를 넘기면 그 언어로(Min 2026-12-11 「일본어 화면에 남은 한국어 표기 정리」): ja 1503号 · en 1503. 언어를 안 넘기면 저장값 그대로(손님용 한국어 인쇄물 보호).
+    m = s.match(/^(\d{2,5})\s*호$/);
+    if (m && lang === 'ja') return m[1] + '号';
+    if (m && lang === 'en') return m[1];
     return s;
   }
 
