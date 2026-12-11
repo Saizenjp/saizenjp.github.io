@@ -528,7 +528,7 @@
   //  수식 결과가 저장되지 않은 파일(다른 프로그램으로 저장)에서도 같은 값이 나오게.
   //  호텔·객실·골프장은 수배 화면의 「비고 자동 채움」이 읽는 글(remark)로 만들어 넘긴다 — 엠클릭 팀과 같은 길로 채워진다.
   //  2판(Min 「눈에 딱 들어오지 않는다 … 아예 바꾸자. 아직 사용 전」): 금액 계산·현지 기입 칸·변경내역을 없애고, 대표 연락처·픽업 피켓·희망 골프장(목록)·희망 티업을 넣었다. 1판 파일은 읽지 않는다.
-  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', contact: 'I5', dep: 'B6', arr: 'F6', kind: 'L6', product: 'B7', priceNote: 'L7', repTel: 'B8', picket: 'F8',
+  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', contact: 'I5', dep: 'B6', arr: 'F6', kind: 'L6', product: 'B7', rep: 'F7', pax: 'I7', priceNote: 'L7', repTel: 'B8', picket: 'F8',
     fin: 11, fout: 12, hotelWish: 'B14', twin: 'F14', single: 'H14', dbl: 'J14', triple: 'L14', hotelNote: 'B15', golfWish: 'B17', teeWish: 'I17',
     golf0: 19, golfN: 8, mem0: 29, memN: 24, request: 'A54' };
   var PF_PORT = { ICN: '인천', PUS: '김해', GMP: '김포', TAE: '대구', CJJ: '청주', KMJ: '구마모토', FUK: '후쿠오카' };
@@ -599,6 +599,16 @@
         name_en_last: (sp > 0 ? en.slice(0, sp) : en).toUpperCase(), name_en_first: (sp > 0 ? en.slice(sp + 1) : '').toUpperCase(),
         gender: g, birth: birth, passport_no: _pfStr(cells['G' + r]).toUpperCase().replace(/\s+/g, ''), passport_exp: _pfDate(cells['H' + r]),
         passport_country: 'KOR', room: _pfStr(cells['I' + r]), grp: _pfStr(cells['J' + r]), note: _pfStr(cells['K' + r]) });
+    }
+    /* 인원 칸에 적은 수가 명단 수와 다르면 알린다(등록은 명단 기준) */
+    var paxAsk = Number((String(cells[PF.pax] == null ? '' : cells[PF.pax]).match(/\d+/) || [0])[0]);
+    if (paxAsk > 0 && ms.length && paxAsk !== ms.length) out.warns.push('paxMismatch');
+    /* 대표자 칸에 적은 이름이 명단에 있으면 그 사람을 맨 앞으로(등록은 첫 줄 = 대표). 명단에 없으면 알리고 첫 줄 그대로 */
+    var repAsk = _pfStr(cells[PF.rep]).replace(/\s+/g, '');
+    if (repAsk && ms.length) {
+      var ri = -1; for (var q = 0; q < ms.length; q++) if (String(ms[q].name_kr || '').replace(/\s+/g, '') === repAsk) { ri = q; break; }
+      if (ri > 0) { ms.unshift(ms.splice(ri, 1)[0]); for (q = 0; q < ms.length; q++) { ms[q].seq_in_team = q + 1; ms[q].is_rep = q === 0; } }
+      else if (ri < 0) out.warns.push('repNotInList');
     }
     out.members = ms; out.pax = ms.length; out.rep = ms.length ? (ms[0].name_kr || ms[0].name_en) : '';
     if (!ms.length) out.errors.push('noMembers'); else if (gaps) out.warns.push('memberGaps');

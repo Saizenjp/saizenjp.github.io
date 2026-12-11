@@ -76,6 +76,25 @@ test('partnerFormParse(2판) — 트윈 칸: 적은 수가 인원과 맞으면 �
   assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(r.warns.includes('roomMismatch'));
 });
 
+test('partnerFormParse(2판) — 대표자 칸: 명단에 있는 이름이면 그 사람을 맨 앞(대표)으로, 없으면 알리고 첫 줄이 대표, 비우면 첫 줄', () => {
+  let r = C.partnerFormParse(Object.assign(base(), { F7: '이 다라' }));
+  assert.equal(r.rep, '이다라'); assert.deepEqual(r.members.map(m => m.name_kr), ['이다라', '홍길동', '김가나']);
+  assert.deepEqual(r.members.map(m => [m.seq_in_team, m.is_rep]), [[1, true], [2, false], [3, false]]); assert.ok(!r.warns.includes('repNotInList'));
+  r = C.partnerFormParse(Object.assign(base(), { F7: '박마바' }));
+  assert.equal(r.rep, '홍길동'); assert.ok(r.warns.includes('repNotInList')); assert.equal(r.members[0].name_kr, '홍길동');
+  r = C.partnerFormParse(Object.assign(base(), { F7: '홍길동' }));
+  assert.equal(r.rep, '홍길동'); assert.ok(!r.warns.includes('repNotInList'));
+  assert.equal(C.partnerFormParse(base()).rep, '홍길동');
+});
+
+test('partnerFormParse(2판) — 인원 칸: 명단 수와 다르면 알리고 명단 기준, 같거나 비우면 조용히', () => {
+  let r = C.partnerFormParse(Object.assign(base(), { I7: 4 }));
+  assert.equal(r.pax, 3); assert.ok(r.warns.includes('paxMismatch'));
+  assert.ok(!C.partnerFormParse(Object.assign(base(), { I7: 3 })).warns.includes('paxMismatch'));
+  assert.ok(!C.partnerFormParse(Object.assign(base(), { I7: '3명' })).warns.includes('paxMismatch'));
+  assert.ok(!C.partnerFormParse(base()).warns.includes('paxMismatch'));
+});
+
 test('partnerFormParse — 이 양식이 아닌 파일 · 옛 1판 파일은 읽지 않는다', () => {
   assert.deepEqual(C.partnerFormParse({ A1: '견적서' }).errors, ['notForm']);
   assert.deepEqual(C.partnerFormParse({ N1: 'SZFORM:1', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어' }).errors, ['notForm']);
