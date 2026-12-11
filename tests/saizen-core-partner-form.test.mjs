@@ -1,5 +1,5 @@
-// 통합 수배서(엑셀 양식 SZFORM:2) · LGC 정리 시트 → 수배 원장 등록값
-//  (Min 2026-12-09 「수배 화면에서 이 파일 올리면 등록되는 기능」 · 2026-12-11 양식 2판 + 「LGC 시트 그대로 올리는 기능」)
+// 통합 수배서(엑셀 양식 SZFORM:3) · LGC 정리 시트 → 수배 원장 등록값
+//  (Min 2026-12-09 「수배 화면에서 이 파일 올리면 등록되는 기능」 · 2026-12-11 양식 2판 → 3판(LGC 시트에 없는 칸 삭제) + 「LGC 시트 그대로 올리는 기능」)
 //  표본의 이름·여행사는 지어낸 것이다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,21 +11,20 @@ const XL = (iso) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(1899, 
 const T = (h, m) => (h * 60 + m) / 1440;
 function base() {
   return {
-    N1: 'SZFORM:2', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어', F5: '홍담당', I5: '02-000-0000', L6: '신규',
-    B6: XL('2027-03-07'), F6: XL('2027-03-10'), B7: '구마모토 시내 호텔 + 골프', L7: '129만원', B8: '010-0000-0000', F8: '홍길동 님 3명',
-    B11: 'TW287', C11: 'ICN 인천', D11: 'KMJ 구마모토', E11: T(7, 50), G11: T(9, 25),
-    B12: 'TW288', C12: 'KMJ 구마모토', D12: 'ICN 인천', E12: T(10, 25), G12: T(12, 5),
-    B14: '워싱턴 호텔', H14: 1, J14: 0, L14: 0, B15: '금연실',
-    B17: '츄오, 그린힐, 그랜드챔피언, 쇼타이잔', I17: '9시 이후',
-    C19: '○', D19: '그린힐', C20: '○', C21: '○', D21: '현지 지정(3색 골프)', C22: '–',
-    B29: '홍길동', C29: 'HONG/GILDONG', E29: 'M', F29: XL('1970-01-15'), G29: 'M12345678', H29: XL('2031-05-01'), I29: 1, J29: 'A',
-    B30: '김가나', C30: 'KIM GA NA', E30: '여', F30: '1971.02.03',
-    B31: '이다라', C31: 'LEE DARA', E31: 'm', F31: XL('1972-03-04'),
-    A54: '좋은 골프장으로 부탁드립니다',
+    N1: 'SZFORM:3', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어', F5: '홍담당', I5: '신규',
+    B6: XL('2027-03-07'), F6: XL('2027-03-10'), B7: '구마모토 시내 호텔 + 골프',
+    B10: 'TW287', D10: 'ICN 인천', F10: 'KMJ 구마모토', H10: T(7, 50), J10: T(9, 25),
+    B11: 'TW288', D11: 'KMJ 구마모토', F11: 'ICN 인천', H11: T(10, 25), J11: T(12, 5),
+    B13: '워싱턴 호텔', H13: 1, J13: 0, L13: 0,
+    C16: '○', D16: '그린힐', C17: '○', C18: '○', D18: '현지 지정(3색 골프)', C19: '–',
+    B26: '홍길동', C26: 'HONG/GILDONG', E26: 'M', F26: XL('1970-01-15'), G26: 'M12345678', H26: XL('2031-05-01'), I26: 1, K26: 'A',
+    B27: '김가나', C27: 'KIM GA NA', E27: '여', F27: '1971.02.03',
+    B28: '이다라', C28: 'LEE DARA', E28: 'm', F28: XL('1972-03-04'),
+    A51: '좋은 골프장으로 부탁드립니다',
   };
 }
 
-test('partnerFormParse(2판) — 날짜·항공·객실·명단을 읽고 자동값을 다시 계산한다', () => {
+test('partnerFormParse(3판) — 날짜·항공·객실·명단을 읽고 자동값을 다시 계산한다', () => {
   const r = C.partnerFormParse(base());
   assert.equal(r.ok, true); assert.deepEqual(r.errors, []); assert.equal(r.src, 'form');
   assert.equal(r.action, 'new'); assert.equal(r.brand, 'kumamoto'); assert.equal(r.agency, '가나다투어');
@@ -37,46 +36,43 @@ test('partnerFormParse(2판) — 날짜·항공·객실·명단을 읽고 자동
   assert.deepEqual([r.members[0].name_en_last, r.members[0].name_en_first], ['HONG', 'GILDONG']);   // 「HONG/GILDONG」 꼴도 받는다
   assert.equal(r.members[1].gender, 'F'); assert.equal(r.members[1].birth, '1971-02-03'); assert.equal(r.members[2].gender, 'M');
   assert.equal(r.members[0].passport_no, 'M12345678'); assert.equal(r.members[0].room, '1'); assert.equal(r.members[0].grp, 'A');
-  assert.equal(r.repTel, '010-0000-0000'); assert.equal(r.picket, '홍길동 님 3명'); assert.equal(r.price.note, '129만원');
+  assert.equal(r.request, '좋은 골프장으로 부탁드립니다'); assert.ok(r.remark.includes('좋은 골프장으로 부탁드립니다'));
 });
 
-test('partnerFormParse(2판) — 골프: 날짜별로 정한 골프장만 「골프장:」으로, 희망 목록·희망 티업은 따로 적는다', () => {
+test('partnerFormParse(3판) — 골프: 날짜별로 정한 골프장만 「골프장:」으로 적는다(현지 지정·빈칸은 라운딩만)', () => {
   const r = C.partnerFormParse(base());
   assert.deepEqual(r.golf.map(g => [g.date, g.course]), [['2027-03-07', '그린힐'], ['2027-03-08', ''], ['2027-03-09', '']]);   // 귀국일 – 은 빠진다
-  assert.ok(r.remark.split('\n')[0].includes('골프장: 3/7 그린힐'));
-  assert.ok(r.remark.includes('희망 골프장: 츄오, 그린힐, 그랜드챔피언, 쇼타이잔'));
-  assert.ok(r.remark.includes('희망 티업: 9시 이후')); assert.ok(r.remark.includes('대표 연락처: 010-0000-0000')); assert.ok(r.remark.includes('싱글룸 1'));
-  // 자동 채움은 희망 목록을 날짜별 확정으로 읽지 않는다 — 목록이 박수보다 길어도 체류 밖 날짜가 생기지 않는다
-  const courses = [{ id: 1, name_ja: 'A', name_ko: '그린힐', aliases: '그린힐', active: true }, { id: 2, name_ja: 'B', name_ko: '구마모토 츄오', aliases: '츄오', active: true }, { id: 3, name_ja: 'C', name_ko: '그랜드 챔피언', aliases: '그랜드챔피언', active: true }];
+  assert.ok(r.remark.split('\n')[0].includes('골프장: 3/7 그린힐')); assert.ok(r.remark.includes('싱글룸 1'));
+  const courses = [{ id: 1, name_ja: 'A', name_ko: '그린힐', aliases: '그린힐', active: true }, { id: 2, name_ja: 'B', name_ko: '구마모토 츄오', aliases: '츄오', active: true }];
   const p = C.partnerRemarkPlan([null, r.remark], { pax: 3, hotels: [], courses, segFrom: r.dep, segTo: r.arr });
   assert.deepEqual(p.golf.map(g => [g.date, g.courseId]), [['2027-03-07', 1]]);
 });
 
-test('partnerFormParse(2판) — 더블·트리플 · 구분(변경/취소) · 오류와 주의', () => {
-  const c = base(); c.H14 = 0; c.J14 = 1; delete c.B31; delete c.C31; c.B31 = '이다라'; c.C31 = 'LEE DARA'; c.E31 = 'M'; c.F31 = XL('1972-03-04'); c.B32 = '박마바'; c.C32 = 'PARK MABA'; c.E32 = 'F'; c.F32 = XL('1973-01-01');
+test('partnerFormParse(3판) — 더블·트리플 · 구분(변경/취소) · 오류와 주의', () => {
+  const c = base(); c.H13 = 0; c.J13 = 1; delete c.B28; delete c.C28; c.B28 = '이다라'; c.C28 = 'LEE DARA'; c.E28 = 'M'; c.F28 = XL('1972-03-04'); c.B29 = '박마바'; c.C29 = 'PARK MABA'; c.E29 = 'F'; c.F29 = XL('1973-01-01');
   const r = C.partnerFormParse(c);
   assert.deepEqual([r.pax, r.twin, r.single, r.dbl], [4, 1, 0, 1]); assert.ok(r.remark.includes('더블 1실'));
-  assert.equal(C.partnerFormParse(Object.assign(base(), { L6: '취소' })).action, 'cancel');
-  assert.equal(C.partnerFormParse(Object.assign(base(), { L6: '変更' })).action, 'change');
+  assert.equal(C.partnerFormParse(Object.assign(base(), { I5: '취소' })).action, 'cancel');
+  assert.equal(C.partnerFormParse(Object.assign(base(), { I5: '変更' })).action, 'change');
   assert.deepEqual(C.partnerFormParse(Object.assign(base(), { B5: '' })).errors, ['noAgency']);
   assert.ok(C.partnerFormParse(Object.assign(base(), { F6: XL('2027-03-07') })).errors.includes('badDates'));
-  const g = base(); delete g.E30; assert.ok(C.partnerFormParse(g).warns.includes('memberGaps'));
-  const nf = base(); delete nf.B11; assert.ok(C.partnerFormParse(nf).warns.includes('noFlightIn'));
-  assert.ok(C.partnerFormParse(Object.assign(base(), { H14: 9, L14: 5 })).warns.includes('roomMismatch'));
+  const g = base(); delete g.E27; assert.ok(C.partnerFormParse(g).warns.includes('memberGaps'));
+  const nf = base(); delete nf.B10; assert.ok(C.partnerFormParse(nf).warns.includes('noFlightIn'));
+  assert.ok(C.partnerFormParse(Object.assign(base(), { H13: 9, L13: 5 })).warns.includes('roomMismatch'));
 });
 
-test('partnerFormParse(2판) — 트윈 칸: 적은 수가 인원과 맞으면 그대로, 안 맞으면 알리고 인원으로 계산, 비우면 계산', () => {
-  let r = C.partnerFormParse(Object.assign(base(), { F14: 1 }));                    // 3명 = 트윈 1 + 싱글 1
+test('partnerFormParse(3판) — 트윈 칸: 적은 수가 인원과 맞으면 그대로, 안 맞으면 알리고 인원으로 계산, 비우면 계산', () => {
+  let r = C.partnerFormParse(Object.assign(base(), { F13: 1 }));                    // 3명 = 트윈 1 + 싱글 1
   assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(!r.warns.includes('roomMismatch'));
-  r = C.partnerFormParse(Object.assign(base(), { F14: 3 }));                        // 3명인데 트윈 3
+  r = C.partnerFormParse(Object.assign(base(), { F13: 3 }));                        // 3명인데 트윈 3
   assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(r.warns.includes('roomMismatch'));
-  r = C.partnerFormParse(Object.assign(base(), { F14: 0 }));                        // 0 은 「안 적음」과 같다(양식 기본값)
+  r = C.partnerFormParse(Object.assign(base(), { F13: 0 }));                        // 0 은 「안 적음」과 같다(양식 기본값)
   assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(!r.warns.includes('roomMismatch'));
-  r = C.partnerFormParse(Object.assign(base(), { F14: 1, H14: 0 }));                // 트윈 1뿐인데 3명 — 남는 1명
+  r = C.partnerFormParse(Object.assign(base(), { F13: 1, H13: 0 }));                // 트윈 1뿐인데 3명 — 남는 1명
   assert.deepEqual([r.twin, r.single], [1, 1]); assert.ok(r.warns.includes('roomMismatch'));
 });
 
-test('partnerFormParse(2판) — 대표자 칸: 명단에 있는 이름이면 그 사람을 맨 앞(대표)으로, 없으면 알리고 첫 줄이 대표, 비우면 첫 줄', () => {
+test('partnerFormParse(3판) — 대표자 칸: 명단에 있는 이름이면 그 사람을 맨 앞(대표)으로, 없으면 알리고 첫 줄이 대표, 비우면 첫 줄', () => {
   let r = C.partnerFormParse(Object.assign(base(), { F7: '이 다라' }));
   assert.equal(r.rep, '이다라'); assert.deepEqual(r.members.map(m => m.name_kr), ['이다라', '홍길동', '김가나']);
   assert.deepEqual(r.members.map(m => [m.seq_in_team, m.is_rep]), [[1, true], [2, false], [3, false]]); assert.ok(!r.warns.includes('repNotInList'));
@@ -87,7 +83,7 @@ test('partnerFormParse(2판) — 대표자 칸: 명단에 있는 이름이면 �
   assert.equal(C.partnerFormParse(base()).rep, '홍길동');
 });
 
-test('partnerFormParse(2판) — 인원 칸: 명단 수와 다르면 알리고 명단 기준, 같거나 비우면 조용히', () => {
+test('partnerFormParse(3판) — 인원 칸: 명단 수와 다르면 알리고 명단 기준, 같거나 비우면 조용히', () => {
   let r = C.partnerFormParse(Object.assign(base(), { I7: 4 }));
   assert.equal(r.pax, 3); assert.ok(r.warns.includes('paxMismatch'));
   assert.ok(!C.partnerFormParse(Object.assign(base(), { I7: 3 })).warns.includes('paxMismatch'));
@@ -95,18 +91,19 @@ test('partnerFormParse(2판) — 인원 칸: 명단 수와 다르면 알리고 �
   assert.ok(!C.partnerFormParse(base()).warns.includes('paxMismatch'));
 });
 
-test('partnerFormParse(2판) — 골프 줄의 첫 티업 시각(G 칸): 날짜별로 읽고, 비우면 빈 값, 비고의 「티오프(라운드 순)」에도 들어간다', () => {
-  const r = C.partnerFormParse(Object.assign(base(), { G19: T(11, 4), G21: '9:38' }));
+test('partnerFormParse(3판) — 골프 줄의 첫 티업 시각(J 칸): 날짜별로 읽고, 비우면 빈 값, 비고의 「티오프(라운드 순)」에도 들어간다', () => {
+  const r = C.partnerFormParse(Object.assign(base(), { J16: T(11, 4), J18: '9:38' }));
   assert.deepEqual(r.golf.map(g => [g.date, g.tee]), [['2027-03-07', '11:04'], ['2027-03-08', ''], ['2027-03-09', '09:38']]);
   assert.ok(r.remark.includes('티오프(라운드 순): 11:04 · – · 09:38'));
   assert.deepEqual(C.partnerFormParse(base()).golf.map(g => g.tee), ['', '', '']);
-  const c = base(); c.C22 = ''; c.G22 = T(8, 15);                                  /* 라운딩 칸이 비어도 시각을 적은 날은 라운딩으로 본다 */
+  const c = base(); c.C19 = ''; c.J19 = T(8, 15);                                  /* 라운딩 칸이 비어도 시각을 적은 날은 라운딩으로 본다 */
   assert.equal(C.partnerFormParse(c).golf.length, 4);
 });
 
-test('partnerFormParse — 이 양식이 아닌 파일 · 옛 1판 파일은 읽지 않는다', () => {
+test('partnerFormParse — 이 양식이 아닌 파일 · 옛 1·2판 파일은 읽지 않는다', () => {
   assert.deepEqual(C.partnerFormParse({ A1: '견적서' }).errors, ['notForm']);
   assert.deepEqual(C.partnerFormParse({ N1: 'SZFORM:1', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어' }).errors, ['notForm']);
+  assert.deepEqual(C.partnerFormParse({ N1: 'SZFORM:2', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어' }).errors, ['notForm']);
   assert.deepEqual(C.partnerFormParse(null).errors, ['notForm']);
 });
 
