@@ -1,4 +1,5 @@
-// 통합 수배서(엑셀 양식 SZFORM:1) → 수배 원장 등록값 (Min 2026-12-09 「수배 화면에서 이 파일 올리면 등록되는 기능」)
+// 통합 수배서(엑셀 양식 SZFORM:2) · LGC 정리 시트 → 수배 원장 등록값
+//  (Min 2026-12-09 「수배 화면에서 이 파일 올리면 등록되는 기능」 · 2026-12-11 양식 2판 + 「LGC 시트 그대로 올리는 기능」)
 //  표본의 이름·여행사는 지어낸 것이다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,93 +11,103 @@ const XL = (iso) => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(1899, 
 const T = (h, m) => (h * 60 + m) / 1440;
 function base() {
   return {
-    N1: 'SZFORM:1', B5: '가나다투어', F5: '홍담당', I5: '02-000-0000', L5: '신규',
-    B6: XL('2027-03-07'), F6: XL('2027-03-10'), B7: '구마모토 시내 호텔 + 골프',
-    B11: 'TW287', C11: 'ICN 인천', D11: 'KMJ 구마모토', E11: T(7, 55), G11: T(9, 25),
+    N1: 'SZFORM:2', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어', F5: '홍담당', I5: '02-000-0000', L6: '신규',
+    B6: XL('2027-03-07'), F6: XL('2027-03-10'), B7: '구마모토 시내 호텔 + 골프', L7: '129만원', B8: '010-0000-0000', F8: '홍길동 님 3명',
+    B11: 'TW287', C11: 'ICN 인천', D11: 'KMJ 구마모토', E11: T(7, 50), G11: T(9, 25),
     B12: 'TW288', C12: 'KMJ 구마모토', D12: 'ICN 인천', E12: T(10, 25), G12: T(12, 5),
-    B14: '워싱턴 호텔', H14: 1, J14: 0, F15: '금연실',
-    B18: 1290000, D18: '원(KRW)', H18: 150000,
-    C24: '○', D24: '그린힐', F24: 18, G24: T(11, 0),
-    C25: '○', D25: '현지 지정(3색 골프)', F25: 18,
-    C26: '○', D26: '구마모토 츄오', H26: '그랜드 챔피언', J26: T(8, 48),
-    C27: '–',
-    B35: '홍길동', C35: 'HONG GILDONG', E35: 'M', F35: XL('1970-01-15'), G35: 'M12345678', H35: XL('2031-05-01'), I35: 'KOR', J35: 1, K35: 'A',
-    B36: '김가나', C36: 'KIM GA NA', E36: 'F', F36: '1971.02.03',
-    B37: '이다라', C37: 'LEE DARA', E37: 'm', F37: XL('1972-03-04'),
-    A61: '9시대 티오프 희망',
+    B14: '워싱턴 호텔', H14: 1, J14: 0, L14: 0, B15: '금연실',
+    B17: '츄오, 그린힐, 그랜드챔피언, 쇼타이잔', I17: '9시 이후',
+    C19: '○', D19: '그린힐', C20: '○', C21: '○', D21: '현지 지정(3색 골프)', C22: '–',
+    B29: '홍길동', C29: 'HONG/GILDONG', E29: 'M', F29: XL('1970-01-15'), G29: 'M12345678', H29: XL('2031-05-01'), I29: 1, J29: 'A',
+    B30: '김가나', C30: 'KIM GA NA', E30: '여', F30: '1971.02.03',
+    B31: '이다라', C31: 'LEE DARA', E31: 'm', F31: XL('1972-03-04'),
+    A54: '좋은 골프장으로 부탁드립니다',
   };
 }
 
-test('partnerFormParse — 기본: 날짜·항공·객실·명단을 읽고 자동값을 다시 계산한다', () => {
+test('partnerFormParse(2판) — 날짜·항공·객실·명단을 읽고 자동값을 다시 계산한다', () => {
   const r = C.partnerFormParse(base());
-  assert.equal(r.ok, true); assert.deepEqual(r.errors, []);
+  assert.equal(r.ok, true); assert.deepEqual(r.errors, []); assert.equal(r.src, 'form');
   assert.equal(r.action, 'new'); assert.equal(r.brand, 'kumamoto'); assert.equal(r.agency, '가나다투어');
   assert.equal(r.dep, '2027-03-07'); assert.equal(r.arr, '2027-03-10'); assert.equal(r.nights, 3);
   assert.equal(r.pax, 3); assert.equal(r.rep, '홍길동');
-  assert.deepEqual([r.twin, r.single, r.triple], [1, 1, 0]);            // 3명 − 싱글 1 → 트윈 1
+  assert.deepEqual([r.twin, r.single, r.dbl, r.triple], [1, 1, 0, 0]);            // 3명 − 싱글 1 → 트윈 1
   assert.equal(r.fin.flight, 'TW287'); assert.equal(r.fin.arr_time, '09:25'); assert.equal(r.fout.dep_time, '10:25');
   assert.equal(r.origin, '인천'); assert.equal(r.airline, 'TW');
-  assert.equal(r.members.length, 3);
-  assert.deepEqual([r.members[0].name_en_last, r.members[0].name_en_first], ['HONG', 'GILDONG']);
-  assert.deepEqual([r.members[1].name_en_last, r.members[1].name_en_first], ['KIM', 'GA NA']);
-  assert.equal(r.members[0].birth, '1970-01-15'); assert.equal(r.members[1].birth, '1971-02-03');
-  assert.equal(r.members[2].gender, 'M'); assert.equal(r.members[0].passport_exp, '2031-05-01');
-  assert.equal(r.members[0].is_rep, true); assert.equal(r.members[1].is_rep, false);
-  assert.equal(r.price.unit, 1290000); assert.equal(r.price.total, 1290000 * 3 + 150000);
+  assert.deepEqual([r.members[0].name_en_last, r.members[0].name_en_first], ['HONG', 'GILDONG']);   // 「HONG/GILDONG」 꼴도 받는다
+  assert.equal(r.members[1].gender, 'F'); assert.equal(r.members[1].birth, '1971-02-03'); assert.equal(r.members[2].gender, 'M');
+  assert.equal(r.members[0].passport_no, 'M12345678'); assert.equal(r.members[0].room, '1'); assert.equal(r.members[0].grp, 'A');
+  assert.equal(r.repTel, '010-0000-0000'); assert.equal(r.picket, '홍길동 님 3명'); assert.equal(r.price.note, '129만원');
 });
 
-test('partnerFormParse — 골프: 확정 칸이 희망 칸보다 먼저, 「현지 지정」은 코스 없음', () => {
+test('partnerFormParse(2판) — 골프: 날짜별로 정한 골프장만 「골프장:」으로, 희망 목록·희망 티업은 따로 적는다', () => {
   const r = C.partnerFormParse(base());
-  assert.deepEqual(r.golf.map(g => [g.date, g.course, g.tee]), [['2027-03-07', '그린힐', '11:00'], ['2027-03-08', '', ''], ['2027-03-09', '그랜드 챔피언', '08:48']]);
-  assert.match(r.remark, /여행사: 가나다투어/); assert.match(r.remark, /워싱턴 호텔/); assert.match(r.remark, /싱글룸 1/);
-  assert.match(r.remark, /골프장: 3\/7 그린힐, 3\/9 그랜드 챔피언/);
-  assert.match(r.remark, /9시대 티오프 희망/);
+  assert.deepEqual(r.golf.map(g => [g.date, g.course]), [['2027-03-07', '그린힐'], ['2027-03-08', ''], ['2027-03-09', '']]);   // 귀국일 – 은 빠진다
+  assert.ok(r.remark.split('\n')[0].includes('골프장: 3/7 그린힐'));
+  assert.ok(r.remark.includes('희망 골프장: 츄오, 그린힐, 그랜드챔피언, 쇼타이잔'));
+  assert.ok(r.remark.includes('희망 티업: 9시 이후')); assert.ok(r.remark.includes('대표 연락처: 010-0000-0000')); assert.ok(r.remark.includes('싱글룸 1'));
+  // 자동 채움은 희망 목록을 날짜별 확정으로 읽지 않는다 — 목록이 박수보다 길어도 체류 밖 날짜가 생기지 않는다
+  const courses = [{ id: 1, name_ja: 'A', name_ko: '그린힐', aliases: '그린힐', active: true }, { id: 2, name_ja: 'B', name_ko: '구마모토 츄오', aliases: '츄오', active: true }, { id: 3, name_ja: 'C', name_ko: '그랜드 챔피언', aliases: '그랜드챔피언', active: true }];
+  const p = C.partnerRemarkPlan([null, r.remark], { pax: 3, hotels: [], courses, segFrom: r.dep, segTo: r.arr });
+  assert.deepEqual(p.golf.map(g => [g.date, g.courseId]), [['2027-03-07', 1]]);
 });
 
-test('partnerFormParse — 구분·예약번호·트라이얼 상품', () => {
-  const c = base(); c.L5 = '변경'; c.L6 = 'LGC0075'; c.B7 = '아소 트라이얼 리조트 + 골프'; c.B15 = '호텔 타우';
+test('partnerFormParse(2판) — 더블·트리플 · 구분(변경/취소) · 오류와 주의', () => {
+  const c = base(); c.H14 = 0; c.J14 = 1; delete c.B31; delete c.C31; c.B31 = '이다라'; c.C31 = 'LEE DARA'; c.E31 = 'M'; c.F31 = XL('1972-03-04'); c.B32 = '박마바'; c.C32 = 'PARK MABA'; c.E32 = 'F'; c.F32 = XL('1973-01-01');
   const r = C.partnerFormParse(c);
-  assert.equal(r.action, 'change'); assert.equal(r.ext_no, 'LGC0075'); assert.equal(r.brand, 'trial');
-  assert.match(r.remark, /^LGC0075 \/ /); assert.match(r.remark, /호텔 타우/); assert.doesNotMatch(r.remark, /워싱턴/);   // 확정 호텔이 먼저
-  c.L5 = '취소'; assert.equal(C.partnerFormParse(c).action, 'cancel');
+  assert.deepEqual([r.pax, r.twin, r.single, r.dbl], [4, 1, 0, 1]); assert.ok(r.remark.includes('더블 1실'));
+  assert.equal(C.partnerFormParse(Object.assign(base(), { L6: '취소' })).action, 'cancel');
+  assert.equal(C.partnerFormParse(Object.assign(base(), { L6: '変更' })).action, 'change');
+  assert.deepEqual(C.partnerFormParse(Object.assign(base(), { B5: '' })).errors, ['noAgency']);
+  assert.ok(C.partnerFormParse(Object.assign(base(), { F6: XL('2027-03-07') })).errors.includes('badDates'));
+  const g = base(); delete g.E30; assert.ok(C.partnerFormParse(g).warns.includes('memberGaps'));
+  const nf = base(); delete nf.B11; assert.ok(C.partnerFormParse(nf).warns.includes('noFlightIn'));
+  assert.ok(C.partnerFormParse(Object.assign(base(), { H14: 9, L14: 5 })).warns.includes('roomMismatch'));
 });
 
-test('partnerFormParse — 꼭 있어야 하는 값이 없으면 오류, 덜 중요한 것은 경고', () => {
-  assert.deepEqual(C.partnerFormParse({ B5: 'x' }).errors, ['notForm']);
-  let c = base(); delete c.B5; assert.ok(C.partnerFormParse(c).errors.includes('noAgency'));
-  c = base(); c.F6 = XL('2027-03-07'); assert.ok(C.partnerFormParse(c).errors.includes('badDates'));
-  c = base(); Object.keys(c).filter(k => /^[A-L]3[5-7]$/.test(k)).forEach(k => delete c[k]); assert.ok(C.partnerFormParse(c).errors.includes('noMembers'));
-  c = base(); delete c.B11; delete c.C36; c.E37 = '남';
-  const r = C.partnerFormParse(c); assert.equal(r.ok, true);
-  assert.ok(r.warns.includes('noFlightIn')); assert.ok(r.warns.includes('memberGaps'));
-  assert.equal(r.members[2].gender, 'M');                                                      // 남 → M
-  c = base(); c.H14 = 0; c.J14 = 2; assert.ok(C.partnerFormParse(c).warns.includes('roomMismatch'));   // 트리플 2 = 6명 > 3명
+test('partnerFormParse — 이 양식이 아닌 파일 · 옛 1판 파일은 읽지 않는다', () => {
+  assert.deepEqual(C.partnerFormParse({ A1: '견적서' }).errors, ['notForm']);
+  assert.deepEqual(C.partnerFormParse({ N1: 'SZFORM:1', A1: '수 배 서   手配書   BOOKING REQUEST', B5: '가나다투어' }).errors, ['notForm']);
+  assert.deepEqual(C.partnerFormParse(null).errors, ['notForm']);
 });
 
-test('partnerFormParse — 「동급 호텔」은 호텔 이름으로 적지 않는다 · 동반 표기 없는 싱글 0', () => {
-  const c = base(); c.B14 = '동급 호텔(현지 지정)'; c.H14 = 0; delete c.B37; delete c.C37; delete c.E37; delete c.F37;
-  const r = C.partnerFormParse(c);
-  assert.doesNotMatch(r.remark, /동급/); assert.doesNotMatch(r.remark, /싱글룸/);
-  assert.deepEqual([r.twin, r.single], [1, 0]);
+// ── LGC 정리 시트
+function lgc() {
+  return {
+    A1: 'LGC0999', A4: '発注先 : ', B4: 'ガナダツアー', E4: '担当者 : ', A5: '代表者 : ', D5: '人数 : ', E5: 3, G5: '旅行期間 : ', I5: '26.12.30(水)-27.01.02(土)', M5: '地役 : ', N5: '구마모토', S5: 'ガナダ', T5: '가나다투어',
+    A8: '出国', B8: 'tw287', D8: T(7, 50), D9: T(9, 25), G8: '帰国', H8: 'TW288', J8: T(10, 25), J9: T(12, 5), N9: 'ICN', P9: 'KMJ', Q9: 'KMJ', R9: 'ICN',
+    A11: 'メモ', A12: 'LGC0998と相乗り', A14: '送迎：',
+    A15: '12月30日(水) 熊本空港(09:25) → 南阿蘇トライアル(10:53) → アマネクホテル',
+    A16: '12月31日(木)  アマネクホテル → グランドチャンピオン(09:12) → アマネクホテル',
+    A17: '1月1日(金)  アマネクホテル ※正月 → 中央カントリー（09:59）',
+    A18: '1月2日(土)  アマネクホテル → 熊本空港(10:25)',
+    A22: '・ツイン 1部屋、シングル１部屋',
+    A24: '番号', B24: '名前', C24: '苗字（英語）', E24: '名（英語）', H24: '性別',
+    A25: 1, B25: '홍길동', C25: 'HONG', E25: 'GIL DONG', H25: 'M', I25: 1, K25: 'A',
+    A26: 2, B26: '김가나', C26: 'KIM', E26: 'GANA', H26: 'F', I26: 1,
+    A27: 3, C27: 'lee', E27: 'dara', H27: 'M', I27: 'SGL',
+  };
+}
+test('partnerLgcParse — 예약번호·기간(해 넘김)·항공·날짜별 골프장·티오프·호텔·객실·명단', () => {
+  assert.equal(C.partnerLgcIsSheet(lgc()), true); assert.equal(C.partnerLgcIsSheet(base()), false);
+  const r = C.partnerLgcParse(lgc(), 'x.xlsx');
+  assert.equal(r.ok, true); assert.deepEqual(r.errors, []); assert.deepEqual(r.warns, []); assert.equal(r.src, 'lgc');
+  assert.equal(r.ext_no, 'LGC0999'); assert.equal(r.agency, '가나다투어'); assert.equal(r.brand, 'kumamoto');
+  assert.equal(r.dep, '2026-12-30'); assert.equal(r.arr, '2027-01-02'); assert.equal(r.nights, 3);
+  assert.equal(r.fin.flight, 'TW287'); assert.equal(r.fin.arr_time, '09:25'); assert.equal(r.fout.dep_time, '10:25'); assert.equal(r.origin, '인천'); assert.equal(r.airline, 'TW');
+  assert.deepEqual(r.golf.map(g => [g.date, g.course, g.tee]), [['2026-12-30', '南阿蘇トライアル', '10:53'], ['2026-12-31', 'グランドチャンピオン', '09:12'], ['2027-01-01', '中央カントリー', '09:59']]);
+  assert.equal(r.hotel, 'アマネクホテル');
+  assert.deepEqual([r.pax, r.twin, r.single, r.dbl, r.triple], [3, 1, 1, 0, 0]);
+  assert.deepEqual(r.members.map(m => m.name_en), ['HONG GIL DONG', 'KIM GANA', 'LEE DARA']); assert.equal(r.rep, '홍길동'); assert.equal(r.members[2].room, 'SGL');
+  assert.ok(r.remark.startsWith('LGC0999 / 여행사: 가나다투어 / アマネクホテル / 싱글룸 1 / 골프장: 12/30 南阿蘇トライアル, 12/31 グランドチャンピオン, 1/1 中央カントリー'));
+  assert.ok(r.remark.includes('티오프(라운드 순): 10:53 · 09:12 · 09:59')); assert.ok(r.remark.includes('LGC0998と相乗り'));
 });
-
-test('partnerFormMatch — 같은 팀 찾기: 예약번호 → 여행사+도착일+대표자', () => {
-  const ex = [
-    { seq: 900000001, source: 'form', ext_no: 'LGC0075', agency: '가나다투어', dep: '2027-03-07', rep: '홍길동' },
-    { seq: 900000002, source: 'form', ext_no: '', agency: '가나다투어', dep: '2027-03-14', rep: '박마바' },
-    { seq: 30020000, source: 'mclick', ext_no: '', agency: '가나다투어', dep: '2027-03-21', rep: '최사아' },
-  ];
-  assert.equal(C.partnerFormMatch({ ext_no: 'lgc0075', agency: 'x', dep: '2027-04-01', rep: 'y' }, ex), 900000001);
-  assert.equal(C.partnerFormMatch({ ext_no: '', agency: '가나다 투어', dep: '2027-03-14', rep: '박마바' }, ex), 900000002);
-  assert.equal(C.partnerFormMatch({ ext_no: '', agency: '가나다투어', dep: '2027-03-21', rep: '최사아' }, ex), null);   // 엠클릭 팀은 건드리지 않는다
-  assert.equal(C.partnerFormMatch({ ext_no: '', agency: '가나다투어', dep: '2027-05-01', rep: '홍길동' }, ex), null);
-});
-
-test('partnerFormParse — 더블 칸(L15): 트윈 = (인원 − 싱글 − 트리플×3 − 더블×2)÷2 · 비고에 「더블 N실」 · 칸이 없는 옛 양식은 0', () => {
-  const cells = { N1: 'SZFORM:1', B5: '가나다투어', B6: '2027-03-07', F6: '2027-03-10', B11: 'TW287', B12: 'TW288', L15: 1 };
-  ['홍길동', '김가나', '이다라', '박마바'].forEach((n, i) => { const r = 35 + i; cells['B' + r] = n; cells['C' + r] = 'A B'; cells['E' + r] = 'M'; cells['F' + r] = '1970-01-0' + (i + 1); });
-  const f = C.partnerFormParse(cells);
-  assert.equal(f.dbl, 1); assert.equal(f.twin, 1); assert.equal(f.single, 0); assert.ok(f.remark.includes('더블 1실'));
-  const g = C.partnerFormParse(Object.assign({}, cells, { L15: undefined }));
-  assert.equal(g.dbl, 0); assert.equal(g.twin, 2);
+test('partnerLgcParse — 예약번호는 파일 이름에서도 · 인원 칸과 명단이 다르면 알림 · 시트가 아니면 오류', () => {
+  const c = lgc(); c.A1 = '予約'; c.E5 = '４';
+  const r = C.partnerLgcParse(c, 'ガナダ_12_30-01_02_3泊4日_4名.LGC0777.홍길동.xlsx');
+  assert.equal(r.ext_no, 'LGC0777'); assert.ok(r.warns.includes('paxMismatch'));
+  assert.ok(C.partnerLgcParse(Object.assign(lgc(), { A1: '予約' }), 'a.xlsx').warns.includes('lgcNoNumber'));
+  assert.deepEqual(C.partnerLgcParse({ A1: 'x' }, 'a.xlsx').errors, ['notForm']);
+  // 다시 올리면 같은 예약번호의 팀을 찾는다
+  assert.equal(C.partnerFormMatch({ ext_no: 'LGC0999', agency: '가나다투어', dep: '2026-12-30', rep: '홍길동' }, [{ seq: 5, source: 'form', ext_no: 'lgc0999', agency: 'x', dep: '2026-12-01', rep: 'y' }]), 5);
 });

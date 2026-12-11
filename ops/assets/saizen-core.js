@@ -522,14 +522,15 @@
     for (var i = 0; i < srcs.length; i++) { var m = String(srcs[i] || '').match(LGC_RE); if (m) return 'LGC' + m[1]; }
     return '';
   }
-  // ── 통합 수배서(엑셀 양식 SZFORM:1) → 수배 원장 등록값 (Min 2026-12-09) ─────────────────────────
+  // ── 통합 수배서(엑셀 양식 SZFORM:2) → 수배 원장 등록값 (Min 2026-12-09 · 2판 2026-12-11) ─────────────────
   //  여행사가 적어 보낸 수배서 파일 한 개 = 팀 하나. cells = { 'B5': 값, … } (엑셀 원값: 글자 · 숫자(날짜 일련번호·시각 분수) · Date).
-  //  칸 자리는 양식 1판에 고정(스크래치의 양식 생성기와 같은 자리). 자동 계산 칸(인원·대표·박 수·트윈)은 **다시 계산한다** —
+  //  칸 자리는 양식 2판에 고정(스크래치의 양식 생성기와 같은 자리). 자동 계산 칸(인원·대표·박 수·트윈)은 **다시 계산한다** —
   //  수식 결과가 저장되지 않은 파일(다른 프로그램으로 저장)에서도 같은 값이 나오게.
   //  호텔·객실·골프장은 수배 화면의 「비고 자동 채움」이 읽는 글(remark)로 만들어 넘긴다 — 엠클릭 팀과 같은 길로 채워진다.
-  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', contact: 'I5', kind: 'L5', dep: 'B6', arr: 'F6', extNo: 'L6', product: 'B7',
-    fin: 11, fout: 12, hotelWish: 'B14', single: 'H14', triple: 'J14', dbl: 'L15', hotelFix: 'B15', hotelNote: 'F15',
-    price: 'B18', cur: 'D18', singleAdd: 'H18', priceFix: 'B19', priceNote: 'F19', golf0: 24, golfN: 8, mem0: 35, memN: 24, request: 'A61', local: 'A66' };
+  //  2판(Min 「눈에 딱 들어오지 않는다 … 아예 바꾸자. 아직 사용 전」): 금액 계산·현지 기입 칸·변경내역을 없애고, 대표 연락처·픽업 피켓·희망 골프장(목록)·희망 티업을 넣었다. 1판 파일은 읽지 않는다.
+  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', contact: 'I5', dep: 'B6', arr: 'F6', kind: 'L6', product: 'B7', priceNote: 'L7', repTel: 'B8', picket: 'F8',
+    fin: 11, fout: 12, hotelWish: 'B14', single: 'H14', dbl: 'J14', triple: 'L14', hotelNote: 'B15', golfWish: 'B17', teeWish: 'I17',
+    golf0: 19, golfN: 8, mem0: 29, memN: 24, request: 'A54' };
   var PF_PORT = { ICN: '인천', PUS: '김해', GMP: '김포', TAE: '대구', CJJ: '청주', KMJ: '구마모토', FUK: '후쿠오카' };
   function _pfStr(v) { return v == null ? '' : (v instanceof Date ? '' : String(v)).replace(/ /g, ' ').trim(); }
   function _pfDate(v) {
@@ -557,31 +558,47 @@
     return { flight: _pfStr(cells['B' + row]).toUpperCase().replace(/\s+/g, ''), from: from, to: to,
       dep_time: _pfTime(cells['E' + row]), arr_time: _pfTime(cells['G' + row]), note: _pfStr(cells['H' + row]) };
   }
+  function _pfRemark(o) {   // 수배 화면 자동 채움이 읽는 글 — 양식·LGC 시트 공통
+    var parts = [];
+    if (o.ext_no) parts.push(o.ext_no);
+    if (o.agency) parts.push('여행사: ' + o.agency);
+    if (o.hotel) parts.push(o.hotel);
+    if (o.singleAsked > 0) parts.push('싱글룸 ' + o.singleAsked);
+    if (o.triple > 0) parts.push('트리플 ' + o.triple);
+    if (o.dbl > 0) parts.push('더블 ' + o.dbl + '실');
+    var gs = (o.golf || []).filter(function (g) { return g.course; }).map(function (g) { return Number(g.date.slice(5, 7)) + '/' + Number(g.date.slice(8, 10)) + ' ' + g.course; });
+    if (gs.length) parts.push('골프장: ' + gs.join(', '));
+    //  티오프 시각은 날짜 없이 라운드 순서대로만 적는다 — 날짜를 붙이면 자동 채움이 코스 날짜로 읽는다
+    var tees = (o.golf || []).some(function (g) { return g.tee; }) ? '티오프(라운드 순): ' + o.golf.map(function (g) { return g.tee || '–'; }).join(' · ') : '';
+    var tail = [tees].concat(o.tail || []).filter(Boolean).join('\n');
+    return parts.join(' / ') + (tail ? '\n' + tail : '');
+  }
   function partnerFormParse(cells) {
     cells = cells || {};
-    var out = { ok: false, errors: [], warns: [] };
+    var out = { ok: false, errors: [], warns: [], src: 'form' };
     var title = _pfStr(cells.A1);
-    if (!/^SZFORM:1$/.test(_pfStr(cells[PF.marker])) && !(/수\s*배\s*서/.test(title) && /BOOKING REQUEST/i.test(title))) { out.errors.push('notForm'); return out; }
+    if (!/^SZFORM:2$/.test(_pfStr(cells[PF.marker])) && !(/수\s*배\s*서/.test(title) && /BOOKING REQUEST/i.test(title) && !/^SZFORM:1$/.test(_pfStr(cells[PF.marker])))) { out.errors.push('notForm'); return out; }
     var kind = _pfStr(cells[PF.kind]);
     out.action = /취소|キャンセル|cancel/i.test(kind) ? 'cancel' : (/변경|変更|change/i.test(kind) ? 'change' : 'new');
     out.agency = _pfStr(cells[PF.agency]); out.staff = _pfStr(cells[PF.staff]); out.contact = _pfStr(cells[PF.contact]);
-    out.ext_no = _pfStr(cells[PF.extNo]); out.product = _pfStr(cells[PF.product]) || '구마모토 시내 호텔 + 골프';
+    out.ext_no = ''; out.product = _pfStr(cells[PF.product]) || '구마모토 시내 호텔 + 골프';
     out.brand = /트라이얼|トライアル|trial/i.test(out.product) ? 'trial' : 'kumamoto';
     out.dep = _pfDate(cells[PF.dep]); out.arr = _pfDate(cells[PF.arr]);
     out.nights = (out.dep && out.arr) ? nightsBetween(out.dep, out.arr) : 0;
+    out.repTel = _pfStr(cells[PF.repTel]); out.picket = _pfStr(cells[PF.picket]);
     if (!out.agency) out.errors.push('noAgency');
     if (!out.dep || !out.arr || !(out.arr > out.dep) || out.nights > 60) out.errors.push('badDates');
     // 명단
     var ms = [], gaps = 0, i, r;
     for (i = 0; i < PF.memN; i++) {
-      r = PF.mem0 + i; var nm = _pfStr(cells['B' + r]), en = _pfStr(cells['C' + r]).replace(/\s+/g, ' ');
+      r = PF.mem0 + i; var nm = _pfStr(cells['B' + r]), en = _pfStr(cells['C' + r]).replace(/[\/,]+/g, ' ').replace(/\s+/g, ' ').trim();   // 「KIM/HYUNG JU」 꼴도 받는다
       if (!nm && !en) continue;
       var sp = en.indexOf(' '), g = _pfGender(cells['E' + r]), birth = _pfDate(cells['F' + r]);
       if (!nm || !en || !g || !birth) gaps++;
       ms.push({ seq_in_team: ms.length + 1, is_rep: ms.length === 0, name_kr: nm, name_en: en.toUpperCase(),
         name_en_last: (sp > 0 ? en.slice(0, sp) : en).toUpperCase(), name_en_first: (sp > 0 ? en.slice(sp + 1) : '').toUpperCase(),
         gender: g, birth: birth, passport_no: _pfStr(cells['G' + r]).toUpperCase().replace(/\s+/g, ''), passport_exp: _pfDate(cells['H' + r]),
-        passport_country: _pfStr(cells['I' + r]) || 'KOR', room: _pfStr(cells['J' + r]), grp: _pfStr(cells['K' + r]), note: _pfStr(cells['L' + r]) });
+        passport_country: 'KOR', room: _pfStr(cells['I' + r]), grp: _pfStr(cells['J' + r]), note: _pfStr(cells['K' + r]) });
     }
     out.members = ms; out.pax = ms.length; out.rep = ms.length ? (ms[0].name_kr || ms[0].name_en) : '';
     if (!ms.length) out.errors.push('noMembers'); else if (gaps) out.warns.push('memberGaps');
@@ -591,45 +608,109 @@
     var pc = (out.fin.from.match(/^[A-Za-z]{3}/) || [''])[0].toUpperCase();
     out.origin = PF_PORT[pc] || out.fin.from.replace(/^[A-Za-z]{3}\s*/, '');
     out.airline = (out.fin.flight.match(/^[A-Z0-9]{2}(?=\d)/) || [''])[0];
-    // 객실 — 싱글·트리플은 적은 값, 트윈은 인원에서
-    out.single = Math.min(_pfInt(cells[PF.single]), out.pax); out.triple = _pfInt(cells[PF.triple]); out.dbl = _pfInt(cells[PF.dbl]);   // 더블 칸(L15)은 2026-12 5판부터 — 옛 양식은 빈칸 = 0
+    // 객실 — 싱글·더블·트리플은 적은 값, 트윈은 인원에서
+    var asked = _pfInt(cells[PF.single]);
+    out.single = Math.min(asked, out.pax); out.triple = _pfInt(cells[PF.triple]); out.dbl = _pfInt(cells[PF.dbl]);
     var rest = out.pax - out.single - out.triple * 3 - out.dbl * 2;
     if (rest < 0) { out.warns.push('roomMismatch'); rest = Math.max(0, out.pax - out.single); out.triple = 0; out.dbl = 0; }
     out.twin = Math.floor(rest / 2); if (rest % 2) out.single += 1;
-    out.hotelWish = _pfStr(cells[PF.hotelWish]); out.hotelFix = _pfStr(cells[PF.hotelFix]); out.hotelNote = _pfStr(cells[PF.hotelNote]);
-    var hotel = out.hotelFix || out.hotelWish; if (/동급|현지\s*지정|同等|現地指定/.test(hotel)) hotel = '';
+    out.hotelWish = _pfStr(cells[PF.hotelWish]); out.hotelFix = ''; out.hotelNote = _pfStr(cells[PF.hotelNote]);
+    var hotel = out.hotelWish; if (/동급|현지\s*지정|同等|現地指定/.test(hotel)) hotel = '';
     out.hotel = hotel;
-    // 금액
-    var unit = _pfNum(cells[PF.price]), sadd = _pfNum(cells[PF.singleAdd]);
-    out.price = { unit: unit, cur: /엔|JPY|円/i.test(_pfStr(cells[PF.cur])) ? 'JPY' : 'KRW', singleAdd: sadd, total: unit ? unit * out.pax + sadd * out.single : 0,
-      fixed: _pfNum(cells[PF.priceFix]), note: _pfStr(cells[PF.priceNote]) };
-    // 골프 — 날짜는 도착일 + 줄 순서(양식의 날짜 칸은 수식이라 다시 계산한다)
+    // 금액 — 계산하지 않는다(요금은 따로 확인). 여행사가 적은 지상비 메모만 남긴다
+    out.price = { note: _pfStr(cells[PF.priceNote]) };
+    // 골프 — 날짜는 도착일 + 줄 순서(양식의 날짜 칸은 수식이라 다시 계산한다). 골프장은 그 날짜에 정해 적은 것만(희망 목록은 따로)
     var golf = [];
     for (i = 0; i < PF.golfN && out.dep; i++) {
       r = PF.golf0 + i; var ds = isoShift(out.dep, i); if (out.arr && ds > out.arr) break;
-      var rd = _pfStr(cells['C' + r]), cw = _pfStr(cells['D' + r]), cf = _pfStr(cells['H' + r]);
-      var on = /^[○◯oO0〇]$/.test(rd) || (!/^[–\-−ー—xX×]?$/.test(rd)) || (!rd && (cw || cf));
+      var rd = _pfStr(cells['C' + r]), cw = _pfStr(cells['D' + r]);
+      var on = /^[○◯oO0〇]$/.test(rd) || (!/^[–\-−ー—xX×]?$/.test(rd)) || (!rd && cw);
       if (!on) continue;
-      var course = cf || cw; if (/현지\s*지정|現地指定|3\s*색|3\s*色/.test(course)) course = '';
-      golf.push({ date: ds, course: course, hole: _pfInt(cells['F' + r]) || 18, tee: _pfTime(cells['J' + r]) || _pfTime(cells['G' + r]),
-        wish: cw, fixed: !!cf, note: _pfStr(cells['L' + r]) });
+      var course = cw; if (/현지\s*지정|現地指定|3\s*색|3\s*色/.test(course)) course = '';
+      golf.push({ date: ds, course: course, hole: 18, tee: '', wish: cw, fixed: false, note: _pfStr(cells['H' + r]) });
     }
     out.golf = golf;
-    out.request = _pfStr(cells[PF.request]); out.local = _pfStr(cells[PF.local]);
-    // 수배 화면 자동 채움이 읽는 글
-    var parts = [];
-    if (out.ext_no) parts.push(out.ext_no);
-    if (out.agency) parts.push('여행사: ' + out.agency);
-    if (hotel) parts.push(hotel);
-    if (out.single > 0 && _pfInt(cells[PF.single]) > 0) parts.push('싱글룸 ' + out.single);
-    if (out.triple > 0) parts.push('트리플 ' + out.triple);
-    if (out.dbl > 0) parts.push('더블 ' + out.dbl + '실');
-    var gs = golf.filter(function (g2) { return g2.course; }).map(function (g2) { return Number(g2.date.slice(5, 7)) + '/' + Number(g2.date.slice(8, 10)) + ' ' + g2.course; });
-    if (gs.length) parts.push('골프장: ' + gs.join(', '));
-    //  티오프 시각은 날짜 없이 라운드 순서대로만 적는다 — 날짜를 붙이면 자동 채움이 코스 날짜로 읽는다
-    var tees = golf.some(function (g2) { return g2.tee; }) ? '티오프(라운드 순): ' + golf.map(function (g2) { return g2.tee || '–'; }).join(' · ') : '';
-    var tail = [tees, out.hotelNote, out.request, out.local].filter(Boolean).join('\n');
-    out.remark = parts.join(' / ') + (tail ? '\n' + tail : '');
+    out.golfWish = _pfStr(cells[PF.golfWish]); out.teeWish = _pfStr(cells[PF.teeWish]);
+    out.request = _pfStr(cells[PF.request]); out.local = '';
+    out.remark = _pfRemark({ ext_no: '', agency: out.agency, hotel: hotel, singleAsked: asked > 0 ? out.single : 0, triple: out.triple, dbl: out.dbl, golf: golf,
+      tail: [out.golfWish ? '희망 골프장: ' + out.golfWish : '', out.teeWish ? '희망 티업: ' + out.teeWish : '', out.hotelNote,
+        (out.repTel || out.picket) ? ['대표 연락처: ' + (out.repTel || '–'), out.picket ? '피켓: ' + out.picket : ''].filter(Boolean).join(' · ') : '',
+        out.price.note ? '지상비: ' + out.price.note : '', out.request] });
+    out.ok = out.errors.length === 0;
+    return out;
+  }
+  // ── LGC 정리 시트(시트 이름 「102」) → 수배 원장 등록값 (Min 2026-12-11 「LGC 시트 그대로 올리는 기능도 … 우선은 사용하게」) ──
+  //  LGC 가 여행사 예약서를 옮겨 적어 관리하는 시트. 파일마다 칸 자리가 같다(2026-12 받은 10개 파일로 확인):
+  //   A1 예약번호(LGC0113 · 비면 파일 이름에서) · B4 발주처 · T5 발주처(한글) · E5 인원 · I5 기간 「26.12.16(水)-26.12.19(土)」
+  //   8~9행 항공(B8 입국편 · D8/D9 출발/도착 시각 · H8 귀국편 · J8/J9 · N9 P9 Q9 R9 공항) · 12~13행 메모
+  //   15~21행 날짜별 송영 「12月17日(木) アマネクホテル → グランドチャンピオン(09:12)」 → 그날 골프장·티오프·호텔
+  //   22행 객실 「ツイン 1部屋」 · 25행부터 명단(B 한글 이름 · C 영문 성 · E 영문 이름 · H 성별 · I 방 · K 조). 생년월일·여권은 없다.
+  //  결과는 partnerFormParse 와 같은 꼴(src:'lgc') — 같은 등록 길을 탄다. 같은 팀 찾기 = 예약번호.
+  function _lgcYmd(yy, m, d) { var y = Number(yy); if (y < 100) y += 2000; m = Number(m); d = Number(d); if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; return y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d; }
+  function partnerLgcIsSheet(cells) { cells = cells || {}; return /発注先/.test(_pfStr(cells.A4)) && /出国/.test(_pfStr(cells.A8)); }
+  function partnerLgcParse(cells, fileName) {
+    cells = cells || {};
+    var out = { ok: false, errors: [], warns: [], src: 'lgc', action: 'new' };
+    if (!partnerLgcIsSheet(cells)) { out.errors.push('notForm'); return out; }
+    var S = function (a) { return _half(_pfStr(cells[a])); };
+    var no = (S('A1').match(/LGC\s*\d{3,6}/i) || String(fileName || '').match(/LGC\s*\d{3,6}/i) || [''])[0].replace(/\s+/g, '').toUpperCase();
+    out.ext_no = no; if (!no) out.warns.push('lgcNoNumber');
+    out.agency = S('T5') || S('S5') || S('B4'); out.staff = S('F4'); out.contact = '';
+    var loc = S('N5') + ' ' + S('B4') + ' ' + S('A12');
+    out.brand = /트라이얼\s*리조트|トライアルリゾート/.test(loc) ? 'trial' : 'kumamoto';
+    out.product = out.brand === 'trial' ? '아소 트라이얼 리조트 + 골프' : '구마모토 시내 호텔 + 골프';
+    var pm = S('I5').match(/(\d{2,4})\.(\d{1,2})\.(\d{1,2})[^\d]*[-~〜–—][^\d]*(?:(\d{2,4})\.)?(\d{1,2})\.(\d{1,2})/);
+    out.dep = pm ? _lgcYmd(pm[1], pm[2], pm[3]) : ''; out.arr = pm ? _lgcYmd(pm[4] || pm[1], pm[5], pm[6]) : '';
+    if (out.dep && out.arr && out.arr < out.dep && pm && !pm[4]) out.arr = _lgcYmd(Number(pm[1]) + 1, pm[5], pm[6]);
+    out.nights = (out.dep && out.arr) ? nightsBetween(out.dep, out.arr) : 0;
+    if (!out.agency) out.errors.push('noAgency');
+    if (!out.dep || !out.arr || !(out.arr > out.dep) || out.nights > 60) out.errors.push('badDates');
+    // 명단
+    var ms = [], r, blank = 0;
+    for (r = 25; r <= 90 && blank < 6; r++) {
+      var nm = S('B' + r), ln = S('C' + r), fn = S('E' + r);
+      if (!nm && !ln && !fn) { blank++; continue; } blank = 0;
+      if (/^(名前|苗字|番号)/.test(nm) || /^苗字/.test(ln)) continue;
+      var en = (ln + ' ' + fn).replace(/\s+/g, ' ').trim().toUpperCase();
+      ms.push({ seq_in_team: ms.length + 1, is_rep: ms.length === 0, name_kr: nm, name_en: en, name_en_last: ln.toUpperCase(), name_en_first: fn.replace(/\s+/g, ' ').toUpperCase(),
+        gender: _pfGender(cells['H' + r]), birth: '', passport_no: '', passport_exp: '', passport_country: 'KOR', room: S('I' + r).replace(/\.0$/, ''), grp: S('K' + r).replace(/\.0$/, ''), note: '' });
+    }
+    out.members = ms; out.pax = ms.length; out.rep = ms.length ? (ms[0].name_kr || ms[0].name_en) : '';
+    if (!ms.length) out.errors.push('noMembers');
+    var px = _pfInt(S('E5')); if (px && ms.length && px !== ms.length) out.warns.push('paxMismatch');
+    // 항공
+    out.fin = { flight: S('B8').toUpperCase().replace(/\s+/g, ''), from: S('N9'), to: S('P9'), dep_time: _pfTime(cells.D8), arr_time: _pfTime(cells.D9), note: '' };
+    out.fout = { flight: S('H8').toUpperCase().replace(/\s+/g, ''), from: S('Q9'), to: S('R9'), dep_time: _pfTime(cells.J8), arr_time: _pfTime(cells.J9), note: '' };
+    if (!out.fin.flight) out.warns.push('noFlightIn'); if (!out.fout.flight) out.warns.push('noFlightOut');
+    out.origin = PF_PORT[out.fin.from.toUpperCase()] || out.fin.from; out.airline = (out.fin.flight.match(/^[A-Z0-9]{2}(?=\d)/) || [''])[0];
+    // 날짜별 송영 줄 → 골프장·티오프·호텔
+    var golf = [], hotel = '', memo = [], i;
+    for (r = 12; r <= 13; r++) { if (S('A' + r)) memo.push(S('A' + r)); }
+    for (r = 14; r <= 22; r++) {
+      var line = S('A' + r), dm = line.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/); if (!dm || !out.dep) continue;
+      var ds = _mdToIso(Number(dm[1]), Number(dm[2]), out.dep); if (!ds || ds < out.dep || (out.arr && ds > out.arr)) continue;
+      var segs = line.slice(line.indexOf(dm[0]) + dm[0].length).replace(/^\s*[(（][^)）]*[)）]/, '').split(/→|⇒|->/);
+      for (i = 0; i < segs.length; i++) {
+        var sg = segs[i].trim(), tm = sg.match(/[(（]\s*(\d{1,2}[:：]\d{2})/), name = sg.replace(/[(（].*$/, '').replace(/[※＊*].*$/, '').trim();
+        if (!name) continue;
+        if (/ホテル|ﾎﾃﾙ|イン$|INN|hotel/i.test(name)) { if (!hotel) hotel = name; continue; }
+        if (/空港|やまなみ|送迎|駅|港$/.test(name)) continue;
+        if (!golf.some(function (g) { return g.date === ds; })) golf.push({ date: ds, course: name, hole: 18, tee: tm ? _pfTime(tm[1].replace('：', ':')) : '', wish: name, fixed: true, note: '' });
+      }
+    }
+    out.golf = golf; out.hotelWish = hotel; out.hotelFix = hotel; out.hotel = hotel; out.hotelNote = '';
+    // 객실 — 「ツイン6部屋、シングル1部屋」
+    var rt = ''; for (r = 19; r <= 23; r++) { if (/ツイン|シングル|ダブル|トリプル/.test(S('A' + r))) rt += ' ' + S('A' + r); }
+    var cnt = function (re) { var m = rt.match(re); return m ? Number(m[1]) : 0; };
+    var tw = cnt(/ツイン\s*(\d{1,2})/), sgl = cnt(/シングル\s*(\d{1,2})/), db = cnt(/ダブル\s*(\d{1,2})/), tr = cnt(/トリプル\s*(\d{1,2})/);
+    out.single = Math.min(sgl, out.pax); out.dbl = db; out.triple = tr;
+    var rest = out.pax - out.single - tr * 3 - db * 2;
+    if (rest < 0) { out.warns.push('roomMismatch'); rest = Math.max(0, out.pax - out.single); out.triple = 0; out.dbl = 0; }
+    out.twin = Math.floor(rest / 2); if (rest % 2) out.single += 1;
+    if (rt && tw && tw !== out.twin) out.warns.push('roomMismatch');
+    if (!rt) out.warns.push('lgcNoRooms');
+    out.price = { note: '' }; out.golfWish = ''; out.teeWish = ''; out.request = memo.join(' / '); out.local = ''; out.repTel = ''; out.picket = '';
+    out.remark = _pfRemark({ ext_no: no, agency: out.agency, hotel: hotel, singleAsked: sgl > 0 ? out.single : 0, triple: out.triple, dbl: out.dbl, golf: golf, tail: [memo.join(' / ')] });
     out.ok = out.errors.length === 0;
     return out;
   }
@@ -755,7 +836,8 @@
     //  골프장 날짜를 읽기 전에 **조각 경계**를 표식으로 남긴다(정규화 _pnorm 이 공백·줄바꿈을 지우기 전에) — 날짜는 같은 조각 안의 코스에만 붙는다.
     //   「‡」 = 숙박 기간(「12/1~12/5」「11/4-11/8」 — 코스 날짜가 아니다) · 「|」 = 날짜의 끝(「12/1 4명」이 「12/14명」으로 붙지 않게) ·
     //   「¶」 = 줄바꿈 · 「§」 = 구분자로 쓴 슬래시(앞뒤 한쪽이라도 빈칸 — 날짜의 슬래시는 숫자에 붙어 있다). 이름 찾기에는 영향이 없다.
-    var txtG = txt.replace(/\d{1,2}\/\d{1,2}[ \t　]*[~〜\-–—][ \t　]*(?:\d{1,2}\/)?\d{1,2}(?![\d\/:])/g, '‡')
+    //  「희망 골프장: …」 줄은 여행사의 희망 목록일 뿐 날짜별 확정이 아니다 — 골프장 읽기에서 뺀다(수배서 2판 · 목록이 박수보다 길면 체류 밖 날짜까지 잡혔다)
+    var txtG = txt.replace(/^[ \t]*(?:희망\s*골프장|希望ゴルフ場)[ \t]*[:：].*$/gm, '').replace(/\d{1,2}\/\d{1,2}[ \t　]*[~〜\-–—][ \t　]*(?:\d{1,2}\/)?\d{1,2}(?![\d\/:])/g, '‡')
       .replace(/(\d{1,2}\/\d{1,2})(?=[\s　·・\-ー_~〜()（）\[\]「」『』'"\.])/g, '$1|')
       .replace(/([\s　·・\-ー_~〜()（）\[\]「」『』'"\.])(\d{1,2}\/\d{1,2})(?!\d)/g, '$1|$2')                 // 날짜의 앞도(「트윈 2 11/5」가 「트윈211/5」로 붙지 않게)
       .replace(/\r?\n/g, '¶').replace(/[ \t　]+\/[ \t　]*|[ \t　]*\/[ \t　]+/g, '§');
@@ -3072,7 +3154,7 @@
     PARTNER_BRANDS: PARTNER_BRANDS,
     partnerBrand: partnerBrand,
     partnerBrandDef: partnerBrandDef, partnerBrandRef: partnerBrandRef,
-    partnerFormParse: partnerFormParse, partnerFormMatch: partnerFormMatch,
+    partnerFormParse: partnerFormParse, partnerLgcParse: partnerLgcParse, partnerLgcIsSheet: partnerLgcIsSheet, partnerFormMatch: partnerFormMatch,
     partnerLabel: partnerLabel,
     partnerSegment: partnerSegment,
     partnerAgency: partnerAgency,

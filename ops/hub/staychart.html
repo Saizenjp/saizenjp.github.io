@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 월간 숙박 현황표</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=106"></script>
+<script src="../assets/saizen-core.js?v=107"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -93,6 +93,7 @@
   .sc tr.tot td{background:#e6ebdf;font-weight:900}
   .sc tbody tr:hover td{filter:brightness(.96)}
   .sc th.tt{background:#e4e9dc}
+  .sc .sl{display:none} @media screen{ html[lang="ko"] body:not(.fitm) .sc .pj, html[lang="en"] body:not(.fitm) .sc .pj{display:none} html[lang="ko"] body:not(.fitm) .sc .sl, html[lang="en"] body:not(.fitm) .sc .sl{display:inline} }   /* 화면은 고른 언어, 인쇄·한 장 맞춤 측정은 일본어 머리글 그대로 */
   .sc td.cls{font-size:.9em} .sc td.name{font-weight:700;line-height:1.25;padding-top:1px;padding-bottom:1px} .sc td.name small.en{white-space:nowrap;letter-spacing:-.01em;font-size:.72em;line-height:1.1;margin-top:1px}   /* 이름 줄과 영문 줄이 겹치지 않게(2026-12-11 검수) */
   .sc td a.go{color:inherit;text-decoration:none;cursor:pointer} .sc td a.go:hover{color:var(--accent);text-decoration:underline}
   .sc tr.cxh td{background:var(--surface);color:#b13b2c;font-weight:800;text-align:left;padding:6px 8px} .sc tr.cx td{color:#b13b2c;text-align:left} .sc tr.cx td.pax{text-align:center}   /* 취소된 예약 — 지우지 않고 맨 아래 빨간 글씨(Min 2026-12-09) */
@@ -142,7 +143,7 @@
     .sc td,.sc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=48.0">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=48.1">
 </head>
 <body data-so-area="staychart">
 <script>(function(){ var b=new URLSearchParams(location.search).get('brand')||''; if(/^(kumamoto|trial)$/.test(b)) document.body.setAttribute('data-so-area','partner_'+b); })();</script>
@@ -180,6 +181,7 @@
     <input class="inp" type="search" id="q" autocomplete="off" style="padding:5px 8px;width:190px">
     <label><input type="checkbox" id="opt-group" checked> <span id="t-group"></span></label>
     <span class="zoom" id="zoom"><button class="btn xs ghost" id="zoom-dn" type="button">A−</button><b id="zoom-v">120%</b><button class="btn xs ghost" id="zoom-up" type="button">A＋</button></span>
+    <a class="btn sm ghost" id="go-ops" href="partner_ops.html" style="text-decoration:none" hidden></a>
     <button class="btn sm" id="btn-print" type="button"></button>
     <span class="sum" id="sum"></span><span class="fitnote" id="fitnote"></span>
   </div>
@@ -191,27 +193,27 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=48.0"></script>
+<script src="../assets/saizen-ops.js?v=48.1"></script>
 <script>
 const $=s=>document.querySelector(s);
 const L={
   ja:{ step:'客室 · 月間宿泊現況表', connHint:'接続情報はこのブラウザにのみ保存されます。', group:'宿泊先ごとにまとめる', print:'🖨 印刷 (A3 横)',
-       desc:'チーム×日付の宿泊表（泊まる夜ごとに人数）。登録データから自動生成 — 待機予約は除外、前月入国・翌月帰国のチームはこの月の夜だけ表示。到着/出発時刻は名簿の代表者の便。印刷はA3横、ページごとに見出しを繰り返します。ヤマナミ以外（クジュ・ガンジー・志津）は文字を自動で縮めて必ず1枚に収めます。入国日・帰国日が土日祝なら日付欄に色（日・祝は赤、土は青）、4名以上のチームは左の情報欄が黄色。',
-       qPh:'検索: 代表者・予約番号・旅行会社…', all:'すべて', accY:'やまなみ', accK:'久住', accG:'ガンジー', accS:'志津', loading:'読み込み中…', empty:'この月の宿泊はありません', needConn:'接続後に表示します',
+       desc:'チームごとに、泊まる夜の人数を日付順に見る表です。読み方は上の「このページの説明」を開いてください。',
+       goOps:'手配リストへ', qPh:'検索: 代表者・予約番号・旅行会社…', all:'すべて', accY:'やまなみ', accK:'久住', accG:'ガンジー', accS:'志津', loading:'読み込み中…', empty:'この月の宿泊はありません', needConn:'接続後に表示します',
        sum:(t,p,n)=>`${t}チーム · ${p}名 · 延べ${n}泊`, outAt:'出力', teams:'チーム', pax:'名', nights:'延べ泊', loadFail:'読み込み失敗', zoomT:'画面の文字サイズ(このPCに保存 · 印刷には影響しません)', fit:p=>`1枚に収める: 文字 ${p}%`, fitMulti:'ヤマナミを含む → 複数枚',
-       stepP:b=>`${b} · 月間宿泊現況表`, flColor:'マスの色＝到着便', flNone:'便名なし', flRet:'帰国便', flOut:'右端の線＝帰国便が別の航空会社のとき、その色', descP:'熊本市内・トライアル商品の宿泊表（チーム×日付、泊まる夜ごとに人数）。登録データ（市内・トライアル予約の別台帳）から自動生成 — 待機予約は除外。IN/OUT はこの商品の宿泊区間: 単独商品は予約期間全体、コンボ（例: 熊本市内ホテル3泊＋ヤマナミ2泊）は商品名の「N泊」と順序で切り、相手側の宿泊先を小さく表示。区間を読めなかったチームは予約期間全体を表示し「確認」を付けます。到着/出発時刻は、その日が入国日/帰国日のときだけ名簿の代表者の便から。旅行会社・ホテル・部屋数（T=ツイン S=シングル Tr=トリプル）・担当は手配リストの入力値（旅行会社はエムクリック備考から読んだ値も）。印刷はA3横で必ず1枚。泊まるマスの色は到着便（名簿の代表者の便）ごとに分かれ、表の上に凡例が出ます。帰国便が別の航空会社なら右端の線がその色。',
+       stepP:b=>`${b} · 月間宿泊現況表`, flColor:'マスの色＝到着便', flNone:'便名なし', flRet:'帰国便', flOut:'右端の線＝帰国便が別の航空会社のとき、その色', descP:'熊本市内・トライアル商品のチームごとに、泊まる夜の人数を日付順に見る表です。予約番号・代表者を押すと手配リストのそのチームへ移ります。',
        cxH:n=>`キャンセル ${n}件 — 表・合計には入りません`, cxAt:(d,b)=>`キャンセル ${d}${b?' · '+b:''}`, kindSolo:'単独', kindCombo:'コンボ', unsureT:'商品名から宿泊区間を読めませんでした — 予約期間全体を表示（Mクリックの商品名を確認）', needSql:'熊本市内・トライアルの宿泊表はまだ使えません — 管理者にお問い合わせください (コード 159)' },
   ko:{ step:'객실 · 월간 숙박 현황표', connHint:'연결 정보는 이 브라우저에만 저장됩니다.', group:'숙소별 묶음', print:'🖨 인쇄 (A3 가로)',
-       desc:'팀×날짜 숙박표(묵는 밤마다 인원). 등록 데이터에서 자동 생성 — 대기 예약 제외, 전달 입국·다음 달 귀국 팀은 이 달 밤만 표시. 도착/출발 시각은 명단 대표자의 항공편. 인쇄는 A3 가로, 페이지마다 머리 반복. 야마나미를 뺀 숙소(쿠주·간지·시즈)는 글자를 자동으로 줄여 무조건 한 장에 맞춥니다. 입국·귀국일이 토·일·공휴일이면 날짜 칸에 색(일·공휴일 빨강, 토 파랑), 4명 이상 팀은 왼쪽 정보 칸이 노랗게 표시됩니다.',
-       qPh:'검색: 대표자·예약번호·여행사…', all:'전체', accY:'야마나미', accK:'쿠주', accG:'간지', accS:'시즈', loading:'불러오는 중…', empty:'이 달 숙박이 없습니다', needConn:'연결 후 표시됩니다',
+       desc:'팀마다 묵는 밤의 인원을 날짜순으로 보는 표입니다. 읽는 법은 위 「이 페이지 설명」을 펼쳐 보세요.',
+       goOps:'수배 목록으로', qPh:'검색: 대표자·예약번호·여행사…', all:'전체', accY:'야마나미', accK:'쿠주', accG:'간지', accS:'시즈', loading:'불러오는 중…', empty:'이 달 숙박이 없습니다', needConn:'연결 후 표시됩니다',
        sum:(t,p,n)=>`${t}팀 · ${p}명 · 연 ${n}박`, outAt:'출력', teams:'팀', pax:'명', nights:'연박', loadFail:'불러오기 실패', zoomT:'화면 글자 크기(이 PC에 저장 · 인쇄에는 영향 없음)', fit:p=>`한 장 맞춤: 글자 ${p}%`, fitMulti:'야마나미 포함 → 여러 장',
-       stepP:b=>`${b} · 월간 숙박 현황표`, flColor:'칸 색 = 입국편', flNone:'편명 없음', flRet:'귀국편', flOut:'오른쪽 끝 선 = 귀국편이 다른 항공사일 때 그 색', descP:'구마모토 시내 · 트라이얼 상품의 숙박표(팀×날짜, 묵는 밤마다 인원). 등록 데이터(시내·트라이얼 예약 별도 원장)에서 자동 생성 — 대기 예약 제외. IN/OUT은 이 상품의 숙박 구간: 단독 상품은 예약 기간 전체, 콤보(예: 구마모토 시내호텔 3박 + 야마나미 2박)는 상품명의 「N박」과 순서로 잘라 상대 쪽 숙소를 작게 표시합니다. 구간을 못 읽은 팀은 예약 기간 전체를 보이고 「確認」을 붙입니다. 도착/출발 시각은 그날이 입국일/귀국일일 때만 명단 대표자의 항공편에서. 여행사·호텔·객실 수(T=트윈 S=싱글 Tr=트리플)·담당은 수배 목록(手配リスト)에 입력된 값(여행사는 엠클릭 비고에서 읽은 값도). 인쇄는 A3 가로 무조건 한 장. 묵는 칸의 색은 입국편(명단 대표자의 항공편)별로 나뉘고 표 위에 범례가 나옵니다. 귀국편이 다른 항공사면 오른쪽 끝 선이 그 색.',
+       stepP:b=>`${b} · 월간 숙박 현황표`, flColor:'칸 색 = 입국편', flNone:'편명 없음', flRet:'귀국편', flOut:'오른쪽 끝 선 = 귀국편이 다른 항공사일 때 그 색', descP:'구마모토 시내·트라이얼 상품 팀마다 묵는 밤의 인원을 날짜순으로 보는 표입니다. 예약번호·대표자를 누르면 수배 목록의 그 팀으로 갑니다.',
        cxH:n=>`취소 ${n}건 — 표·합계에는 들어가지 않습니다`, cxAt:(d,b)=>`취소 ${d}${b?' · '+b:''}`, kindSolo:'단독', kindCombo:'콤보', unsureT:'상품명에서 숙박 구간을 못 읽었습니다 — 예약 기간 전체를 표시(엠클릭 상품명 확인)', needSql:'구마모토 시내 · 트라이얼 숙박표는 아직 쓸 수 없습니다 — 관리자에게 문의해 주세요 (코드 159)' },
   en:{ step:'Rooms · Monthly stay chart', connHint:'Connection info is stored only in this browser.', group:'Group by lodging', print:'🖨 Print (A3 landscape)',
-       desc:'Team × date stay chart (guests per night). Built from registered data — waiting bookings excluded; teams spanning month edges show only this month\'s nights. Arrival/departure times come from the representative\'s flights. Prints on A3 landscape with the header repeated per page. Lodgings other than Yamanami (Kuju, Guernsey, Shizu) are always fitted on one page by shrinking the text. Arrival/return dates on weekends or holidays are coloured (Sun/holiday red, Sat blue) and teams of 4 or more have a yellow info block.',
-       qPh:'Search: lead name, booking no., agency…', all:'All', accY:'Yamanami', accK:'Kuju', accG:'Guernsey', accS:'Shizu', loading:'Loading…', empty:'No stays this month', needConn:'Shown after connecting',
+       desc:'A chart of guests per night for each team. Open “About this page” above for how to read it.',
+       goOps:'To arrangement list', qPh:'Search: lead name, booking no., agency…', all:'All', accY:'Yamanami', accK:'Kuju', accG:'Guernsey', accS:'Shizu', loading:'Loading…', empty:'No stays this month', needConn:'Shown after connecting',
        sum:(t,p,n)=>`${t} teams · ${p} guests · ${n} guest-nights`, outAt:'Printed', teams:'teams', pax:'guests', nights:'guest-nights', loadFail:'Load failed', zoomT:'On-screen text size (saved on this PC · does not affect printing)', fit:p=>`Fit to one page: text ${p}%`, fitMulti:'Includes Yamanami → several pages',
-       stepP:b=>`${b} · Monthly stay chart`, flColor:'Cell colour = arrival flight', flNone:'No flight', flRet:'return flight', flOut:'Right-edge line = return flight colour when it is a different airline', descP:'Stay chart for Kumamoto city · Trial products (team × date, guests per night). Built from registered data (the separate city · Trial booking ledger) — waiting bookings excluded. IN/OUT is the stay segment of this product: single products span the whole booking; combos (e.g. Kumamoto city hotel 3 nights + Yamanami 2 nights) are cut by the "N nights" in the product name and their order, with the other lodging shown small. Teams whose segment could not be read show the full booking span with 確認. Arrival/departure times appear only when that day is the arrival/return day. Agency · hotel · rooms (T=twin S=single Tr=triple) · staff come from the arrangement list (agency also read from the M-click remark). Prints on A3 landscape, always one page. Night cells are coloured by arrival flight (the flight of the roster representative) with a legend above the table; when the return flight is a different airline the right-edge line takes its colour.',
+       stepP:b=>`${b} · Monthly stay chart`, flColor:'Cell colour = arrival flight', flNone:'No flight', flRet:'return flight', flOut:'Right-edge line = return flight colour when it is a different airline', descP:'Guests per night for each Kumamoto city / Trial team. Click a booking number or lead name to open that team in the arrangement list.',
        cxH:n=>`${n} cancelled — not in the chart or totals`, cxAt:(d,b)=>`Cancelled ${d}${b?' · '+b:''}`, kindSolo:'Single', kindCombo:'Combo', unsureT:'Stay segment could not be read from the product name — full booking span shown (check the product name in M-click)', needSql:'The Kumamoto city · Trial stay chart is not available yet — please contact the administrator (code 159)' },
 };
 function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
@@ -393,8 +395,11 @@ function headHTML(ym, tot){
   const N=daysIn(ym);
   const info=BRAND?[['No.','행사'],['代表者','대표자'],['旅行会社','여행사'],['ホテル','호텔'],['部屋','객실'],['担当','담당'],['区分','구분'],['人数','인원'],['IN','체크인'],['到着','도착'],['OUT','체크아웃'],['出発','출발'],['泊','박수']]
                   :[['No.','행사'],['代表者','대표자'],['タグ','태그'],['区分','회원구분'],['人数','인원'],['宿泊先','숙소'],['入国','입국'],['到着','도착'],['帰国','귀국'],['出発','출발'],['泊','박수']];
-  const r1='<tr>'+info.map(([j,k])=>`<th rowspan="5" class="tt">${j}<small>${k}</small></th>`).join('')+Array.from({length:N},(_,i)=>`<th class="d day num${dayCls(ym,i+1)}">${i+1}</th>`).join('')+'</tr>';
-  const r2='<tr>'+Array.from({length:N},(_,i)=>`<th class="d day${dayCls(ym,i+1)}"><span class="wd">${WD_JA[wdOf(dstr(ym,i+1))]}</span></th>`).join('')+'</tr>';
+  //  머리글 = 인쇄는 일본어(+작은 한국어) 그대로, **화면은 고른 언어로**(Min 2026-12-11 「한국어 체크했을 때 일본어 표기가 저렇게 나오는 것」) — .pj = 인쇄용, .sl = 화면용(CSS 가 가른다)
+  const EN={'No.':'No.','代表者':'Lead','旅行会社':'Agency','ホテル':'Hotel','部屋':'Rooms','担当':'Staff','区分':'Type','人数':'Pax','IN':'IN','到着':'Arr.','OUT':'OUT','出発':'Dep.','泊':'N','タグ':'Tag','宿泊先':'Lodging','入国':'Arrive','帰国':'Return'};
+  const sl=(j,k)=>lang()==='ko'?k:(lang()==='en'?(EN[j]||j):j), WDL=lang()==='ko'?['일','월','화','수','목','금','토']:(lang()==='en'?['Su','Mo','Tu','We','Th','Fr','Sa']:WD_JA);
+  const r1='<tr>'+info.map(([j,k])=>`<th rowspan="5" class="tt"><span class="pj">${j}<small>${k}</small></span><span class="sl">${sl(j,k)}</span></th>`).join('')+Array.from({length:N},(_,i)=>`<th class="d day num${dayCls(ym,i+1)}">${i+1}</th>`).join('')+'</tr>';
+  const r2='<tr>'+Array.from({length:N},(_,i)=>`<th class="d day${dayCls(ym,i+1)}"><span class="wd"><span class="pj">${WD_JA[wdOf(dstr(ym,i+1))]}</span><span class="sl">${WDL[wdOf(dstr(ym,i+1))]}</span></span></th>`).join('')+'</tr>';
   const row=(lbl,arr,cls)=>'<tr>'+Array.from({length:N},(_,i)=>`<th class="d ${cls}${dayCls(ym,i+1)}" title="${lbl}">${arr[i+1]||''}</th>`).join('')+'</tr>';
   // 머리 3~5줄: 그날 밤 宿泊 인원 · 그날 到着 인원 · 그날 出発 인원 (왼쪽 라벨은 info 칸 rowspan 아래 첫 칸에 못 넣어 툴팁+범례로)
   return '<thead>'+r1+r2+row('宿泊 · 숙박',tot.stay,'num stay')+row('到着 · 도착',tot.arrv,'num arr')+row('出発 · 출발',tot.leave,'num lv')+'</thead>';
@@ -407,7 +412,7 @@ function teamRowHTML(t, ym){
   const noTail=t.no.includes('-')?t.no.split('-').pop():t.no;
   if(BRAND){   // 区分(単独/コンボ + 상대 숙소) · IN(←상대 숙소에서) · 到着(입국일일 때만) · OUT(→상대 숙소로) · 出発(귀국일일 때만) · 泊
     const kind=t.combo?`${esc(tx('kindCombo'))}${t.other?`<small>${esc(t.other)}</small>`:''}`:esc(tx('kindSolo'));
-    const unsure=t.sure?'':`<span class="unsure" title="${esc(tx('unsureT'))}">確認</span>`;
+    const unsure=t.sure?'':`<span class="unsure" title="${esc(tx('unsureT'))}"><span class="pj">確認</span><span class="sl">${lang()==='ko'?'확인':(lang()==='en'?'Check':'確認')}</span></span>`;
     const inFrom=(t.combo&&t.fullDep&&t.dep>t.fullDep&&t.other)?`<small>← ${esc(t.other)}</small>`:'';
     const outTo=(t.combo&&t.fullArr&&t.arr<t.fullArr&&t.other)?`<small>→ ${esc(t.other)}</small>`:'';
     const hotel=(lang()==='ja'?t.hotelJa:(t.hotelKo||t.hotelJa))||t.hotelNote||'';   // 수배 목록의 호텔(등록 외 호텔은 메모)
@@ -436,6 +441,7 @@ function cxRowsHTML(ym){ const CX=CANC.filter(qOk); if(!BRAND||!CX.length) retur
   return `<tr class="cxh"><td colspan="${n}">${esc(tx('cxH')(CX.length))}</td></tr>`+CX.map(c=>`<tr class="cx"><td class="mono num">${esc(c.no)}</td><td class="l name">${esc(c.rep)}</td><td class="l ag">${esc(c.agency)}</td><td colspan="4"></td><td class="pax">${c.pax}</td><td class="mono">${md(c.dep)}</td><td></td><td class="mono">${md(c.arr)}</td><td colspan="${n-11}">${esc(tx('cxAt')(dt(c.at),c.by))}</td></tr>`).join(''); }
 function render(){
   const tbl=$('#tbl'); if(!tbl) return;
+  { const go=$('#go-ops'); if(go&&BRAND) go.href='partner_ops.html?ym='+encodeURIComponent(LOADED||YM||''); }
   const ym=LOADED||YM; if(!ym||(!TEAMS.length&&!(BRAND&&CANC.length))){ tbl.innerHTML=`<tbody><tr><td class="empty">${esc(supa?tx('empty'):tx('needConn'))}</td></tr></tbody>`; $('#sum').textContent=''; $('#pt').innerHTML=''; if($('#fll')) $('#fll').innerHTML=''; return; }
   const list=visibleTeams().slice().sort(sortTeams);
   FL=BRAND?buildFlightMap(list,ym):null;
@@ -508,6 +514,7 @@ function applyStatic(){
   if(BRAND) document.title='Yamanami 운영 관리 · '+brandLabel()+' · 월간 숙박 현황표';
   $('#btn-print').textContent=tx('print'); $('#t-desc').textContent=BRAND?tx('descP'):tx('desc'); const em=$('#t-empty'); if(em) em.textContent=tx('needConn');
   const z=$('#zoom'); if(z) z.title=tx('zoomT');
+  const go=$('#go-ops'); if(go){ go.hidden=!BRAND; go.textContent=tx('goOps'); go.href='partner_ops.html?ym='+encodeURIComponent(LOADED||YM||''); }
   const qi=$('#q'); if(qi){ qi.placeholder=tx('qPh'); qi.title=tx('qPh'); }
   renderChips();
 }
