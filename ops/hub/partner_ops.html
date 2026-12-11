@@ -193,6 +193,7 @@
   table.tee{width:100%;border-collapse:collapse;font-size:13px} table.tee th,table.tee td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:middle} table.tee th{font-size:11.5px;color:var(--text2)}
   table.tee tr.crs td{background:var(--surface2);font-weight:800} table.tee input.inp{width:86px;padding:4px 6px;font-family:var(--mono)} table.tee a{color:var(--accent);font-weight:700;text-decoration:none;cursor:pointer}
   .bd.src{background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+  .detail .frm.stf{margin:8px 0 2px;grid-template-columns:minmax(0,240px)}
   .detail .rov{display:block;font-size:12.5px;font-weight:700;color:var(--text);padding:3px 0;min-height:20px;word-break:keep-all} .detail .rov.nil{color:var(--muted);font-weight:400} .detail .ckl .rov{display:inline}
   .savebar{position:sticky;top:0;z-index:6;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--surface);border-bottom:1px solid var(--border);padding:6px 8px 8px;margin:4px 0 6px;font-size:12px;font-weight:700;color:var(--muted)}
   .savebar.on{background:#fbf3e2;border:1px solid #e8d7a8;color:#7a5a16;border-radius:8px}
@@ -253,7 +254,7 @@
   @media (min-width:1400px) and (max-width:1799px){ .cols:not(.nosel) .lt .cdp{display:none} }
   .detail textarea.inp{width:100%;min-height:64px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=48.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=48.6">
 </head>
 <body data-so-area="partner_kumamoto partner_trial">
 <div class="topbar so-bar">
@@ -340,7 +341,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=48.5"></script>
+<script src="../assets/saizen-ops.js?v=48.6"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1110,11 +1111,11 @@ function renderDetail(){
   box.classList.add('open'); if(!d.dirty) box.scrollTop=0;
 }
 /* 오른쪽 상세 = 보기 전용(Min 2026-12-11 「등록된 엑셀 정보 그대로 나오게 … 완전히 보기 전용, 현지에서 메모할 것은 따로 적는다」).
-   입력 칸을 그 값의 글자로 바꾸고 추가·삭제·견적 수정을 없앤다. 남는 입력 = 메모(저장)와 더블 체크뿐. 값은 등록 데이터·올린 파일·자동 채움에서만 온다. */
+   입력 칸을 그 값의 글자로 바꾸고 추가·삭제·견적 수정을 없앤다. 남는 입력 = 담당자·메모(저장)와 더블 체크뿐. 값은 등록 데이터·올린 파일·자동 채움에서만 온다. */
 function lockDetail(box){
   box.querySelectorAll('details.qfix,[data-act="golfAdd"],[data-act="dispAdd"],[data-act="golfDel"],[data-act="dispDel"],.hint:not(.say)').forEach(e=>e.remove());
   box.querySelectorAll('input,select,textarea').forEach(el=>{
-    if(el.dataset.f==='memo'||el.dataset.dck!=null) return;
+    if(el.dataset.f==='memo'||el.dataset.f==='staff'||el.dataset.dck!=null) return;
     let v='', keep=true;
     if(el.tagName==='SELECT'){ const o=el.options[el.selectedIndex], au=(el.dataset.ar!=null||el.dataset.ag!=null); v=(o&&(el.value!==''||au))?o.textContent.split(' · ')[0]:''; }
     else if(el.type==='checkbox'){ v=el.checked?'✓':''; }
@@ -1122,6 +1123,15 @@ function lockDetail(box){
     if(!v&&!keep){ el.remove(); return; }   /* 빈 글 칸(비고 등)은 없앤다 */
     const sp=document.createElement('span'); sp.className='rov'+(v?'':' nil'); sp.textContent=v||'—'; el.replaceWith(sp);
   });
+  /* 「기타」 접이(여행사·묶음·호텔 비고)는 값이 있는 것만 위 요약 줄로 올리고, 메모는 그 바로 아래로(Min 2026-12-11 「메모 위로 올리고, 여행사·묶음 등은 그냥 위로」) */
+  const kv=box.querySelector('.kv'), memo=box.querySelector('[data-f="memo"]'), msec=memo&&memo.closest('.sec');
+  box.querySelectorAll('details.so-fold').forEach(dt=>{ if(dt.classList.contains('qfix')||!dt.querySelector('.frm')||dt.contains(memo)) return;
+    dt.querySelectorAll('.frm label').forEach(lb=>{ const v=lb.querySelector('.rov'); if(!v||v.classList.contains('nil')||!kv) return; const k=(lb.firstChild&&lb.firstChild.nodeType===3?lb.firstChild.textContent:'').trim(); if(!k) return;
+      const b=document.createElement('b'); b.textContent=k; const sp=document.createElement('span'); sp.textContent=v.textContent; kv.appendChild(b); kv.appendChild(sp); });
+    dt.remove(); });
+  if(kv&&msec) kv.after(msec);
+  const st=box.querySelector('select[data-f="staff"]'), sl=st&&st.closest('label');   /* 담당자 지정은 남긴다 — 맨 위(메모 위)에(Min 「담당자 설정도 만들어서 상단에」) */
+  if(kv&&sl){ const w=document.createElement('div'); w.className='frm stf'; w.appendChild(sl); kv.after(w); }
 }
 // 배차 줄 — 저장 행과 자동 줄(prop)을 같은 모양으로. 자동 줄은 고치는 순간 저장 대상이 된다(「제안 추가」 버튼 없음).
 function dispRowHTML(r,prop,i){
