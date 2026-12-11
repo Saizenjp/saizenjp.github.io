@@ -1545,15 +1545,15 @@ $('#btn-bulk').addEventListener('click',()=>openBulk());
 //  그 줄의 [되살리기]를 누르면 표시를 지워 원래대로 돌아온다. 등록 데이터(엠클릭)에서 온 팀은 다음 등록 때 파일에 있으면 저절로 되살아난다.
 async function deleteTeam(t){ if(!t||!supa) return; if(!HAS_212){ toast(tx('delNeed'),'warn'); return; } if(DR&&DR.dirty&&!window.confirm(tx('delDirty'))) return;
   if(!window.confirm(tx('delAsk',t.rep,mmdd(t.dep)+'→'+mmdd(t.arr),t.pax)+(t.src==='form'?'':'\n\n'+tx('delMclick')))) return;
-  const {data,error}=await supa.from('partner_bookings').update({cancelled_at:new Date().toISOString(),cancelled_by:who()||null}).eq('event_seq',t.seq).select('event_seq');
-  if(error){ toast(tx('delFail')+': '+error.message,'err'); return; }
-  if(!(data||[]).length){ toast(tx('delDenied'),'warn'); return; }
+  const {data,error}=await supa.rpc('partner_booking_cancel',{p_seq:t.seq,p_on:true,p_by:who()||''});   /* SQL 214 — 수배 담당도 취소 표시 두 칸만 바꾼다 */
+  if(error){ toast(String(error.code)==='42501'?tx('delDenied'):tx('delFail')+': '+error.message,String(error.code)==='42501'?'warn':'err'); return; }
+  if(!data||data.ok===false){ toast(tx('delFail'),'err'); return; }
   logChange(t.seq,'team_delete',`${t.rep} · ${mmdd(t.dep)}→${mmdd(t.arr)} · ${t.pax}`,{no:t.no,src:t.src});
   DR=null; SEL=null; toast(tx('delDone',t.rep),'ok'); load(); }
 async function restoreTeam(seq){ if(!supa||!canLeave()) return; const c=CANC.find(x=>x.seq===Number(seq)); if(!c) return;
-  const {data,error}=await supa.from('partner_bookings').update({cancelled_at:null,cancelled_by:null}).eq('event_seq',c.seq).select('event_seq');
-  if(error){ toast(tx('delFail')+': '+error.message,'err'); return; }
-  if(!(data||[]).length){ toast(tx('delDenied'),'warn'); return; }
+  const {data,error}=await supa.rpc('partner_booking_cancel',{p_seq:c.seq,p_on:false,p_by:''});
+  if(error){ toast(String(error.code)==='42501'?tx('delDenied'):tx('delFail')+': '+error.message,String(error.code)==='42501'?'warn':'err'); return; }
+  if(!data||data.ok===false){ toast(tx('delFail'),'err'); return; }
   logChange(c.seq,'team_restore',`${c.rep} · ${mmdd(c.dep)}→${mmdd(c.arr)} · ${c.pax}`,{no:c.no}); toast(tx('resDone',c.rep),'ok'); load(); }
 $('#btn-print').addEventListener('click',()=>printList());
 // ── 수배서(엑셀 양식) 올려서 등록 — SQL 211 (Min 2026-12-09) ─────────────────────────────────────
