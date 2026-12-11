@@ -147,3 +147,18 @@ test('partnerLgcParse — 예약번호는 파일 이름에서도 · 인원 칸�
   // 다시 올리면 같은 예약번호의 팀을 찾는다
   assert.equal(C.partnerFormMatch({ ext_no: 'LGC0999', agency: '가나다투어', dep: '2026-12-30', rep: '홍길동' }, [{ seq: 5, source: 'form', ext_no: 'lgc0999', agency: 'x', dep: '2026-12-01', rep: 'y' }]), 5);
 });
+
+// ── 파일에 적은 방·조 → 객실·조 지정 (Min 2026-12-11 「엑셀에 AAA,BBB 또는 1111,2222 로 조 구분을 해놓으면 시스템이 판단 가능하지?」)
+test('partnerFormPins — 같은 값을 적은 사람끼리 한 조·한 방: 조 번호는 처음 나온 순서, 방은 인원에 맞는 종류의 빈 방', () => {
+  const ms = [11, 12, 13, 14, 15].map((id, i) => ({ id, seq_in_team: i + 1 }));
+  const rm = (rooms, grps) => rooms.map((r, i) => ({ n: i + 1, room: r, grp: grps[i] }));
+  let p = C.partnerFormPins(ms, rm(['1', '1', '2', '2', '3'], ['AAA', 'AAA', 'BBB', 'BBB', 'BBB']), { twin: 2, single: 1 });
+  assert.deepEqual(p.room, { 11: 'T1', 12: 'T1', 13: 'T2', 14: 'T2', 15: 'S1' });
+  assert.deepEqual(p.grp, { 11: 1, 12: 1, 13: 2, 14: 2, 15: 2 }); assert.deepEqual(p.grpOver, []);
+  p = C.partnerFormPins(ms, rm(['가', '나', '가', '나', ''], [2222, 1111, 2222, 1111, '']), { twin: 1, dbl: 1, single: 1 });   // 떨어져 앉아도 같은 값이면 같은 방 · 트윈이 모자라면 더블
+  assert.deepEqual(p.room, { 11: 'T1', 13: 'T1', 12: 'D1', 14: 'D1' }); assert.deepEqual(p.grp, { 11: 1, 13: 1, 12: 2, 14: 2 });
+  p = C.partnerFormPins(ms, rm(['1', '1', '1', '2', '2'], ['A', 'A', 'A', 'A', 'A']), { twin: 2, single: 1 });   // 3명 방인데 트리플이 없다 → 그 방은 지정하지 않음(자동) · 5명 한 조 = 넘침
+  assert.deepEqual(p.room, { 14: 'T1', 15: 'T1' }); assert.deepEqual(p.grpOver, [1]);
+  assert.deepEqual(C.partnerFormPins(ms, null, { twin: 3 }), { room: {}, grp: {}, grpOver: [] });
+  assert.deepEqual(C.partnerFormPins(ms, rm(['', '', '', '', ''], ['', '', '', '', '']), { twin: 3 }), { room: {}, grp: {}, grpOver: [] });
+});

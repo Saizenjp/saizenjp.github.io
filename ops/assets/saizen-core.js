@@ -1098,6 +1098,29 @@
     list.forEach(function (id) { groups[of[id] - 1].ids.push(id); });                      // 조 안 순서 = 명단 순
     return { n: G, size: size, groups: groups, of: of, auto: auto, pinned: pinned, over: groups.filter(function (x) { return x.ids.length > size; }).map(function (x) { return x.no; }) };
   }
+  //  파일(수배서 양식·LGC 시트)에 적은 방·조 → 지정(pins). 표기는 따지지 않는다(A·B / AAA·BBB / 1111·2222) — 같은 값 = 같은 방·같은 조.
+  //   rooming = [{n(명단 순번 seq_in_team), room, grp}] · 조 번호 = 값이 처음 나온 순서(1,2,…) · 방 = 그 인원에 맞는 종류(2명 트윈→더블 · 3명 트리플 · 1명 싱글)의 빈 방.
+  //   맞는 방이 없으면 그 방 사람들은 지정하지 않는다(자동 배정에 맡긴다). grpOver = 4명을 넘는 조 번호.
+  function partnerFormPins(members, rooming, rooms) {
+    var out = { room: {}, grp: {}, grpOver: [] }; if (!Array.isArray(rooming) || !rooming.length) return out;
+    var byN = {}; rooming.forEach(function (x) { if (x && x.n != null) byN[Number(x.n)] = x; });
+    var norm = function (v) { return String(v == null ? '' : v).replace(/\s+/g, '').toUpperCase(); };
+    var gNo = {}, gCnt = {}, gN = 0, rKeys = [], rIds = {};
+    (members || []).forEach(function (m) {
+      var x = byN[Number(m.seq_in_team)]; if (!x) return;
+      var g = norm(x.grp); if (g) { if (!gNo[g]) gNo[g] = ++gN; out.grp[m.id] = gNo[g]; gCnt[gNo[g]] = (gCnt[gNo[g]] || 0) + 1; }
+      var r = norm(x.room); if (r) { if (!rIds[r]) { rIds[r] = []; rKeys.push(r); } rIds[r].push(m.id); }
+    });
+    Object.keys(gCnt).forEach(function (k) { if (gCnt[k] > 4) out.grpOver.push(Number(k)); });
+    var free = {}; partnerRoomSlots(rooms).forEach(function (sl) { (free[sl.type] = free[sl.type] || []).push(sl.key); });
+    var want = { 1: ['single'], 2: ['twin', 'dbl'], 3: ['triple'] };
+    rKeys.forEach(function (r) {
+      var ids = rIds[r], ts = want[ids.length] || [], key = '';
+      for (var i = 0; i < ts.length && !key; i++) if (free[ts[i]] && free[ts[i]].length) key = free[ts[i]].shift();
+      if (key) ids.forEach(function (id) { out.room[id] = key; });
+    });
+    return out;
+  }
   function partnerRouteOf(leg) { return { in: ['airport', 'hotel'], golf_out: ['hotel', 'course'], golf_back: ['course', 'hotel'], out: ['hotel', 'airport'] }[leg] || ['', '']; }
   function partnerLegOf(from, to) { if (from === 'airport') return 'in'; if (to === 'airport') return 'out'; if (from === 'hotel' && to === 'course') return 'golf_out'; if (from === 'course' && to === 'hotel') return 'golf_back'; return 'other'; }
   //  송영 구간 계획 — team={dep(구간 시작),arr(구간 끝=체크아웃),fullDep,fullArr,arrTime(현지 도착),retTime(현지 출발)} · golf=[{play_date,tee_time}]
@@ -3176,7 +3199,7 @@
     partnerAliasList: partnerAliasList, partnerFindNames: partnerFindNames, partnerRemarkPlan: partnerRemarkPlan,
     partnerVehiclePlan: partnerVehiclePlan, partnerLegPlan: partnerLegPlan, partnerRouteOf: partnerRouteOf, partnerLegOf: partnerLegOf,
     partnerHotelList: partnerHotelList, partnerGenderMF: partnerGenderMF, partnerCountryCode: partnerCountryCode,
-    partnerRoomSlots: partnerRoomSlots, partnerRoomLabel: partnerRoomLabel, partnerRooming: partnerRooming, partnerGolfGroups: partnerGolfGroups,
+    partnerRoomSlots: partnerRoomSlots, partnerRoomLabel: partnerRoomLabel, partnerRooming: partnerRooming, partnerGolfGroups: partnerGolfGroups, partnerFormPins: partnerFormPins,
     nmCodeConflict: nmCodeConflict,
     weekday: weekday,
     mdWd: mdWd,
