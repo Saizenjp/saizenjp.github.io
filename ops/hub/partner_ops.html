@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 수배 목록</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=104"></script>
+<script src="../assets/saizen-core.js?v=105"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -245,7 +245,7 @@
   @media (min-width:1400px) and (max-width:1799px){ .cols:not(.nosel) .lt .cdp{display:none} }
   .detail textarea.inp{width:100%;min-height:64px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=47.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=47.6">
 </head>
 <body data-so-area="partner_kumamoto partner_trial">
 <div class="topbar so-bar">
@@ -289,7 +289,7 @@
     <button class="btn sm ghost" id="btn-print" type="button"></button>
     <button class="btn sm" id="btn-form" type="button"></button>
     <input type="file" id="form-file" accept=".xlsx,.xlsm,.xls" multiple hidden>
-    <a class="btn sm ghost" id="btn-tpl" href="../assets/forms/booking_request_form.xlsx?v=4" download="booking_request_form.xlsx" style="text-decoration:none"></a>
+    <a class="btn sm ghost" id="btn-tpl" href="../assets/forms/booking_request_form.xlsx?v=5" download="booking_request_form.xlsx" style="text-decoration:none"></a>
     <button class="btn sm ghost" id="btn-tag" type="button"></button>
     <span class="sum" id="sum"></span>
   </div>
@@ -325,18 +325,18 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=47.5"></script>
+<script src="../assets/saizen-ops.js?v=47.6"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let supa=null, YM='', VIEW='list', BR=new Set(), SEL=null, HAS_OPS=true, LOADING=false;
 let TEAMS=[], OPS={}, GOLF={}, DISP={}, HOTELS=[], COURSES=[], VEHICLES=[], STAFF=[], RATES={}, RATEROWS=[], HAS_RATES=false, HAS_USE_BLOCK=false, PENDP=[], HAS_PASSPORT=null;
-let HAS_PTS=false, HAS_ALIASES=false, HAS_AUTOSIG=false, HAS_GAUTO=false, HAS_QFIX=false, HAS_CBLOCK=false, PLAN={}, EFF={}, RUNS={}, ISS={}, DR=null, REGDIRTY={}, DD={}, TMP=-1, ISSF='', QOPEN=false, HAS_ASSIGN=false, MOPEN=!(window.__so_view&&__so_view.get('partner:mfold')==='closed'), GRPC={};   // SQL 162·166 프로브 · 비고 플랜/실효 배차/편/점검 캐시 · 초안(상세/등록표) · 필수 확인 필터 · 견적 수정 펼침
+let HAS_PTS=false, HAS_ALIASES=false, HAS_AUTOSIG=false, HAS_GAUTO=false, HAS_QFIX=false, HAS_CBLOCK=false, HAS_DBL=false, PLAN={}, EFF={}, RUNS={}, ISS={}, DR=null, REGDIRTY={}, DD={}, TMP=-1, ISSF='', QOPEN=false, HAS_ASSIGN=false, MOPEN=!(window.__so_view&&__so_view.get('partner:mfold')==='closed'), GRPC={};   // SQL 162·166 프로브 · 비고 플랜/실효 배차/편/점검 캐시 · 초안(상세/등록표) · 필수 확인 필터 · 견적 수정 펼침
 
 // ── i18n(로컬 사전, ja/ko/en 키 동일) ──
 const L={
   ja:{ tplBtn:'手配書の様式', tplT:'旅行会社に送る空の手配書(Excel)をダウンロード', tabTee:'ティーオフ(日別)', teeNone:'この日のラウンドはありません', teeH:['ゴルフ場','チーム','人数','旅行会社','ティーオフ','H','備考'], teeSum:(n,m)=>`${n}組 · 未入力 ${m}`, teeNoRow:'ラウンド行なし(手配書で追加)', teeSaved:'ティーオフを保存しました', teeDirty:'このチームは編集中です — 先に保存してください', teeBad:'時刻は 09:30 の形式で', tagBtn:'ネームタグ', tagT:'ネームタグ印刷', tagWho:'対象', tagSel:'選択中のチーム', tagDay:'到着日のチーム全部', tagStart:'開始マス(1〜24)', tagGo:'印刷プレビュー', tagNone:'対象のチームがありません', tagNeedSql:'SQL 212 未適用のためコードを付けられません', tagMeta:(n,p)=>`${n}枚 · ${p}ページ(1名2枚)`, popupBlocked:'ポップアップがブロックされました', dck:'ダブルチェック完了', dckBy:(w,t)=>`${w} · ${t}`, dckNone:'未確認', regBy:(w,t)=>`登録: ${w} · ${t}`, cxH:n=>`キャンセル ${n}件`, cxBadge:'取消', cxAt:(t,w)=>`取消 ${t}${w?' · '+w:''}`, dckBadge:'確認済',
-    formBtn:'手配書を登録', formT:'手配書の登録', formHint:'旅行会社から受け取った手配書(Excel)を読みました。内容を確認して登録してください。Mクリックから来たチームには影響しません。', fFile:'ファイル', fTeam:'旅行会社 · 代表者', fDates:'日程', fPax:'人数', fWhat:'処理', fNote:'確認', fNew:'新規', fUpd:'上書き', fCancel:'取消(表示のみ残す)', fSkip:'登録しない', fGo:n=>`${n}件を登録`, fClose:'閉じる', fNoSql:'SQL 211 が未適用のため登録できません', fLib:'Excel 読み込みライブラリを取得できませんでした', fDone:(a,b,c)=>`手配書: 新規 ${a} · 上書き ${b} · 取消 ${c}`, fFail:'登録に失敗', fRead:'読み込めません', fNoMatchCancel:'取消対象のチームが見つかりません', fAsNew:'「変更」ですが既存チームがないため新規登録', fAsUpd:'同じチームが登録済みのため上書き', fRooms:(t,s,r)=>`ツイン${t}${s?' · シングル'+s:''}${r?' · トリプル'+r:''}`, srcForm:'手配書', fe_notForm:'この様式の手配書ではありません', fe_noAgency:'旅行会社が空欄', fe_badDates:'到着日・帰国日を確認', fe_noMembers:'名簿が空', fw_memberGaps:'名簿に未記入(ローマ字・性別・生年月日)あり', fw_noFlightIn:'入国便なし', fw_noFlightOut:'帰国便なし', fw_roomMismatch:'部屋数と人数が合いません',
+    formBtn:'手配書を登録', formT:'手配書の登録', formHint:'旅行会社から受け取った手配書(Excel)を読みました。内容を確認して登録してください。Mクリックから来たチームには影響しません。', fFile:'ファイル', fTeam:'旅行会社 · 代表者', fDates:'日程', fPax:'人数', fWhat:'処理', fNote:'確認', fNew:'新規', fUpd:'上書き', fCancel:'取消(表示のみ残す)', fSkip:'登録しない', fGo:n=>`${n}件を登録`, fClose:'閉じる', fNoSql:'SQL 211 が未適用のため登録できません', fLib:'Excel 読み込みライブラリを取得できませんでした', fDone:(a,b,c)=>`手配書: 新規 ${a} · 上書き ${b} · 取消 ${c}`, fFail:'登録に失敗', fRead:'読み込めません', fNoMatchCancel:'取消対象のチームが見つかりません', fAsNew:'「変更」ですが既存チームがないため新規登録', fAsUpd:'同じチームが登録済みのため上書き', fRooms:(t,s,r,d)=>`ツイン${t}${d?' · ダブル'+d:''}${s?' · シングル'+s:''}${r?' · トリプル'+r:''}`, srcForm:'手配書', fe_notForm:'この様式の手配書ではありません', fe_noAgency:'旅行会社が空欄', fe_badDates:'到着日・帰国日を確認', fe_noMembers:'名簿が空', fw_memberGaps:'名簿に未記入(ローマ字・性別・生年月日)あり', fw_noFlightIn:'入国便なし', fw_noFlightOut:'帰国便なし', fw_roomMismatch:'部屋数と人数が合いません',
     step:'熊本市内・トライアル · 手配リスト', connHint:'接続情報はこのブラウザにのみ保存されます。',
     desc:'月ごとに1行=1チーム。期間・人数・代表者・旅行会社・航空・備考は登録データ(エムクリック)から自動で、備考のホテル・部屋数・ゴルフ場と、航空時刻から計算した配車も自動で入ります。ここでは必要なところだけ直し(チームを押すと右で編集 → [保存])、赤い「必須確認」を消していけば完了です。ホテル・ゴルフ場のブロック・車両・担当・料金は「基本設定」で。',
     tabList:'手配リスト', tabDisp:'配車(日別)', tabDef:'基本設定', q:'検索（代表者・旅行会社・ホテル・ゴルフ場）', cnt:n=>n+'件', print:'印刷 月リスト', noWrite:'保存されませんでした — 編集権限がない（閲覧専用）か、すでに変更された行です',
@@ -352,7 +352,7 @@ const L={
     asHint:'部屋・組を選ぶとその人だけ「指定」になり、ほかの人は名簿の順に空いた所へ入ります。変更は[保存]で反映 — ホテル提出名簿・名簿印刷にもそのまま出ます。', needSql167:'SQL 167 適用後に指定・保存できます(今は名簿順の自動割り当てのみ表示)',
     issRoomOver:'部屋の定員超過', issGrpOver:'組が5名以上', hotelListAuto:n=>`部屋割りが自動(名簿順)の人 ${n}名 — 送る前に名簿で確認`,
     selHint:'左のチームを選ぶと、ここで手配内容を入力できます。', dAgency:'旅行会社', dStaff:'担当', dProduct:'商品名', dRemark:'備考(エムクリック)', dRemarkLocal:'現地備考', dFlight:'航空', dIn:'IN', dOut:'OUT', dMembers:'名簿', dMembersN:n=>`${n}名`,
-    secHotel:'ホテル・部屋', hotel:'ホテル', hotelNone:'（未指定）', hotelOther:'その他(備考に)', hotelNote:'ホテル備考', twin:'ツイン', single:'シングル', triple:'トリプル', singleRate:'シングル料金(1人1泊)', singleRateHint:r=>r?`空欄=料金表 ¥${r}`:'空欄=料金表(未登録)', priceAdj:'1人加算(円)', priceNote:'確定料金メモ', suggest:'人数から提案',
+    secHotel:'ホテル・部屋', hotel:'ホテル', hotelNone:'（未指定）', hotelOther:'その他(備考に)', hotelNote:'ホテル備考', twin:'ツイン', single:'シングル', triple:'トリプル', dbl:'ダブル', dblT:'2名1室(ベッド1台)。ホテルのブロック数には入りません', qDbl:'ダブル 1人', singleRate:'シングル料金(1人1泊)', singleRateHint:r=>r?`空欄=料金表 ¥${r}`:'空欄=料金表(未登録)', priceAdj:'1人加算(円)', priceNote:'確定料金メモ', suggest:'人数から提案',
     blockLine:(u,b)=>`ツイン ${u}／${b}`, blockAdd:n=>`追加 ${n}室`,
     useBlock:'ホテル ブロックを使用', useBlockT:'外すとこのチームの部屋はブロックに数えません（別予約・ブロック外）', blockOut:'ブロック外', needSql161:'SQL 161 適用後に使えます', issRateMissing:n=>`料金なし ${n}`, qTransfer:n=>`送迎 ${n}台日`, qMissing:'料金なし', closeDetail:'閉じる',
     rPeriod:'期間', rLabel:'名称（例 2〜3月）', rAlways:'常時', rAddPeriod:'＋ 期間を追加', rCopy:'この期間を複製', rDelPeriod:'期間を削除', rDelConfirm:'この期間の料金を全部削除しますか？', rSavePeriod:'この期間を保存', rCommon:'共通（既定）', rTransfer:'送迎（1台・1日）', rEmpty:'期間がありません — [＋ 期間を追加]', rLegacyOn:'旧・共通料金表を使用中（期間を追加するとそちらを使います）', rBadPeriod:'期間の開始が終了より後です', rPending:'未保存',
@@ -381,7 +381,7 @@ const L={
     colProduct:'商品', prodAll:'全商品共通', rowAddG:'＋ 料金の行', rowAddGT:'商品・期間が違う料金をもう1行', rDupGuide:'同じ商品・同じ期間の行が2つあります', vehHint:'定員は自動配車で車両を分ける基準です。送迎費は引率料金に含めます(車両ごとの料金欄はありません)。',
     fail:'失敗', popupBlocked:'ポップアップがブロックされました — このサイトのポップアップを許可してください', pvPrint:'印刷' },
   ko:{ tplBtn:'수배서 양식 받기', tplT:'여행사에 보낼 빈 수배서(엑셀)를 내려받습니다', tabTee:'티오프(날짜별)', teeNone:'이 날 라운딩이 없습니다', teeH:['골프장','팀','인원','여행사','티오프','홀','비고'], teeSum:(n,m)=>`${n}팀 · 미입력 ${m}`, teeNoRow:'라운딩 줄 없음(수배서에서 추가)', teeSaved:'티오프를 저장했습니다', teeDirty:'이 팀은 고치는 중입니다 — 먼저 저장하세요', teeBad:'시각은 09:30 처럼 적어 주세요', tagBtn:'네임택', tagT:'네임택 인쇄', tagWho:'대상', tagSel:'선택한 팀', tagDay:'도착일의 팀 전부', tagStart:'시작 칸(1~24)', tagGo:'인쇄 미리보기', tagNone:'대상 팀이 없습니다', tagNeedSql:'SQL 212 가 적용되지 않아 코드를 붙일 수 없습니다', tagMeta:(n,p)=>`${n}장 · ${p}쪽(1인 2장)`, popupBlocked:'팝업이 차단되었습니다', dck:'더블 체크 완료', dckBy:(w,t)=>`${w} · ${t}`, dckNone:'미확인', regBy:(w,t)=>`등록: ${w} · ${t}`, cxH:n=>`취소 ${n}건`, cxBadge:'취소', cxAt:(t,w)=>`취소 ${t}${w?' · '+w:''}`, dckBadge:'확인완료',
-    formBtn:'수배서 올리기', formT:'수배서 등록', formHint:'여행사에서 받은 수배서(엑셀)를 읽었습니다. 내용을 확인하고 등록하세요. 엠클릭에서 온 팀에는 영향이 없습니다.', fFile:'파일', fTeam:'여행사 · 대표자', fDates:'일정', fPax:'인원', fWhat:'처리', fNote:'확인', fNew:'새로', fUpd:'덮어쓰기', fCancel:'취소(표시만 남김)', fSkip:'등록 안 함', fGo:n=>`${n}건 등록`, fClose:'닫기', fNoSql:'SQL 211 이 적용되지 않아 등록할 수 없습니다', fLib:'엑셀 읽기 라이브러리를 받지 못했습니다', fDone:(a,b,c)=>`수배서: 새로 ${a} · 덮어쓰기 ${b} · 취소 ${c}`, fFail:'등록 실패', fRead:'읽을 수 없음', fNoMatchCancel:'취소할 팀을 찾지 못했습니다', fAsNew:'「변경」이지만 등록된 팀이 없어 새로 등록', fAsUpd:'같은 팀이 이미 있어 덮어씁니다', fRooms:(t,s,r)=>`트윈${t}${s?' · 싱글'+s:''}${r?' · 트리플'+r:''}`, srcForm:'수배서', fe_notForm:'이 양식의 수배서가 아닙니다', fe_noAgency:'여행사가 비어 있음', fe_badDates:'도착일·귀국일 확인', fe_noMembers:'명단이 비어 있음', fw_memberGaps:'명단에 빈 칸(영문명·성별·생년월일) 있음', fw_noFlightIn:'입국편 없음', fw_noFlightOut:'귀국편 없음', fw_roomMismatch:'방 수와 인원이 안 맞음',
+    formBtn:'수배서 올리기', formT:'수배서 등록', formHint:'여행사에서 받은 수배서(엑셀)를 읽었습니다. 내용을 확인하고 등록하세요. 엠클릭에서 온 팀에는 영향이 없습니다.', fFile:'파일', fTeam:'여행사 · 대표자', fDates:'일정', fPax:'인원', fWhat:'처리', fNote:'확인', fNew:'새로', fUpd:'덮어쓰기', fCancel:'취소(표시만 남김)', fSkip:'등록 안 함', fGo:n=>`${n}건 등록`, fClose:'닫기', fNoSql:'SQL 211 이 적용되지 않아 등록할 수 없습니다', fLib:'엑셀 읽기 라이브러리를 받지 못했습니다', fDone:(a,b,c)=>`수배서: 새로 ${a} · 덮어쓰기 ${b} · 취소 ${c}`, fFail:'등록 실패', fRead:'읽을 수 없음', fNoMatchCancel:'취소할 팀을 찾지 못했습니다', fAsNew:'「변경」이지만 등록된 팀이 없어 새로 등록', fAsUpd:'같은 팀이 이미 있어 덮어씁니다', fRooms:(t,s,r,d)=>`트윈${t}${d?' · 더블'+d:''}${s?' · 싱글'+s:''}${r?' · 트리플'+r:''}`, srcForm:'수배서', fe_notForm:'이 양식의 수배서가 아닙니다', fe_noAgency:'여행사가 비어 있음', fe_badDates:'도착일·귀국일 확인', fe_noMembers:'명단이 비어 있음', fw_memberGaps:'명단에 빈 칸(영문명·성별·생년월일) 있음', fw_noFlightIn:'입국편 없음', fw_noFlightOut:'귀국편 없음', fw_roomMismatch:'방 수와 인원이 안 맞음',
     step:'구마모토 시내 · 트라이얼 · 수배 목록', connHint:'연결 정보는 이 브라우저에만 저장됩니다.',
     desc:'월 단위 1행=1팀. 기간·인원·대표·여행사·항공·비고는 등록 데이터(엠클릭)에서 자동이고, 비고의 호텔·객실 수·골프장과 항공 시각에서 계산한 배차도 자동으로 들어갑니다. 여기서는 필요한 것만 고치고(팀을 누르면 오른쪽에서 수정 → [저장]), 빨간 「필수 확인」을 없애면 됩니다. 호텔·골프장 블록·차량·담당·요금은 「기본 설정」에서.',
     tabList:'수배 목록', tabDisp:'배차(날짜별)', tabDef:'기본 설정', q:'검색(대표·여행사·호텔·골프장)', cnt:n=>n+'건', print:'인쇄 월 목록', noWrite:'저장되지 않았습니다 — 수정 권한이 없거나(읽기 전용) 이미 바뀐 줄입니다',
@@ -397,7 +397,7 @@ const L={
     asHint:'객실·조를 고르면 그 사람만 「지정」이 되고, 나머지는 명단 순으로 빈 자리에 들어갑니다. 바꾼 것은 [저장]을 눌러야 반영 — 호텔 제출 명단·명단 인쇄에도 그대로 나옵니다.', needSql167:'SQL 167 적용 뒤 지정·저장할 수 있습니다(지금은 명단 순 자동 배정만 표시)',
     issRoomOver:'객실 정원 초과', issGrpOver:'조 5명 이상', hotelListAuto:n=>`객실 배정이 자동(명단 순)인 사람 ${n}명 — 보내기 전에 명단에서 확인`,
     selHint:'왼쪽에서 팀을 고르면 여기서 수배 내용을 입력합니다.', dAgency:'여행사', dStaff:'담당', dProduct:'상품명', dRemark:'비고(엠클릭)', dRemarkLocal:'현지 비고', dFlight:'항공', dIn:'IN', dOut:'OUT', dMembers:'명단', dMembersN:n=>`${n}명`,
-    secHotel:'호텔·객실', hotel:'호텔', hotelNone:'(미지정)', hotelOther:'기타(비고에)', hotelNote:'호텔 비고', twin:'트윈', single:'싱글', triple:'트리플', singleRate:'싱글 요금(1인 1박)', singleRateHint:r=>r?`비우면 요금표 ¥${r}`:'비우면 요금표(미등록)', priceAdj:'1인 가산(円)', priceNote:'확정 요금 메모', suggest:'인원으로 제안',
+    secHotel:'호텔·객실', hotel:'호텔', hotelNone:'(미지정)', hotelOther:'기타(비고에)', hotelNote:'호텔 비고', twin:'트윈', single:'싱글', triple:'트리플', dbl:'더블', dblT:'2명 1실(침대 1개). 호텔 블록 수에는 들어가지 않습니다', qDbl:'더블 1인', singleRate:'싱글 요금(1인 1박)', singleRateHint:r=>r?`비우면 요금표 ¥${r}`:'비우면 요금표(미등록)', priceAdj:'1인 가산(円)', priceNote:'확정 요금 메모', suggest:'인원으로 제안',
     blockLine:(u,b)=>`트윈 ${u}/${b}`, blockAdd:n=>`추가 ${n}실`,
     useBlock:'호텔 블록 사용', useBlockT:'끄면 이 팀 객실은 블록에 세지 않습니다(별도 예약·블록 외)', blockOut:'블록 외', needSql161:'SQL 161 적용 후 쓸 수 있습니다', issRateMissing:n=>`요금 없음 ${n}`, qTransfer:n=>`송영 ${n}대일`, qMissing:'요금 없음', closeDetail:'닫기',
     rPeriod:'기간', rLabel:'이름(예 2~3월)', rAlways:'상시', rAddPeriod:'＋ 기간 추가', rCopy:'이 기간 복사', rDelPeriod:'기간 삭제', rDelConfirm:'이 기간의 요금을 전부 삭제할까요?', rSavePeriod:'이 기간 저장', rCommon:'공통(기본)', rTransfer:'송영(1대·1일)', rEmpty:'기간이 없습니다 — [＋ 기간 추가]', rLegacyOn:'옛 공통 요금표 사용 중(기간을 추가하면 그쪽을 씁니다)', rBadPeriod:'기간 시작이 종료보다 뒤입니다', rPending:'미저장',
@@ -426,7 +426,7 @@ const L={
     colProduct:'상품', prodAll:'전 상품 공통', rowAddG:'＋ 요금 줄', rowAddGT:'상품·기간이 다른 요금을 한 줄 더', rDupGuide:'같은 상품·같은 기간의 줄이 두 개입니다', vehHint:'정원은 자동 배차에서 차량을 나누는 기준입니다. 송영 비용은 인솔 요금에 포함합니다(차량별 요금 칸은 없습니다).',
     fail:'실패', popupBlocked:'팝업이 차단되었습니다 — 이 사이트의 팝업을 허용해 주세요', pvPrint:'인쇄' },
   en:{ tplBtn:'Blank request form', tplT:'Download the blank booking request form (Excel) to send to agencies', tabTee:'Tee times (by day)', teeNone:'No rounds on this day', teeH:['Course','Team','Pax','Agency','Tee off','H','Note'], teeSum:(n,m)=>`${n} teams · ${m} missing`, teeNoRow:'No round row (add in the team sheet)', teeSaved:'Tee time saved', teeDirty:'This team is being edited — save it first', teeBad:'Use a time like 09:30', tagBtn:'Name tags', tagT:'Print name tags', tagWho:'Who', tagSel:'Selected team', tagDay:'All teams arriving that day', tagStart:'Start cell (1–24)', tagGo:'Print preview', tagNone:'No teams to print', tagNeedSql:'SQL 212 is not applied — cannot assign codes', tagMeta:(n,p)=>`${n} labels · ${p} page(s) (2 per guest)`, popupBlocked:'Pop-up blocked', dck:'Double-checked', dckBy:(w,t)=>`${w} · ${t}`, dckNone:'Not checked', regBy:(w,t)=>`Registered: ${w} · ${t}`, cxH:n=>`${n} cancelled`, cxBadge:'Cancelled', cxAt:(t,w)=>`Cancelled ${t}${w?' · '+w:''}`, dckBadge:'Checked',
-    formBtn:'Upload request form', formT:'Register request forms', formHint:'Read the booking request forms (Excel) from the agencies. Check and register. Teams that came from M-Click are not affected.', fFile:'File', fTeam:'Agency · lead', fDates:'Dates', fPax:'Pax', fWhat:'Action', fNote:'Check', fNew:'New', fUpd:'Overwrite', fCancel:'Cancel (kept, marked)', fSkip:'Not registered', fGo:n=>`Register ${n}`, fClose:'Close', fNoSql:'SQL 211 is not applied — cannot register', fLib:'Could not load the Excel reader', fDone:(a,b,c)=>`Forms: ${a} new · ${b} overwritten · ${c} cancelled`, fFail:'Register failed', fRead:'Unreadable', fNoMatchCancel:'Team to cancel not found', fAsNew:'Marked “change” but no existing team — registered as new', fAsUpd:'Same team already exists — overwritten', fRooms:(t,s,r)=>`Twin ${t}${s?' · Single '+s:''}${r?' · Triple '+r:''}`, srcForm:'Form', fe_notForm:'Not this request form', fe_noAgency:'Agency is empty', fe_badDates:'Check arrival/return dates', fe_noMembers:'Roster is empty', fw_memberGaps:'Roster has blanks (romanized name · sex · birth date)', fw_noFlightIn:'No inbound flight', fw_noFlightOut:'No return flight', fw_roomMismatch:'Rooms do not match pax',
+    formBtn:'Upload request form', formT:'Register request forms', formHint:'Read the booking request forms (Excel) from the agencies. Check and register. Teams that came from M-Click are not affected.', fFile:'File', fTeam:'Agency · lead', fDates:'Dates', fPax:'Pax', fWhat:'Action', fNote:'Check', fNew:'New', fUpd:'Overwrite', fCancel:'Cancel (kept, marked)', fSkip:'Not registered', fGo:n=>`Register ${n}`, fClose:'Close', fNoSql:'SQL 211 is not applied — cannot register', fLib:'Could not load the Excel reader', fDone:(a,b,c)=>`Forms: ${a} new · ${b} overwritten · ${c} cancelled`, fFail:'Register failed', fRead:'Unreadable', fNoMatchCancel:'Team to cancel not found', fAsNew:'Marked “change” but no existing team — registered as new', fAsUpd:'Same team already exists — overwritten', fRooms:(t,s,r,d)=>`Twin ${t}${d?' · Double '+d:''}${s?' · Single '+s:''}${r?' · Triple '+r:''}`, srcForm:'Form', fe_notForm:'Not this request form', fe_noAgency:'Agency is empty', fe_badDates:'Check arrival/return dates', fe_noMembers:'Roster is empty', fw_memberGaps:'Roster has blanks (romanized name · sex · birth date)', fw_noFlightIn:'No inbound flight', fw_noFlightOut:'No return flight', fw_roomMismatch:'Rooms do not match pax',
     step:'Kumamoto city · Trial · Arrangement list', connHint:'Connection info is stored only in this browser.',
     desc:'One row per team per month. Dates, pax, representative, agency, flights and remarks come from registered data (M-Click); the hotel, rooms and courses in the remark and the dispatch computed from flight times are filled in automatically. Edit only what needs changing (click a team, edit on the right, then [Save]) and clear the red “Must check” items. Hotel and course blocks, vehicles, staff and prices are under “Defaults”.',
     tabList:'Arrangement list', tabDisp:'Dispatch (by day)', tabDef:'Defaults', q:'Search (rep · agency · hotel · course)', cnt:n=>n+' rows', print:'Print month list', noWrite:'Not saved — no edit permission (read-only) or the row has already changed',
@@ -442,7 +442,7 @@ const L={
     asHint:'Choosing a room or group pins only that person; everyone else fills the free slots in roster order. Press [Save] to apply — the hotel list and the roster print use the same assignment.', needSql167:'Available after SQL 167 (for now only the automatic roster-order assignment is shown)',
     issRoomOver:'Room over capacity', issGrpOver:'Group of 5+', hotelListAuto:n=>`${n} guests have automatic (roster-order) rooms — check the roster before sending`,
     selHint:'Select a team on the left to edit its arrangements here.', dAgency:'Agency', dStaff:'Staff', dProduct:'Product', dRemark:'Remark (M-Click)', dRemarkLocal:'Local remark', dFlight:'Flights', dIn:'IN', dOut:'OUT', dMembers:'Roster', dMembersN:n=>`${n} pax`,
-    secHotel:'Hotel · rooms', hotel:'Hotel', hotelNone:'(none)', hotelOther:'Other (in note)', hotelNote:'Hotel note', twin:'Twin', single:'Single', triple:'Triple', singleRate:'Single rate (pp/night)', singleRateHint:r=>r?`blank = rate card ¥${r}`:'blank = rate card (not set)', priceAdj:'Per-person add (¥)', priceNote:'Agreed price memo', suggest:'Suggest from pax',
+    secHotel:'Hotel · rooms', hotel:'Hotel', hotelNone:'(none)', hotelOther:'Other (in note)', hotelNote:'Hotel note', twin:'Twin', single:'Single', triple:'Triple', dbl:'Double', dblT:'Two guests, one bed. Not counted against the hotel block', qDbl:'Double pp', singleRate:'Single rate (pp/night)', singleRateHint:r=>r?`blank = rate card ¥${r}`:'blank = rate card (not set)', priceAdj:'Per-person add (¥)', priceNote:'Agreed price memo', suggest:'Suggest from pax',
     blockLine:(u,b)=>`Twin ${u}/${b}`, blockAdd:n=>`+${n} added`,
     useBlock:'Use hotel block', useBlockT:'Untick if this team’s rooms are booked outside the block', blockOut:'Off-block', needSql161:'Available after SQL 161', issRateMissing:n=>`No rate ${n}`, qTransfer:n=>`Transfer ${n} veh-days`, qMissing:'No rate', closeDetail:'Close',
     rPeriod:'Period', rLabel:'Label (e.g. Feb–Mar)', rAlways:'always', rAddPeriod:'+ Add period', rCopy:'Duplicate', rDelPeriod:'Delete period', rDelConfirm:'Delete all rates of this period?', rSavePeriod:'Save period', rCommon:'Common (default)', rTransfer:'Transfer (per vehicle · day)', rEmpty:'No periods yet — [+ Add period]', rLegacyOn:'Using the old common rate card (periods take over once added)', rBadPeriod:'Period start is after its end', rPending:'unsaved',
@@ -531,7 +531,7 @@ function ratesReady(){ return RATEROWS.length>0; }
 const canAssign=()=>!!(window.SZCore&&SZCore.partnerRooming&&SZCore.partnerGolfGroups);
 function assignOf(o){ const a=o&&o.assign, ok=x=>(x&&typeof x==='object'&&!Array.isArray(x))?x:{}; return (a&&typeof a==='object'&&!Array.isArray(a))?{room:ok(a.room),grp:ok(a.grp)}:{room:{},grp:{}}; }
 function pruneAssign(t,a){ const ids=new Set((t.members||[]).map(m=>String(m.id))), room={}, grp={}; Object.keys(a.room||{}).forEach(k=>{ if(ids.has(k)&&a.room[k]) room[k]=a.room[k]; }); Object.keys(a.grp||{}).forEach(k=>{ if(ids.has(k)&&a.grp[k]) grp[k]=a.grp[k]; }); return (Object.keys(room).length||Object.keys(grp).length)?{room,grp}:null; }
-function roomingOf(t,o){ o=o||ops(t.seq); return SZCore.partnerRooming(t.members||[],{twin:o.twin,single:o.single,triple:o.triple},assignOf(o).room); }
+function roomingOf(t,o){ o=o||ops(t.seq); return SZCore.partnerRooming(t.members||[],{twin:o.twin,single:o.single,triple:o.triple,dbl:o.dbl},assignOf(o).room); }
 function partyTeams(t,o){ o=o||ops(t.seq); const p=Number(o.party)||0; if(!p) return [t]; return TEAMS.filter(x=>x.seq===t.seq||Number(ops(x.seq).party)===p).sort((a,b)=>a.seq-b.seq); }
 function groupingOf(t,o){ const ov=o||ops(t.seq), ts=partyTeams(t,ov), ids=[], pins={}; ts.forEach(x=>{ const a=assignOf(x.seq===t.seq?ov:ops(x.seq)).grp; (x.members||[]).forEach(m=>{ ids.push(m.id); if(a[m.id]!=null) pins[m.id]=a[m.id]; }); }); const g=SZCore.partnerGolfGroups(ids,pins); g.teams=ts; return g; }
 function savedGrouping(t){ return GRPC[t.seq]||(GRPC[t.seq]=groupingOf(t)); }   // 저장된 값 기준(띠·점검용 캐시 — renderAll 에서 비운다)
@@ -578,13 +578,13 @@ function quoteFor(t, ov){   // ov={ops,golf,disp} = 상세 초안(저장 전 값
   if(!(window.SZCore&&SZCore.partnerQuote)) return null;
   const o=ov?ov.ops:ops(t.seq), g=(ov?ov.golf:golf(t.seq)).filter(r=>r.course_id||r.course_note);
   const q=SZCore.partnerQuote({ from:t.dep, to:t.arr, hotelId:o.hotel_id||null, brand:t.brand, golf:g.length?g.map(r=>({date:r.play_date,courseId:r.course_id||null})):undefined,
-    twin:o.twin||0, single:o.single||0, triple:o.triple||0, pax:t.pax, adj:o.price_adj||0, singleRate:(o.single_rate==null?'':o.single_rate), shortPax:partyPax(t,o), twoSome:twoSomeOf(t,o), fukIn:fukOf(t,o,'in'), fukOut:fukOf(t,o,'out') }, RATEROWS);
+    twin:o.twin||0, single:o.single||0, triple:o.triple||0, dbl:o.dbl||0, pax:t.pax, adj:o.price_adj||0, singleRate:(o.single_rate==null?'':o.single_rate), shortPax:partyPax(t,o), twoSome:twoSomeOf(t,o), fukIn:fukOf(t,o,'in'), fukOut:fukOf(t,o,'out') }, RATEROWS);
   // 견적 수정(Min 2026-11-11 「요금표 자동 OK, 그런데 수정 기능도」) — 1인 요금(트윈·싱글·트리플)이나 팀 합계를 직접 적으면 그 값이 이긴다. 자동 값은 auto 에 남긴다.
   const f=quoteFix(o); if(!q||!q.ok||!f) return q;
   const num=k=>(/^fuk_/.test(k)||f[k]===''||f[k]==null||!isFinite(Number(f[k])))?null:Number(f[k]);
-  const out=Object.assign({},q,{auto:{twin:q.twin,single:q.single,triple:q.triple,total:q.total},fixed:false});
-  ['twin','single','triple'].forEach(k=>{ const v=num(k); if(v!=null){ out[k]=v; out.fixed=true; } });
-  if(out.fixed) out.total=out.twin*Number(o.twin||0)*2+out.single*Number(o.single||0)+out.triple*Number(o.triple||0)*3+Number(q.twoTotal||0);   // 2인 1조 할증은 1인 요금 밖의 줄이라 그대로 더한다
+  const out=Object.assign({},q,{auto:{twin:q.twin,single:q.single,triple:q.triple,dbl:q.dbl,total:q.total},fixed:false});
+  ['twin','single','triple','dbl'].forEach(k=>{ const v=num(k); if(v!=null){ out[k]=v; out.fixed=true; } });
+  if(out.fixed) out.total=out.twin*Number(o.twin||0)*2+out.single*Number(o.single||0)+out.triple*Number(o.triple||0)*3+out.dbl*Number(o.dbl||0)*2+Number(q.twoTotal||0);   // 2인 1조 할증은 1인 요금 밖의 줄이라 그대로 더한다
   const tv=num('total'); if(tv!=null){ out.total=tv; out.fixed=true; }
   if(out.fixed){ out.complete=true; out.missing=[]; }
   return out;
@@ -597,8 +597,8 @@ function issues(t){
   const o=ops(t.seq), out=[]; const q=quoteFor(t), fixed=!!(q&&q.fixed);
   if(!HAS_OPS) return out;
   if(!o.hotel_id&&!(o.hotel_note||'').trim()) out.push({k:'issNoHotel',sev:'err'});
-  const rooms=Number(o.twin||0)+Number(o.single||0)+Number(o.triple||0);
-  if(!rooms) out.push({k:'issRooms0',sev:'err'}); else if(Number(o.twin||0)*2+Number(o.single||0)+Number(o.triple||0)*3!==t.pax) out.push({k:'issRoomsMis',sev:'err'});
+  const rooms=Number(o.twin||0)+Number(o.single||0)+Number(o.triple||0)+Number(o.dbl||0);
+  if(!rooms) out.push({k:'issRooms0',sev:'err'}); else if(Number(o.twin||0)*2+Number(o.single||0)+Number(o.triple||0)*3+Number(o.dbl||0)*2!==t.pax) out.push({k:'issRoomsMis',sev:'err'});
   if(!fixed && Number(o.single||0)>0 && (o.single_rate==null||o.single_rate==='') && (!ratesReady()||(q&&q.missing.some(m=>m.startsWith('single:'))))) out.push({k:'issSingleRate',sev:'err'});
   //  호텔 블록 초과는 문제로 세지 않는다(Min 2026-12-03 「초과분은 현장에 그대로 전달되고 호텔이 블록을 알아서 추가한다」) — 블록 띠·상세에 「+N」 안내만.
   if(effLegs(t).some(r=>legBad(t,r))) out.push({k:'issVeh',sev:'err'});
@@ -616,7 +616,7 @@ function issLabel(i){ return i.n!=null?tx(i.k,i.n):tx(i.k); }
 const sevRank=i=>i.sev==='err'?0:(i.sev==='warn'?1:2);
 // ── 비고 플랜(SZCore.partnerRemarkPlan — step1 의 자동 채움과 같은 규칙) · 초안(DR) ──
 function planFor(t){ if(PLAN[t.seq]) return PLAN[t.seq]; let p; try{ p=(window.SZCore&&SZCore.partnerRemarkPlan)?SZCore.partnerRemarkPlan([t.remark,t.remark_local],{pax:t.pax,hotels:HOTELS,courses:COURSES,segFrom:t.dep,segTo:t.arr,product:t.product}):null; }catch(e){ p=null; }
-  p=p||{hotelId:null,hotels:[],single:0,twin:0,triple:0,golf:[],golfAssumed:0,agency:'',agencyExplicit:false,empty:true,sig:''}; PLAN[t.seq]=p; return p; }
+  p=p||{hotelId:null,hotels:[],single:0,twin:0,triple:0,dbl:0,golf:[],golfAssumed:0,agency:'',agencyExplicit:false,empty:true,sig:''}; PLAN[t.seq]=p; return p; }
 function draftFor(t){ if(DR&&DR.seq===t.seq) return DR;
   DR={seq:t.seq, ops:Object.assign({},OPS[t.seq]||{}), golf:(GOLF[t.seq]||[]).map(r=>Object.assign({},r)), disp:(DISP[t.seq]||[]).map(r=>Object.assign({},r)), golfDel:[], dispDel:[], dirty:false};
   if(!DR.golf.length) nightsOf(t).forEach((ds,i)=>DR.golf.push({id:TMP--,event_seq:t.seq,play_date:ds,sort:i,_ph:true}));   // 골프 줄이 없으면 묵는 날마다 빈 줄을 보여 준다 — 코스를 고르기 전에는 저장하지 않는다
@@ -629,7 +629,7 @@ async function commitDraft(){
   const t=teamOf(DR&&DR.seq); if(!t||!DR) return false; if(!HAS_OPS){ toast(tx('noSql'),'warn'); return false; }
   const d=DR; let ok=true; const clean=r=>{ const row=Object.assign({},r); Object.keys(row).forEach(k=>{ if(k[0]==='_') delete row[k]; }); return row; };   // _ph·_pax·_auto 는 화면 전용
   const base=OPS[t.seq]||null, sameV=(a,b)=>JSON.stringify(a==null?null:a)===JSON.stringify(b==null?null:b);   // 고친 칸만 보낸다 — 화면을 열어 둔 사이 다른 사람이 고친 칸을 옛 값으로 덮어쓰지 않는다
-  const patch={}; OPS_FIELDS.concat(HAS_USE_BLOCK?['use_block']:[]).concat(HAS_AUTOSIG?['auto_sig']:[]).concat(HAS_QFIX?['quote_fix']:[]).concat(HAS_ASSIGN?['assign']:[]).forEach(f=>{ if(d.ops[f]!==undefined&&(!base||!sameV(d.ops[f],base[f]))) patch[f]=d.ops[f]; });
+  const patch={}; OPS_FIELDS.concat(HAS_USE_BLOCK?['use_block']:[]).concat(HAS_AUTOSIG?['auto_sig']:[]).concat(HAS_QFIX?['quote_fix']:[]).concat(HAS_ASSIGN?['assign']:[]).concat(HAS_DBL?['dbl']:[]).forEach(f=>{ if(d.ops[f]!==undefined&&(!base||!sameV(d.ops[f],base[f]))) patch[f]=d.ops[f]; });
   if(patch.assign) patch.assign=pruneAssign(t,assignOf(patch));   // 명단에서 빠진 사람의 옛 지정은 저장하지 않는다
   const prevParty=(OPS[t.seq]||{}).party||null;
   if(!(await saveOps(t.seq,patch,'save',true))) ok=false;
@@ -657,7 +657,7 @@ async function commitDraft(){
 //   읽기 전용 계정은 RLS 에 막히므로 조용히 건너뛴다.
 let LOAD_TOK=0, AUTO_OFF=false, LOAD_AGAIN=false, LOADERR='';   // LOADERR = 이 달 조회가 실패했다(앞 달 내용을 새 달 이름 아래 남기지 않는다)
 function planGolfRows(p){ return (p.golf||[]).filter(x=>x.date&&x.courseId); }
-function readingOf(p){ return {h:Number(p.hotelId)||0,t:p.twin||0,s:p.single||0,r:p.triple||0,g:planGolfRows(p).map(x=>x.date+'@'+x.courseId)}; }
+function readingOf(p){ return {h:Number(p.hotelId)||0,t:p.twin||0,s:p.single||0,r:p.triple||0,d:p.dbl||0,g:planGolfRows(p).map(x=>x.date+'@'+x.courseId)}; }
 function sigOf(rd){ return ['v2','h'+rd.h,'t'+rd.t,'s'+rd.s,'r'+rd.r,'g'+rd.g.join(',')].join('|'); }
 function parseSig(s){ if(typeof s!=='string'||s.indexOf('v2|')!==0) return null; const a=s.split('|'); if(a.length!==6) return null; const n=x=>Number(String(x).slice(1))||0; return {h:n(a[1]),t:n(a[2]),s:n(a[3]),r:n(a[4]),g:a[5].slice(1).split(',').filter(Boolean)}; }
 async function autoSync(){
@@ -668,7 +668,7 @@ async function autoSync(){
     // ① 수배 행이 없는 팀
     const cand=TEAMS.filter(t=>!OPS[t.seq]);
     if(cand.length){
-      const rows=cand.map(t=>{ const p=planFor(t); const r={event_seq:t.seq, hotel_id:p.hotelId||null, twin:p.twin||0, single:p.single||0, triple:p.triple||0, staff:null, agency:(p.agencyExplicit&&p.agency!==t.agency)?p.agency:null}; if(HAS_AUTOSIG){ const rd=readingOf(p); if(rd.g.length&&!(GOLF[t.seq]||[]).length){ fullSig[t.seq]=sigOf(rd); rd.g=[]; } r.auto_sig=sigOf(rd); } return r; });   // 골프 줄을 넣을 팀은 서명에 골프를 아직 적지 않는다 — 골프 줄 삽입이 실패·중단되면 다음 조회에서 ② 가 채운다
+      const rows=cand.map(t=>{ const p=planFor(t); const r={event_seq:t.seq, hotel_id:p.hotelId||null, twin:p.twin||0, single:p.single||0, triple:p.triple||0, ...(HAS_DBL?{dbl:p.dbl||0}:{}), staff:null, agency:(p.agencyExplicit&&p.agency!==t.agency)?p.agency:null}; if(HAS_AUTOSIG){ const rd=readingOf(p); if(rd.g.length&&!(GOLF[t.seq]||[]).length){ fullSig[t.seq]=sigOf(rd); rd.g=[]; } r.auto_sig=sigOf(rd); } return r; });   // 골프 줄을 넣을 팀은 서명에 골프를 아직 적지 않는다 — 골프 줄 삽입이 실패·중단되면 다음 조회에서 ② 가 채운다
       const {data,error}=await supa.from('partner_ops').upsert(rows,{onConflict:'event_seq',ignoreDuplicates:true}).select();
       if(error){ if(denied(error)){ AUTO_OFF=true; return; } throw error; }
       if(tok!==LOAD_TOK) return;
@@ -690,8 +690,8 @@ async function autoSync(){
         const patch={}, gAdd=[], gUpd=[], gDel=[];
         const curH=Number(o.hotel_id)||0;
         if(nr.h&&curH!==nr.h&&((!curH&&!String(o.hotel_note||'').trim())||(old&&old.h!==nr.h)||follow)) patch.hotel_id=nr.h;
-        const cr=[Number(o.twin)||0,Number(o.single)||0,Number(o.triple)||0];
-        if((nr.t||nr.s||nr.r)&&(cr[0]!==nr.t||cr[1]!==nr.s||cr[2]!==nr.r)&&(!(cr[0]||cr[1]||cr[2])||(old&&(old.t!==nr.t||old.s!==nr.s||old.r!==nr.r)))){ patch.twin=nr.t; patch.single=nr.s; patch.triple=nr.r; }
+        const cr=[Number(o.twin)||0,Number(o.single)||0,Number(o.triple)||0,HAS_DBL?(Number(o.dbl)||0):0], nd=HAS_DBL?nr.d:0;   // 더블(SQL 213) — 옛 서명에는 d 가 없다(0 으로 본다)
+        if((nr.t||nr.s||nr.r||nd)&&(cr[0]!==nr.t||cr[1]!==nr.s||cr[2]!==nr.r||cr[3]!==nd)&&(!(cr[0]||cr[1]||cr[2]||cr[3])||(old&&(old.t!==nr.t||old.s!==nr.s||old.r!==nr.r||(old.d||0)!==nd)))){ patch.twin=nr.t; patch.single=nr.s; patch.triple=nr.r; if(HAS_DBL) patch.dbl=nd; }
         const g=GOLF[t.seq]||[], onDate=ds=>g.filter(r=>String(r.play_date).slice(0,10)===ds), oldSet=new Set(old?old.g:[]), pg=planGolfRows(p);
         pg.forEach(x=>{ const rows=onDate(x.date);
           if(!rows.length){ const r={event_seq:t.seq,play_date:x.date,course_id:x.courseId,sort:g.length+gAdd.length}; if(HAS_GAUTO) r.auto=true; gAdd.push(r); return; }
@@ -770,14 +770,15 @@ async function load(){
       HAS_OPS=true; $('#nosql').hidden=true;
       // 컬럼 존재 확인 7건 — 차례로 보내면 월 이동·재조회마다 왕복 7회가 더해진다 → 한꺼번에 보낸다(판정은 종전과 같다: 오류 = 미적용).
       { const _has=async(t,c)=>{ try{ const pr=await supa.from(t).select(c,{count:'exact',head:true}); return !pr.error; }catch(e){ return false; } };
-        [HAS_USE_BLOCK,HAS_PTS,HAS_AUTOSIG,HAS_GAUTO,HAS_QFIX,HAS_ASSIGN,HAS_CBLOCK]=await Promise.all([
+        [HAS_USE_BLOCK,HAS_PTS,HAS_AUTOSIG,HAS_GAUTO,HAS_QFIX,HAS_ASSIGN,HAS_CBLOCK,HAS_DBL]=await Promise.all([
           _has('partner_ops','use_block'),        // SQL 161 적용 여부(블록 사용 체크)
           _has('partner_dispatch','from_pt'),     // SQL 162 송영 구간(출발·경유·도착)
           _has('partner_ops','auto_sig'),         // SQL 162 비고 서명
           _has('partner_golf','auto'),            // SQL 162 자동 골프 줄
           _has('partner_ops','quote_fix'),        // SQL 166 견적 수정값
           _has('partner_ops','assign'),           // SQL 167 명단 객실·조 지정
-          _has('partner_courses','block_groups')  // SQL 166 골프장 블록(조 수·기간)
+          _has('partner_courses','block_groups'), // SQL 166 골프장 블록(조 수·기간)
+          _has('partner_ops','dbl')               // SQL 213 더블 객실 수
         ]); }
       HAS_ALIASES=HOTELS.some(h=>Object.prototype.hasOwnProperty.call(h,'aliases'))||COURSES.some(c=>Object.prototype.hasOwnProperty.call(c,'aliases'));
     }catch(e){ const m=String(e&&e.message||e); if(/partner_(ops|golf|dispatch|hotels|courses|vehicles|staff|settings)|schema cache|does not exist/i.test(m)){ HAS_OPS=false; $('#nosql').hidden=false; } else throw e; }
@@ -799,9 +800,9 @@ async function load(){
 const OPS_FIELDS=['agency','staff','hotel_id','hotel_note','twin','single','triple','single_rate','price_adj','price_note','party','memo','roster_hotel_at','roster_hotel_by','roster_golf_at','roster_golf_by','itinerary_at','itinerary_by','invoiced_at','invoiced_by'];
 async function saveOps(seq, patch, label, quiet){
   if(!HAS_OPS){ toast(tx('noSql'),'warn'); return false; }
-  const cur=OPS[seq]||{}; const row={event_seq:seq}; OPS_FIELDS.concat(HAS_USE_BLOCK?['use_block']:[]).concat(HAS_AUTOSIG?['auto_sig']:[]).concat(HAS_QFIX?['quote_fix']:[]).concat(HAS_ASSIGN?['assign']:[]).forEach(f=>{ if(cur[f]!==undefined) row[f]=cur[f]; }); Object.assign(row,patch); if(!HAS_USE_BLOCK) delete row.use_block; if(!HAS_AUTOSIG) delete row.auto_sig; if(!HAS_QFIX) delete row.quote_fix; if(!HAS_ASSIGN) delete row.assign;
+  const cur=OPS[seq]||{}; const row={event_seq:seq}; OPS_FIELDS.concat(HAS_USE_BLOCK?['use_block']:[]).concat(HAS_AUTOSIG?['auto_sig']:[]).concat(HAS_QFIX?['quote_fix']:[]).concat(HAS_ASSIGN?['assign']:[]).concat(HAS_DBL?['dbl']:[]).forEach(f=>{ if(cur[f]!==undefined) row[f]=cur[f]; }); Object.assign(row,patch); if(!HAS_DBL) delete row.dbl; if(!HAS_USE_BLOCK) delete row.use_block; if(!HAS_AUTOSIG) delete row.auto_sig; if(!HAS_QFIX) delete row.quote_fix; if(!HAS_ASSIGN) delete row.assign;
   if(OPS[seq]){   // 이미 있는 행 = 바뀐 칸만 update(행 전체를 화면에 읽어 둔 값으로 덮어쓰지 않는다). 0행(그 사이 지워짐·쓰기 권한 없음)이면 아래 upsert 로 넘어간다
-    const pp=Object.assign({},patch); if(!HAS_USE_BLOCK) delete pp.use_block; if(!HAS_AUTOSIG) delete pp.auto_sig; if(!HAS_QFIX) delete pp.quote_fix; if(!HAS_ASSIGN) delete pp.assign;
+    const pp=Object.assign({},patch); if(!HAS_DBL) delete pp.dbl; if(!HAS_USE_BLOCK) delete pp.use_block; if(!HAS_AUTOSIG) delete pp.auto_sig; if(!HAS_QFIX) delete pp.quote_fix; if(!HAS_ASSIGN) delete pp.assign;
     if(!Object.keys(pp).length) return true;
     const u=await supa.from('partner_ops').update(pp).eq('event_seq',seq).select();
     if(u.error){ toast(tx('saveFail')+': '+u.error.message,'err'); return false; }
@@ -928,7 +929,7 @@ function renderBoard(){
 }
 $('#blocks').addEventListener('click',e=>{ const c=e.target.closest('[data-pd]'); if(c) printDispatch(c.dataset.pd); });
 
-function roomsText(o){ const parts=[]; if(o.twin) parts.push(`${tx('twin')}${o.twin}`); if(o.single) parts.push(`${tx('single')}${o.single}`); if(o.triple) parts.push(`${tx('triple')}${o.triple}`); return parts.join(' '); }
+function roomsText(o){ const parts=[]; if(o.twin) parts.push(`${tx('twin')}${o.twin}`); if(o.single) parts.push(`${tx('single')}${o.single}`); if(o.dbl) parts.push(`${tx('dbl')}${o.dbl}`); if(o.triple) parts.push(`${tx('triple')}${o.triple}`); return parts.join(' '); }
 const RMK_CLOSED=new Set(); // 비고를 접은 팀 — 기본은 펼침(Min 2026-11-04 「비고란은 디폴트를 펼쳐짐 상태로」), 접은 상태는 재렌더에도 유지
 function rmkRowHTML(t){ return `<tr class="rmkrow" data-seq="${t.seq}"><td colspan="9"><div class="rmkbox">${t.remark_local?`<b>${esc(tx('dRemarkLocal'))}</b><div>${esc(t.remark_local)}</div>`:''}${t.remark?`<b>${esc(tx('dRemark'))}</b><div>${esc(t.remark)}</div>`:''}${(!t.remark&&!t.remark_local)?`<span class="hint">${esc(tx('rmkNone'))}</span>`:''}</div></td></tr>`; }
 // 필수 확인 띠 — 항목별 팀 수. 누르면 그 항목이 걸린 팀만 보인다(다시 누르면 해제).
@@ -994,13 +995,13 @@ function quoteHTML(t,d){
   const hasAdj=Object.keys(f).length||Number(o.price_adj||0)||(o.single_rate!=null&&o.single_rate!=='')||String(o.price_note||'').trim();
   return `<h4>${esc(tx('secQuote'))}${ratesReady()||(q&&q.fixed)?'':`<span class="bd warn">${esc(tx('issRates'))}</span>`}</h4>
       ${q&&q.ok?`<div class="quote">
-        ${cell('twin',tx('qTwin'))}${cell('single',tx('qSingle'))}${cell('triple',tx('qTriple'))}
+        ${cell('twin',tx('qTwin'))}${Number(o.dbl||0)>0?cell('dbl',tx('qDbl')):''}${cell('single',tx('qSingle'))}${cell('triple',tx('qTriple'))}
         ${cell('total',tx('qTotal'),'tot')}
         <div><small>${esc(tx('qNights',q.nights))} · ${esc(tx('qRounds',q.rounds))}</small><b class="${q.roomsMatch?'':'over'}" style="font-size:12px">${esc(tx('qPersons',q.persons,t.pax))}</b></div>
         ${q.short||q.twoTotal||q.shortUnknown||q.fuk?`<div style="grid-column:1/-1">${q.fuk?`<span class="bd info">${esc(tx('qFuk',q.vans,q.fukLegs))} ${yen(q.fuk)}</span> `:''}${q.short?`<span class="bd info">${esc(tx('qShort',q.shortPax,q.nights))} ${yen(q.short)}</span> `:''}${q.twoTotal?`<span class="bd info">${esc(tx('qTwo',q.twoPersons,q.rounds))} ${yen(q.twoTotal)}</span> `:''}${q.shortUnknown?`<span class="bd warn">${esc(tx('qShort1'))}</span>`:''}</div>`:''}
         ${q.missing.length&&ratesReady()?`<div style="grid-column:1/-1"><span class="bd warn">${esc(tx('qMissing'))}: ${esc(missingText(q.missing))}</span></div>`:''}</div>`:''}
       <details class="so-fold qfix"${QOPEN||hasAdj?' open':''}><summary>${esc(tx('qEdit'))}${q&&q.fixed?` <span class="so-fsum on">${esc(tx('fixed'))}</span>`:''}</summary>
-        <div class="frm" style="margin-top:6px">${fin('twin',tx('qTwin'))}${fin('single',tx('qSingle'))}${fin('triple',tx('qTriple'))}${fin('total',tx('qTotal'))}
+        <div class="frm" style="margin-top:6px">${fin('twin',tx('qTwin'))}${Number(o.dbl||0)>0?fin('dbl',tx('qDbl')):''}${fin('single',tx('qSingle'))}${fin('triple',tx('qTriple'))}${fin('total',tx('qTotal'))}
           <label>${esc(tx('singleRate'))}<input class="inp" type="number" min="0" step="100" data-f="single_rate" value="${o.single_rate==null?'':o.single_rate}" placeholder="${esc(tx('singleRateHint',singleDefault))}" ${dis2}></label>
           <label>${esc(tx('priceAdj'))}<input class="inp" type="number" step="100" data-f="price_adj" value="${o.price_adj||0}" ${dis2}></label>
           <label><input type="checkbox" data-qfb="fuk_in" ${fukOf(t,o,'in')?'checked':''} ${dis}> ${esc(tx('fukIn'))}</label><label><input type="checkbox" data-qfb="fuk_out" ${fukOf(t,o,'out')?'checked':''} ${dis}> ${esc(tx('fukOut'))}</label>
@@ -1020,7 +1021,7 @@ function renderDetail(){
   const pNow=Number(o.party)||0, pSaved=Number((OPS[t.seq]||{}).party)||0, pMate=!pNow?0:(pNow!==pSaved?pNow:((others.find(x=>x.seq===pNow&&Number(ops(x.seq).party)===pNow)||others.find(x=>Number(ops(x.seq).party)===pNow)||{}).seq||0));   // 묶음 칸에 보일 상대 팀 — 저장된 묶음 번호(작은 쪽 event_seq)가 자기 번호여도 같은 묶음의 상대를 보인다
   const blockNote=h&&h.block_twin>0?nights.map(ds2=>{ const b=blockOn(h,ds2), u=blockUse(h.id,ds2); return b?`<span class="bd info">${esc(mmdd(ds2))} ${u}/${b}${u>b?' '+esc(tx('blockAdd',u-b)):''}</span>`:''; }).join(''):'';
   const sameRmk=!!t.remark&&!!t.remark_local&&t.remark.trim()===t.remark_local.trim();
-  const ph=hotelById(p.hotelId), say=[(ph&&Number(o.hotel_id)!==ph.id)?hotelName(ph):'', (!p.empty&&((Number(o.twin)||0)!==p.twin||(Number(o.single)||0)!==p.single||(Number(o.triple)||0)!==p.triple))?`${tx('twin')}${p.twin} ${tx('single')}${p.single}${p.triple?` ${tx('triple')}${p.triple}`:''}`:''].filter(Boolean).join(' · ');
+  const ph=hotelById(p.hotelId), say=[(ph&&Number(o.hotel_id)!==ph.id)?hotelName(ph):'', (!p.empty&&((Number(o.twin)||0)!==p.twin||(Number(o.single)||0)!==p.single||(Number(o.triple)||0)!==p.triple||(HAS_DBL&&(Number(o.dbl)||0)!==(p.dbl||0))))?`${tx('twin')}${p.twin}${p.dbl?` ${tx('dbl')}${p.dbl}`:''} ${tx('single')}${p.single}${p.triple?` ${tx('triple')}${p.triple}`:''}`:''].filter(Boolean).join(' · ');
   box.innerHTML=`
     <h2>${esc(t.rep)} <small class="mono">${esc(noLine(t))}</small> <small>${t.pax}名 · ${esc(mmdd(t.dep))}→${esc(mmdd(t.arr))} ${esc(tx('nights',nights.length))}${t.combo?` · ${esc(tx('combo'))} ${esc(mmdd(t.fullDep))}→${esc(mmdd(t.fullArr))}`:''}</small> <span class="bd brand">${esc(brandShort(t.brand))}</span>${t.sure?'':`<span class="bd warn" title="${esc(tx('unsureT'))}">${esc(tx('unsure'))}</span>`}<button class="dclose" data-act="closeDetail" type="button" title="${esc(tx('closeDetail'))}">✕</button></h2>
     ${saveBarHTML(d)}
@@ -1037,6 +1038,7 @@ function renderDetail(){
         <label class="wide">${esc(tx('hotel'))}<select class="inp" data-f="hotel_id" ${dis}>${optList(HOTELS.filter(x=>x.active||x.id===Number(o.hotel_id)),o.hotel_id,x=>hotelName(x)+(x.block_twin?` (${tx('blockLine',blockOn(x,t.dep)?blockUse(x.id,t.dep):0,x.block_twin)})`:''),tx('hotelNone'))}</select></label>
         ${h&&h.block_twin>0?`<label class="ckl wide"><input type="checkbox" data-f="use_block" ${o.use_block!==false?'checked':''} ${HAS_OPS&&HAS_USE_BLOCK?'':'disabled'}> ${esc(tx('useBlock'))} <span class="hint">${esc(HAS_USE_BLOCK?tx('useBlockT'):tx('needSql161'))}</span></label>`:''}
         <label>${esc(tx('twin'))}<input class="inp" type="number" min="0" data-f="twin" value="${o.twin||0}" ${dis}></label>
+        <label>${esc(tx('dbl'))}<input class="inp" type="number" min="0" data-f="dbl" value="${o.dbl||0}" ${HAS_DBL?dis:'disabled'} title="${esc(tx('dblT'))}"></label>
         <label>${esc(tx('single'))}<input class="inp" type="number" min="0" data-f="single" value="${o.single||0}" ${dis}></label>
         <label>${esc(tx('triple'))}<input class="inp" type="number" min="0" data-f="triple" value="${o.triple||0}" ${dis}></label>
         <label>${esc(tx('dStaff'))}<select class="inp" data-f="staff" ${dis}>${staffOpts(o.staff||'')}</select></label>
@@ -1107,7 +1109,7 @@ $('#detail').addEventListener('change',e=>{
   if(el.dataset.qfb){ const k=el.dataset.qfb, f=Object.assign({},quoteFix(d.ops)||{}); f[k]=el.checked?1:0; d.ops.quote_fix=f; QOPEN=true; mark(); reQuote(); return; }
   if(el.dataset.qf){ const k=el.dataset.qf, f=Object.assign({},quoteFix(d.ops)||{}); if(el.value===''||!isFinite(Number(el.value))) delete f[k]; else f[k]=Number(el.value); d.ops.quote_fix=Object.keys(f).length?f:null; QOPEN=true; mark(); reQuote(); return; }
   if(el.dataset.f){ const f=el.dataset.f; let v=el.type==='checkbox'?el.checked:(el.type==='number'?(el.value===''?null:Number(el.value)):el.value); if(f==='hotel_id'||f==='party') v=el.value?Number(el.value):null; if(f==='agency'&&v===t.agency) v=null; if(v===null&&(f==='twin'||f==='single'||f==='triple'||f==='price_adj')) v=0;   // NOT NULL 숫자 칸 — 비우면 0(single_rate 만 빈 값=요금표 사용)
-    d.ops[f]=v; mark(); if(f==='hotel_id'||f==='use_block'||f==='staff'||f==='twin'||f==='single'||f==='triple'){ renderDetail(); refocusField(f,el); } else reQuote(); return; }
+    d.ops[f]=v; mark(); if(f==='hotel_id'||f==='use_block'||f==='staff'||f==='twin'||f==='single'||f==='triple'||f==='dbl'){ renderDetail(); refocusField(f,el); } else reQuote(); return; }
   const gtr=el.closest('[data-gid]'); if(gtr&&el.dataset.g){ const row=d.golf.find(r=>r.id===Number(gtr.dataset.gid)); if(!row) return; let v=el.type==='checkbox'?el.checked:el.value; if(el.dataset.g==='course_id') v=el.value?Number(el.value):null; if(el.dataset.g==='tee_time') v=el.value.split(',').map(x=>hhmm(x)||x.trim()).filter(Boolean).join(','); row[el.dataset.g]=v; const wasPh=!!row._ph; delete row._ph; if(row.auto&&(el.dataset.g==='course_id'||el.dataset.g==='play_date')) row.auto=false; mark(); if(wasPh||el.dataset.g==='course_id'||el.dataset.g==='play_date') renderDetail(); else reQuote(); return; }
   const dtr=el.closest('[data-did]'); if(dtr&&el.dataset.d){ const row=d.disp.find(r=>r.id===Number(dtr.dataset.did)); if(!row) return; setDispField(row,el); mark(); if(el.dataset.d==='vehicle_id'||el.dataset.d==='trip_date') reQuote(); else refreshSaveBar(); return; }
   const ptr=el.closest('[data-prop]'); if(ptr&&el.dataset.d){ const props=syncAutoVeh(t,proposeLegs(t,d)), pr=props[Number(ptr.dataset.prop)]; if(!pr) return; let target=null;   // 자동 줄을 고치면 그 날짜·구간의 자동 줄 전부(차량 여러 대 포함)가 저장 대상이 된다
@@ -1147,7 +1149,7 @@ function regTable(id, title, rows, cols, table){
 const DAY4=['mt','fri','sat','sun'];   // 요일 4구분(Min 2026-11-25 「월~목, 금, 토, 일」) — SZCore.partnerDayType·partnerGolfDay
 const DEFK={
   hotel:   {panel:'def-hotels',   table:'partner_hotels',   arr:()=>HOTELS,   title:'defHotels',   common:null,       name:'name_ja', ko:true,  block:'block_twin',   blockLbl:'blockTwin',   period:()=>true,       extra:[],
-            cells:['twin','single','triple'].flatMap(t=>DAY4.map(k=>t+'.'+k)), groups:()=>[[tx('twin'),4],[tx('single'),4],[tx('triple'),4]], cellLbl:()=>[0,1,2].flatMap(()=>DAY4.map(k=>tx('d4_'+k)))},
+            cells:['twin','dbl','single','triple'].flatMap(t=>DAY4.map(k=>t+'.'+k)), groups:()=>[[tx('twin'),4],[tx('dbl'),4],[tx('single'),4],[tx('triple'),4]], cellLbl:()=>[0,1,2,3].flatMap(()=>DAY4.map(k=>tx('d4_'+k)))},
   golf:    {panel:'def-courses',  table:'partner_courses',  arr:()=>COURSES,  title:'defCourses',  common:'cmCourse', name:'name_ja', ko:true,  block:'block_groups', blockLbl:'blockGroups', period:()=>HAS_CBLOCK, extra:[],
             cells:DAY4.slice(), groups:()=>null, cellLbl:()=>DAY4.map(k=>tx(k==='sun'?'d4_sunG':'d4_'+k))},
   guide:   {panel:'def-guide',    table:null,               arr:()=>[],       title:'defGuide',    common:'prodAll',  refSel:true, cells:['day','noround','arr','dep','short3','short2','two_wk','two_hi','van_fuk'], groups:()=>null, cellLbl:()=>[tx('gdDay'),tx('gdNoround'),tx('gdArr'),tx('gdDep'),tx('gdShort3'),tx('gdShort2'),tx('gdTwoWk'),tx('gdTwoHi'),tx('gdVanFuk')], period:()=>false, extra:[]}
@@ -1181,7 +1183,7 @@ function commonPlaceholder(kind,cell,rows){ const cm=rows.filter(r=>r.t==='cm'&&
 function cellPlaceholder(kind,c,r,rows){   // 빈 칸이 견적에서 쓰는 값(옅은 글씨)
   if(kind==='guide'){ if(c==='dep') return r.p.dep!=null?'':(r.ref==null?'0':(commonPlaceholder(kind,'dep',rows)||'0'));
     if(c==='arr'||c==='noround'){ if(r.p.day!=null) return String(r.p.day); return r.ref==null?'':commonPlaceholder(kind,c,rows)||commonPlaceholder(kind,'day',rows); } }
-  if(kind==='hotel'&&/^triple\./.test(c)){ const tw=r.p['twin.'+c.split('.')[1]]; return tw!=null?String(tw):''; }   // 트리플을 비우면 트윈 요금
+  if(kind==='hotel'&&/^(triple|dbl)\./.test(c)){ const tw=r.p['twin.'+c.split('.')[1]]; return tw!=null?String(tw):''; }   // 트리플을 비우면 트윈 요금
   return (r.t==='cm'&&r.ref==null)?'':commonPlaceholder(kind,c,rows);
 }
 function defTableHTML(kind){
@@ -1342,7 +1344,7 @@ function printList(){
 function loadExcelJS(){ if(window.ExcelJS) return Promise.resolve(window.ExcelJS); return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>rej(new Error('ExcelJS load')); document.head.appendChild(s); }); }
 function hotelListData(t){ const o=ops(t.seq), h=hotelById(o.hotel_id);
   return SZCore.partnerHotelList({ seq:t.seq, rep:t.rep, pax:t.pax, from:t.dep, to:t.arr, agency:agencyOf(t) }, t.members||[],
-    { hotel:(h?(h.name_ja||h.name_ko):'')||o.hotel_note||'', rooms:{ twin:o.twin||0, single:o.single||0, triple:o.triple||0 }, staff:o.staff||'', rooming:canAssign()?roomingOf(t,o).of:null }); }
+    { hotel:(h?(h.name_ja||h.name_ko):'')||o.hotel_note||'', rooms:{ twin:o.twin||0, single:o.single||0, triple:o.triple||0, dbl:o.dbl||0 }, staff:o.staff||'', rooming:canAssign()?roomingOf(t,o).of:null }); }
 async function downloadHotelList(t){
   if(!(t.members||[]).length){ toast(tx('hotelListNone'),'warn'); return; }
   const d=hotelListData(t);
@@ -1422,7 +1424,7 @@ function showForms(){
     const errs=(f.errors||[]).map(c=>`<div class="e">${esc(c==='dupFile'?tx('fAsUpd'):c==='rpc'?tx('fFail'):tx('fe_'+c))}</div>`).join(''), warns=(f.warns||[]).map(c=>`<div class="w">${esc(tx('fw_'+c))}</div>`).join(''), notes=x.notes.map(c=>`<div class="w">${esc(tx(c))}</div>`).join('');
     return `<tr><td class="fn">${esc(x.name)}</td><td>${ok||f.agency?`<b>${esc(f.agency||'')}</b><br>${esc(f.rep||'')}${f.ext_no?` <span class="mono">${esc(f.ext_no)}</span>`:''}`:''}</td>
       <td class="nw">${f.dep?`<span class="mono">${esc(mmdd(f.dep))}→${esc(mmdd(f.arr))}</span><br><small>${esc(tx('nights',f.nights||0))} · ${esc(brandShort(f.brand))}</small>`:''}</td>
-      <td class="nw">${f.pax?`${f.pax}<br><small>${esc(tx('fRooms',f.twin,f.single,f.triple))}</small>`:''}</td>
+      <td class="nw">${f.pax?`${f.pax}<br><small>${esc(tx('fRooms',f.twin,f.single,f.triple,f.dbl))}</small>`:''}</td>
       <td class="nw"><b style="color:${x.kind==='err'?'var(--err)':x.kind==='cancel'?'var(--err)':x.kind==='skip'?'var(--text2)':'var(--accent)'}">${esc(tx(kindL[x.kind]))}</b></td><td>${errs}${notes}${warns}</td></tr>`; }).join('');
   const bg=document.createElement('div'); bg.className='fbg'; bg.id='fbg';
   bg.innerHTML=`<div class="fbox"><h3>${esc(tx('formT'))}</h3><div class="hint">${esc(tx('formHint'))}</div>
@@ -1436,7 +1438,7 @@ function showForms(){
 function formPayload(x){ const f=x.f;
   return { by:who()||'', match_seq:x.match, action:x.kind==='cancel'?'cancel':f.action, brand:f.brand, agency:f.agency, ext_no:f.ext_no, product:f.product, dep:f.dep, arr:f.arr, rep:f.rep, origin:f.origin, airline:f.airline, remark:f.remark,
     fin:f.fin, fout:f.fout, members:f.members,
-    form:{ staff:f.staff, contact:f.contact, hotelWish:f.hotelWish, hotelFix:f.hotelFix, hotelNote:f.hotelNote, twin:f.twin, single:f.single, triple:f.triple, price:f.price, golf:f.golf, request:f.request, local:f.local, file:x.name, fin_to:(f.fin&&f.fin.to)||'', fout_from:(f.fout&&f.fout.from)||'',
+    form:{ staff:f.staff, contact:f.contact, hotelWish:f.hotelWish, hotelFix:f.hotelFix, hotelNote:f.hotelNote, twin:f.twin, single:f.single, triple:f.triple, dbl:f.dbl||0, price:f.price, golf:f.golf, request:f.request, local:f.local, file:x.name, fin_to:(f.fin&&f.fin.to)||'', fout_from:(f.fout&&f.fout.from)||'',
            rooming:(f.members||[]).map(m=>({n:m.seq_in_team, room:m.room, grp:m.grp, note:m.note})) } };
 }
 let _formBusy=false;

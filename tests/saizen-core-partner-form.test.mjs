@@ -91,3 +91,12 @@ test('partnerFormMatch — 같은 팀 찾기: 예약번호 → 여행사+도착�
   assert.equal(C.partnerFormMatch({ ext_no: '', agency: '가나다투어', dep: '2027-03-21', rep: '최사아' }, ex), null);   // 엠클릭 팀은 건드리지 않는다
   assert.equal(C.partnerFormMatch({ ext_no: '', agency: '가나다투어', dep: '2027-05-01', rep: '홍길동' }, ex), null);
 });
+
+test('partnerFormParse — 더블 칸(L15): 트윈 = (인원 − 싱글 − 트리플×3 − 더블×2)÷2 · 비고에 「더블 N실」 · 칸이 없는 옛 양식은 0', () => {
+  const cells = { N1: 'SZFORM:1', B5: '가나다투어', B6: '2027-03-07', F6: '2027-03-10', B11: 'TW287', B12: 'TW288', L15: 1 };
+  ['홍길동', '김가나', '이다라', '박마바'].forEach((n, i) => { const r = 35 + i; cells['B' + r] = n; cells['C' + r] = 'A B'; cells['E' + r] = 'M'; cells['F' + r] = '1970-01-0' + (i + 1); });
+  const f = C.partnerFormParse(cells);
+  assert.equal(f.dbl, 1); assert.equal(f.twin, 1); assert.equal(f.single, 0); assert.ok(f.remark.includes('더블 1실'));
+  const g = C.partnerFormParse(Object.assign({}, cells, { L15: undefined }));
+  assert.equal(g.dbl, 0); assert.equal(g.twin, 2);
+});

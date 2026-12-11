@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 월간 숙박 현황표</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=104"></script>
+<script src="../assets/saizen-core.js?v=105"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -142,7 +142,7 @@
     .sc td,.sc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=47.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=47.6">
 </head>
 <body data-so-area="staychart">
 <script>(function(){ var b=new URLSearchParams(location.search).get('brand')||''; if(/^(kumamoto|trial)$/.test(b)) document.body.setAttribute('data-so-area','partner_'+b); })();</script>
@@ -191,7 +191,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=47.5"></script>
+<script src="../assets/saizen-ops.js?v=47.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 const L={
@@ -233,7 +233,7 @@ const BRAND=(()=>{ const b=new URLSearchParams(location.search).get('brand')||''
 const INFO_N=BRAND?13:11;   // 왼쪽 정보 칸 수(colspan 계산) — 자회사 모드는 여행사·호텔·객실·담당 4칸 추가
 function brandLabel(short){ return BRAND?SZCore.partnerLabel(BRAND, lang(), !!short):''; }
 // ── 상태 ──
-let supa=null, YM='', TEAMS=[], ACC=new Set(), GROUP=true, LOADED='', CANC=[], HAS_CX=null;
+let supa=null, YM='', TEAMS=[], ACC=new Set(), GROUP=true, LOADED='', CANC=[], HAS_CX=null, HAS_DB=null;
 
 // ── 날짜 유틸(문자열 'YYYY-MM-DD' 비교만 — 시간대 영향 없음) ──
 function pad2(n){ return String(n).padStart(2,'0'); }
@@ -300,8 +300,9 @@ async function loadPartner(){
     const cx=bs.filter(b=>b.cancelled_at); bs=bs.filter(b=>!b.cancelled_at);
     const seqs=bs.map(b=>b.event_seq), REP={}, OPS={}, HOT={}, FIN={}, FOUT={};
     // 수배 목록(手配リスト, SQL 160) 입력값 — 여행사·호텔·객실 수·담당(Min 2026-11-03 「여행사 명도 추가 … 필요한 게 있으면 넣으면」). 표가 없으면 그 칸만 빈 칸.
+    if(HAS_DB==null){ const dp=await supa.from('partner_ops').select('dbl',{count:'exact',head:true}); HAS_DB=!dp.error; }   // SQL 213(더블 객실 수)
     try{ const {data:hs,error:he}=await supa.from('partner_hotels').select('id,name_ja,name_ko'); if(he) throw he; (hs||[]).forEach(h=>HOT[h.id]=h);
-      for(let i=0;i<seqs.length;i+=200){ const {data:os,error}=await supa.from('partner_ops').select('event_seq,agency,staff,hotel_id,hotel_note,twin,single,triple').in('event_seq',seqs.slice(i,i+200)); if(error) throw error; (os||[]).forEach(o=>OPS[o.event_seq]=o); }
+      for(let i=0;i<seqs.length;i+=200){ const {data:os,error}=await supa.from('partner_ops').select('event_seq,agency,staff,hotel_id,hotel_note,twin,single,triple'+(HAS_DB?',dbl':'')).in('event_seq',seqs.slice(i,i+200)); if(error) throw error; (os||[]).forEach(o=>OPS[o.event_seq]=o); }
     }catch(e){ console.warn('partner_ops/partner_hotels 없음 — 수배 칸은 빈 칸:', e&&e.message||e); }
     for(let i=0;i<seqs.length;i+=200){ const ch=seqs.slice(i,i+200);
       const {data:ms,error}=await supa.from('partner_members').select('event_seq,is_rep,seq_in_team,name_en,dep_flight,ret_flight,origin,airline,loc_arr_time,ret_dep_time').in('event_seq',ch); if(error) throw error;
@@ -323,7 +324,7 @@ async function loadPartner(){
         port:(dep===fullDep)?portOf(p.origin||b.origin, p.dep_flight||b.airline):'', retPort:(arr===fullArr)?portOf(p.origin||b.origin, p.ret_flight||b.airline):'',
         nights:nightsOf(dep,arr), member:false,
         fin:flNorm(p.dep_flight)||(FIN[b.event_seq]?FIN[b.event_seq].f:''), fout:flNorm(p.ret_flight)||(FOUT[b.event_seq]?FOUT[b.event_seq].f:''),
-        agency:agency||'', hotelJa:h?(h.name_ja||''):'', hotelKo:h?(h.name_ko||h.name_ja||''):'', hotelNote:o.hotel_note||'', rooms:{t:Number(o.twin)||0,s:Number(o.single)||0,tr:Number(o.triple)||0}, staff:o.staff||'' }; });
+        agency:agency||'', hotelJa:h?(h.name_ja||''):'', hotelKo:h?(h.name_ko||h.name_ja||''):'', hotelNote:o.hotel_note||'', rooms:{t:Number(o.twin)||0,s:Number(o.single)||0,tr:Number(o.triple)||0,d:Number(o.dbl)||0}, staff:o.staff||'' }; });
     LOADED=ym; render();
   }catch(e){ if(my!==_loadSeq) return; if(LOADED){ YM=LOADED; $('#ym').value=YM; }
     const m=String(e&&e.message||e); toast((/partner_bookings|partner_members|schema cache|does not exist/i.test(m)?tx('needSql')+' · ':'')+tx('loadFail')+': '+m,'err'); $('#sum').textContent=''; }
@@ -410,9 +411,9 @@ function teamRowHTML(t, ym){
     const inFrom=(t.combo&&t.fullDep&&t.dep>t.fullDep&&t.other)?`<small>← ${esc(t.other)}</small>`:'';
     const outTo=(t.combo&&t.fullArr&&t.arr<t.fullArr&&t.other)?`<small>→ ${esc(t.other)}</small>`:'';
     const hotel=(lang()==='ja'?t.hotelJa:(t.hotelKo||t.hotelJa))||t.hotelNote||'';   // 수배 목록의 호텔(등록 외 호텔은 메모)
-    const rm=[t.rooms&&t.rooms.t?`T${t.rooms.t}`:'',t.rooms&&t.rooms.s?`S${t.rooms.s}`:'',t.rooms&&t.rooms.tr?`Tr${t.rooms.tr}`:''].filter(Boolean).join(' ');   // T=ツイン S=シングル Tr=トリプル
+    const rm=[t.rooms&&t.rooms.t?`T${t.rooms.t}`:'',t.rooms&&t.rooms.d?`D${t.rooms.d}`:'',t.rooms&&t.rooms.s?`S${t.rooms.s}`:'',t.rooms&&t.rooms.tr?`Tr${t.rooms.tr}`:''].filter(Boolean).join(' ');   // T=ツイン S=シングル Tr=トリプル
     return `<tr class="team${t.pax>=BIG_PAX?' big':''}${t.sure?'':' unsure'}" data-seq="${t.seq}">`
-      +`<td class="mono num" title="${esc(t.no)}"><a class="go" href="${goHref(t)}">${esc(t.no)}</a>${t.lgc?`<small>${esc(t.lgc)}</small>`:''}</td><td class="l name"><a class="go" href="${goHref(t)}">${esc(t.rep)}</a>${enHTML(t)}</td><td class="l ag">${esc(t.agency||'')}</td><td class="l ho">${esc(hotel)}</td><td class="rm" title="T=ツイン · S=シングル · Tr=トリプル">${esc(rm)}</td><td class="l st">${esc(t.staff||'')}</td><td class="kind">${kind}${unsure}</td><td class="pax">${t.pax}</td>`
+      +`<td class="mono num" title="${esc(t.no)}"><a class="go" href="${goHref(t)}">${esc(t.no)}</a>${t.lgc?`<small>${esc(t.lgc)}</small>`:''}</td><td class="l name"><a class="go" href="${goHref(t)}">${esc(t.rep)}</a>${enHTML(t)}</td><td class="l ag">${esc(t.agency||'')}</td><td class="l ho">${esc(hotel)}</td><td class="rm" title="T=ツイン · D=ダブル · S=シングル · Tr=トリプル">${esc(rm)}</td><td class="l st">${esc(t.staff||'')}</td><td class="kind">${kind}${unsure}</td><td class="pax">${t.pax}</td>`
       +`<td class="mono dt${dateCls(t.dep)}">${md(t.dep)}${inFrom}</td><td class="mono"${t.fin?` title="${esc(t.fin)}"`:''}>${esc(t.arrT)}${t.port?`<small>${t.port}</small>`:''}</td><td class="mono dt${dateCls(t.arr)}">${md(t.arr)}${outTo}</td><td class="mono"${t.fout?` title="${esc(t.fout)}"`:''}>${esc(t.depT)}${t.retPort?`<small>${t.retPort}</small>`:''}</td><td>${t.nights}</td>`+cells+'</tr>';
   }
   return `<tr class="team${t.member?' mem':''}${t.pax>=BIG_PAX?' big':''}" data-seq="${t.seq}">`

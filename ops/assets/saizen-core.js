@@ -524,7 +524,7 @@
   //  수식 결과가 저장되지 않은 파일(다른 프로그램으로 저장)에서도 같은 값이 나오게.
   //  호텔·객실·골프장은 수배 화면의 「비고 자동 채움」이 읽는 글(remark)로 만들어 넘긴다 — 엠클릭 팀과 같은 길로 채워진다.
   var PF = { marker: 'N1', agency: 'B5', staff: 'F5', contact: 'I5', kind: 'L5', dep: 'B6', arr: 'F6', extNo: 'L6', product: 'B7',
-    fin: 11, fout: 12, hotelWish: 'B14', single: 'H14', triple: 'J14', hotelFix: 'B15', hotelNote: 'F15',
+    fin: 11, fout: 12, hotelWish: 'B14', single: 'H14', triple: 'J14', dbl: 'L15', hotelFix: 'B15', hotelNote: 'F15',
     price: 'B18', cur: 'D18', singleAdd: 'H18', priceFix: 'B19', priceNote: 'F19', golf0: 24, golfN: 8, mem0: 35, memN: 24, request: 'A61', local: 'A66' };
   var PF_PORT = { ICN: '인천', PUS: '김해', GMP: '김포', TAE: '대구', CJJ: '청주', KMJ: '구마모토', FUK: '후쿠오카' };
   function _pfStr(v) { return v == null ? '' : (v instanceof Date ? '' : String(v)).replace(/ /g, ' ').trim(); }
@@ -588,9 +588,9 @@
     out.origin = PF_PORT[pc] || out.fin.from.replace(/^[A-Za-z]{3}\s*/, '');
     out.airline = (out.fin.flight.match(/^[A-Z0-9]{2}(?=\d)/) || [''])[0];
     // 객실 — 싱글·트리플은 적은 값, 트윈은 인원에서
-    out.single = Math.min(_pfInt(cells[PF.single]), out.pax); out.triple = _pfInt(cells[PF.triple]);
-    var rest = out.pax - out.single - out.triple * 3;
-    if (rest < 0) { out.warns.push('roomMismatch'); rest = Math.max(0, out.pax - out.single); out.triple = 0; }
+    out.single = Math.min(_pfInt(cells[PF.single]), out.pax); out.triple = _pfInt(cells[PF.triple]); out.dbl = _pfInt(cells[PF.dbl]);   // 더블 칸(L15)은 2026-12 5판부터 — 옛 양식은 빈칸 = 0
+    var rest = out.pax - out.single - out.triple * 3 - out.dbl * 2;
+    if (rest < 0) { out.warns.push('roomMismatch'); rest = Math.max(0, out.pax - out.single); out.triple = 0; out.dbl = 0; }
     out.twin = Math.floor(rest / 2); if (rest % 2) out.single += 1;
     out.hotelWish = _pfStr(cells[PF.hotelWish]); out.hotelFix = _pfStr(cells[PF.hotelFix]); out.hotelNote = _pfStr(cells[PF.hotelNote]);
     var hotel = out.hotelFix || out.hotelWish; if (/동급|현지\s*지정|同等|現地指定/.test(hotel)) hotel = '';
@@ -619,6 +619,7 @@
     if (hotel) parts.push(hotel);
     if (out.single > 0 && _pfInt(cells[PF.single]) > 0) parts.push('싱글룸 ' + out.single);
     if (out.triple > 0) parts.push('트리플 ' + out.triple);
+    if (out.dbl > 0) parts.push('더블 ' + out.dbl + '실');
     var gs = golf.filter(function (g2) { return g2.course; }).map(function (g2) { return Number(g2.date.slice(5, 7)) + '/' + Number(g2.date.slice(8, 10)) + ' ' + g2.course; });
     if (gs.length) parts.push('골프장: ' + gs.join(', '));
     //  티오프 시각은 날짜 없이 라운드 순서대로만 적는다 — 날짜를 붙이면 자동 채움이 코스 날짜로 읽는다
@@ -772,7 +773,11 @@
     var tm = txt.match(/트리플\s*(\d{1,2})|(\d{1,2})\s*트리플|トリプル\s*(\d{1,2})|(\d{1,2})\s*トリプル/);
     var triple = tm ? Number(tm[1] || tm[2] || tm[3] || tm[4]) : (SG_TRIPLE.test(txt) ? 1 : 0);
     if (triple * 3 + single > pax) triple = Math.max(0, Math.floor((pax - single) / 3));
-    var rest = pax - single - triple * 3; var twin = Math.max(0, Math.floor(rest / 2)); var odd = rest - twin * 2;
+    //  더블(Min 2026-12-10) — 「더블1실」「더블룸 2」「2 더블」「ダブル 1」. 수가 없이 「더블룸·더블베드」만 적으면 1실. 인원을 넘으면 줄인다.
+    var dm = txt.match(/더블\s*(?:룸|베드)?\s*(\d{1,2})|(\d{1,2})\s*더블|ダブル\s*(?:ルーム)?\s*(\d{1,2})|(\d{1,2})\s*ダブル|double\s*(?:room)?\s*(\d{1,2})/i);
+    var dbl = dm ? Number(dm[1] || dm[2] || dm[3] || dm[4] || dm[5]) : (/더블\s*(룸|베드|침대)|ダブル(ルーム|ベッド)/.test(txt) ? 1 : 0);
+    if (dbl * 2 + single + triple * 3 > pax) dbl = Math.max(0, Math.floor((pax - single - triple * 3) / 2));
+    var rest = pax - single - triple * 3 - dbl * 2; var twin = Math.max(0, Math.floor(rest / 2)); var odd = rest - twin * 2;
     if (odd === 1) single += 1;
     var t = _pnorm(txtG), nights = (segFrom && segTo) ? nightsBetween(segFrom, segTo) : 0;
     var cur = segFrom ? isoShift(segFrom, (ch.length && nights > 0 && ch.length < nights) ? 1 : 0) : '';
@@ -863,9 +868,9 @@
     var agency = partnerAgency({ remark: txt, product_name: pn });
     var pa = _agencyIn(pn);                       // 상품명에서 읽힌 여행사 — 있을 때만 서명에 넣는다(여행사 없는 상품명은 기존 auto_sig 불변)
     return { hotelId: hotel ? hotel.id : null, hotelName: hotel ? (hotel.row.name_ko || hotel.row.name_ja || hotel.row.name || '') : '', hotels: hotelIds,
-      single: single, twin: twin, triple: triple, singleHow: sg.how, odd: odd === 1,
+      single: single, twin: twin, triple: triple, dbl: dbl, singleHow: sg.how, odd: odd === 1,
       golf: golf, golfAssumed: assumed, agency: agency, agencyExplicit: agency !== '메리트투어' && agency !== '여행사(미기재)',
-      empty: !hotel && !golf.length && !SG_WORD.test(txt) && !tm && !solo, sig: _psig(_pnorm(rp.sig) + '|' + pax + (pa ? '|' + pa : '')) };
+      empty: !hotel && !golf.length && !SG_WORD.test(txt) && !tm && !solo && !dbl, sig: _psig(_pnorm(rp.sig) + '|' + pax + (pa ? '|' + pa : '')) };
   }
   //  송영 차량 배분 — pax 명을 차량 등록표(capacity·sort)로. 20명 미만=하이에스(정원<20)를 sort 순으로 채우고 모자라면 큰 차, 20명 이상=큰 차(정원 큰 순) 먼저.
   //  → {vehicles:[{vehicleId,name,capacity,pax}], short(못 태운 인원)}. 8명=하이에스 1대 · 12명=2대 · 20명=마이크로버스 1대.
@@ -927,6 +932,7 @@
     var n = (from && to) ? Math.max(0, nightsBetween(from, to)) : 0;
     var rooms = opts.rooms || {}; var roomParts = [];
     if (Number(rooms.twin) > 0) roomParts.push('ツイン' + Number(rooms.twin) + '室');
+    if (Number(rooms.dbl) > 0) roomParts.push('ダブル' + Number(rooms.dbl) + '室');
     if (Number(rooms.single) > 0) roomParts.push('シングル' + Number(rooms.single) + '室');
     if (Number(rooms.triple) > 0) roomParts.push('トリプル' + Number(rooms.triple) + '室');
     var pax = Number(team.pax) || list.length;
@@ -949,8 +955,8 @@
   //  방 키 = 종류 글자 + 번호(T1·T2 트윈 / R1 트리플 / S1 싱글). 순서 = 트윈 → 트리플 → 싱글(명단 순으로 채울 때 남는 사람이 싱글).
   //  「지정」(pins)한 사람을 먼저 놓고, 지정하지 않은 사람은 명단 순으로 빈 자리에 넣는다 — 한 사람만 옮겨도 나머지가 알아서 맞춰진다.
   //  정원보다 많이 지정하면 막지 않고 over 로 알려 준다(화면이 빨갛게). 없는 방(객실 수를 줄인 뒤 남은 지정)은 무시.
-  var PARTNER_ROOM_TYPES = [['twin', 'T', 2], ['triple', 'R', 3], ['single', 'S', 1]];
-  var PARTNER_ROOM_LABEL = { T: { ja: 'ツイン', ko: '트윈', en: 'Twin ' }, R: { ja: 'トリプル', ko: '트리플', en: 'Triple ' }, S: { ja: 'シングル', ko: '싱글', en: 'Single ' } };
+  var PARTNER_ROOM_TYPES = [['twin', 'T', 2], ['dbl', 'D', 2], ['triple', 'R', 3], ['single', 'S', 1]];   // D = 더블(2명·침대 1개, Min 2026-12-10)
+  var PARTNER_ROOM_LABEL = { T: { ja: 'ツイン', ko: '트윈', en: 'Twin ' }, D: { ja: 'ダブル', ko: '더블', en: 'Double ' }, R: { ja: 'トリプル', ko: '트리플', en: 'Triple ' }, S: { ja: 'シングル', ko: '싱글', en: 'Single ' } };
   function partnerRoomSlots(rooms) {
     rooms = rooms || {}; var out = [];
     PARTNER_ROOM_TYPES.forEach(function (t) {
@@ -960,7 +966,7 @@
     return out;
   }
   function partnerRoomLabel(key, lang) {
-    var m = /^([TRS])(\d{1,2})$/.exec(String(key == null ? '' : key)); if (!m) return '';
+    var m = /^([TDRS])(\d{1,2})$/.exec(String(key == null ? '' : key)); if (!m) return '';
     var l = PARTNER_ROOM_LABEL[m[1]]; return (l[lang] || l.ja) + m[2];
   }
   function partnerRooming(members, rooms, pins) {
@@ -1111,13 +1117,13 @@
     var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; };
     var from = String(o.from || '').slice(0, 10), to = String(o.to || '').slice(0, 10);
     var n = nightsBetween(from, to);
-    var empty = { ok: false, complete: false, missing: [], nights: 0, rounds: 0, twin: 0, single: 0, triple: 0, golf: 0, guide: 0, guideDays: { arr: 0, day: 0, noround: 0, dep: 0 }, short: 0, shortPax: 0, shortUnknown: false, twoPer: 0, twoPersons: 0, twoTotal: 0, fuk: 0, fukLegs: 0, vans: 0, persons: 0, pax: num(o.pax), total: 0, roomsMatch: true };
+    var empty = { ok: false, complete: false, missing: [], nights: 0, rounds: 0, twin: 0, single: 0, triple: 0, dbl: 0, golf: 0, guide: 0, guideDays: { arr: 0, day: 0, noround: 0, dep: 0 }, short: 0, shortPax: 0, shortUnknown: false, twoPer: 0, twoPersons: 0, twoTotal: 0, fuk: 0, fukLegs: 0, vans: 0, persons: 0, pax: num(o.pax), total: 0, roomsMatch: true };
     if (!(n > 0)) return empty;
     var nights = []; for (var i = 0; i < n; i++) { var d = parseLocalDate(from); d.setDate(d.getDate() + i); nights.push(fmtDate(d)); }
     var golfs = Array.isArray(o.golf) ? o.golf.filter(function (g) { return g && g.date; }).map(function (g) { return { date: String(g.date).slice(0, 10), courseId: g.courseId == null ? null : g.courseId }; })
       : (Array.isArray(o.golfDates) ? o.golfDates.filter(Boolean).map(function (d) { return { date: String(d).slice(0, 10), courseId: null }; }) : nights.map(function (d) { return { date: d, courseId: null }; }));
     var hotelId = (o.hotelId == null || o.hotelId === '') ? null : o.hotelId;
-    var tw = num(o.twin), sg = num(o.single), tr = num(o.triple), pax = num(o.pax);
+    var tw = num(o.twin), sg = num(o.single), tr = num(o.triple), db = num(o.dbl), pax = num(o.pax);
     var missing = [];
     var hotelOf = function (type) {
       var sum = 0;
@@ -1126,7 +1132,7 @@
         if (type === 'single' && o.singleRate != null && o.singleRate !== '') base = num(o.singleRate);
         else {
           base = partnerPrice(rows, 'hotel', hotelId, ds, [[type, k], [type, ko]]);
-          if (base == null && type === 'triple') base = partnerPrice(rows, 'hotel', hotelId, ds, [['twin', k], ['twin', ko]]);   // 트리플 요금 없으면 트윈 요금
+          if (base == null && (type === 'triple' || type === 'dbl')) base = partnerPrice(rows, 'hotel', hotelId, ds, [['twin', k], ['twin', ko]]);   // 트리플 요금 없으면 트윈 요금
           if (base == null) { base = 0; if (type === 'twin') missing.push('hotel:' + ds); if (type === 'single' && sg > 0) missing.push('single:' + ds); }
         }
         sum += base + num(o.surcharge);
@@ -1162,11 +1168,11 @@
     var twoN = Math.max(0, Math.floor(num(o.twoSome))), twoPer = 0;
     if (twoN) golfs.forEach(function (g) { twoPer += num(partnerPrice(rows, 'guide', gref, g.date, [[partnerGolfType(g.date) === 'wk' ? 'two_wk' : 'two_hi']])); });
     var twoTotal = twoPer * twoN;
-    var pp = { twin: hotelOf('twin') + golf + guide + adj + short + fuk, single: hotelOf('single') + golf + guide + adj + short + fuk, triple: hotelOf('triple') + golf + guide + adj + short + fuk };
-    var persons = tw * 2 + sg + tr * 3;
-    return { ok: true, complete: missing.length === 0, missing: missing, nights: n, rounds: golfs.length, twin: pp.twin, single: pp.single, triple: pp.triple, golf: golf, guide: guide,
+    var pp = { twin: hotelOf('twin') + golf + guide + adj + short + fuk, single: hotelOf('single') + golf + guide + adj + short + fuk, triple: hotelOf('triple') + golf + guide + adj + short + fuk, dbl: hotelOf('dbl') + golf + guide + adj + short + fuk };
+    var persons = tw * 2 + sg + tr * 3 + db * 2;
+    return { ok: true, complete: missing.length === 0, missing: missing, nights: n, rounds: golfs.length, twin: pp.twin, single: pp.single, triple: pp.triple, dbl: pp.dbl, golf: golf, guide: guide,
       guideDays: gdays, short: short, shortPax: spx, shortUnknown: spx === 1 && nights.some(function (ds) { return partnerPrice(rows, 'guide', gref, ds, [['short2'], ['short3']]) != null; }), twoPer: twoPer, twoPersons: twoPer ? twoN : 0, twoTotal: twoTotal, fuk: fuk, fukLegs: fuk ? fukLegs : 0, vans: vpax > 0 ? vansOn() : 0,
-      persons: persons, pax: pax, total: pp.twin * tw * 2 + pp.single * sg + pp.triple * tr * 3 + twoTotal, roomsMatch: !pax || persons === pax };
+      persons: persons, pax: pax, total: pp.twin * tw * 2 + pp.single * sg + pp.triple * tr * 3 + pp.dbl * db * 2 + twoTotal, roomsMatch: !pax || persons === pax };
   }
 
   // ── 재고 1단계(SQL 196, Min 2026-11-26 「재고 관리를 모두 수기 입력 할 순 없으니까」) ───────────

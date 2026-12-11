@@ -719,3 +719,34 @@ test('partnerQuote — 후쿠오카 송영(1대 요금 × 대수 ÷ 인원, 입�
   assert.equal(C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 5, pax: 10, golfDates: G, fukLegs: 1 }, R).fuk, 20);
   assert.equal(C.partnerQuote({ from: '2027-02-05', to: '2027-02-08', twin: 1, single: 1, pax: 3, golfDates: G, fukLegs: 1 }, R).fuk, 33);
 });
+
+test('더블 객실(Min 2026-12-10) — 방 목록·배정(D 키, 2명) · 비고 읽기(「더블1실, 트윈1실」) · 견적(더블 칸, 비면 트윈 요금) · 호텔 명단 표기', () => {
+  // 방 목록: 트윈 → 더블 → 트리플 → 싱글
+  assert.deepEqual(C.partnerRoomSlots({ twin: 1, dbl: 1, single: 1 }).map(s => s.key + ':' + s.cap), ['T1:2', 'D1:2', 'S1:1']);
+  assert.equal(C.partnerRoomLabel('D1', 'ko'), '더블1'); assert.equal(C.partnerRoomLabel('D2', 'ja'), 'ダブル2');
+  const ms = [1, 2, 3, 4, 5].map(id => ({ id }));
+  const R = C.partnerRooming(ms, { twin: 1, dbl: 1, single: 1 }, {});
+  assert.deepEqual([R.of[1], R.of[2], R.of[3], R.of[4], R.of[5]], ['T1', 'T1', 'D1', 'D1', 'S1']); assert.equal(R.unplaced.length, 0);
+  // 비고 읽기
+  const ctx = { pax: 4, hotels: [], courses: [], segFrom: '2026-12-26', segTo: '2026-12-29' };
+  const p = C.partnerRemarkPlan('GC0110 / 타우(더블1실, 트윈1실) / 한옥', ctx);
+  assert.equal(p.dbl, 1); assert.equal(p.twin, 1); assert.equal(p.single, 0); assert.equal(p.empty, false);
+  const p2 = C.partnerRemarkPlan('더블룸 2', ctx); assert.equal(p2.dbl, 2); assert.equal(p2.twin, 0);
+  const p3 = C.partnerRemarkPlan('ダブル 1 / シングル 1', Object.assign({}, ctx, { pax: 3 })); assert.equal(p3.dbl, 1);
+  const p0 = C.partnerRemarkPlan('워싱턴 / 싱글룸 1', ctx); assert.equal(p0.dbl, 0);
+  // 인원보다 많이 적으면 줄인다
+  assert.equal(C.partnerRemarkPlan('더블 5실', ctx).dbl, 2);
+  // 견적: 더블 칸이 없으면 트윈 요금, 있으면 그 요금
+  const base = [{ id: 2, kind: 'golf', ref_id: null, prices: { mt: 5, fri: 5, sat: 5, sun: 5 } }, { id: 3, kind: 'guide', ref_id: null, prices: { day: 1 } }];
+  const H1 = base.concat([{ id: 1, kind: 'hotel', ref_id: null, prices: { twin: { mt: 10, fri: 10, sat: 10, sun: 10 } } }]);
+  const q1 = C.partnerQuote({ from: '2027-02-01', to: '2027-02-03', twin: 1, dbl: 1, pax: 4 }, H1);
+  assert.equal(q1.dbl, q1.twin); assert.equal(q1.persons, 4); assert.equal(q1.roomsMatch, true); assert.equal(q1.total, q1.twin * 4);
+  const H2 = base.concat([{ id: 1, kind: 'hotel', ref_id: null, prices: { twin: { mt: 10, fri: 10, sat: 10, sun: 10 }, dbl: { mt: 8, fri: 8, sat: 8, sun: 8 } } }]);
+  const q2 = C.partnerQuote({ from: '2027-02-01', to: '2027-02-03', twin: 1, dbl: 1, pax: 4 }, H2);
+  assert.equal(q2.twin - q2.dbl, 4); assert.equal(q2.total, q2.twin * 2 + q2.dbl * 2);
+  // 더블이 없으면 종전과 같다
+  const q0 = C.partnerQuote({ from: '2027-02-01', to: '2027-02-03', twin: 2, pax: 4 }, H2); assert.equal(q0.total, q0.twin * 4);
+  // 호텔 제출 명단의 객실 줄
+  const hl = C.partnerHotelList({ seq: 1, rep: '홍길동', pax: 4, from: '2027-02-01', to: '2027-02-03' }, [], { hotel: 'H', rooms: { twin: 1, dbl: 1 } });
+  assert.ok(JSON.stringify(hl).includes('ダブル1室'));
+});
