@@ -107,6 +107,15 @@ test('partnerFormParse — 이 양식이 아닌 파일 · 옛 1·2판 파일은 
   assert.deepEqual(C.partnerFormParse(null).errors, ['notForm']);
 });
 
+test('partnerLgcNorm · 양식의 LGC 번호 칸(L5): 숫자만 뽑아 LGC+4자리로 · 비우면 빈 값 · 읽은 번호는 ext_no 로', () => {
+  assert.equal(C.partnerLgcNorm('lgc 142'), 'LGC0142'); assert.equal(C.partnerLgcNorm(86), 'LGC0086'); assert.equal(C.partnerLgcNorm('LGC-0099'), 'LGC0099');
+  assert.equal(C.partnerLgcNorm('LGC12345'), 'LGC12345'); assert.equal(C.partnerLgcNorm(''), ''); assert.equal(C.partnerLgcNorm('미정'), ''); assert.equal(C.partnerLgcNorm(null), '');
+  assert.equal(C.partnerFormParse(base()).ext_no, '');
+  assert.equal(C.partnerFormParse(Object.assign(base(), { L5: 'LGC0142' })).ext_no, 'LGC0142');
+  assert.equal(C.partnerFormParse(Object.assign(base(), { L5: 142 })).ext_no, 'LGC0142');
+  assert.ok(C.partnerFormParse(Object.assign(base(), { L5: 'LGC0142' })).remark.startsWith('LGC0142'));
+});
+
 // ── LGC 정리 시트
 function lgc() {
   return {

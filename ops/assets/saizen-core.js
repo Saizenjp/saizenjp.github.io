@@ -517,6 +517,8 @@
   // LGC 예약번호 — LGC(현지 담당 회사)에서 받아 엠클릭으로 옮긴 예약은 비고 앞에 「LGC0001 / …」 로 적었다(Min 2026-11-11).
   //  현지 비고(remark_local) → 비고(remark) 순으로 첫 「LGC + 숫자」를 「LGC0001」 꼴로 돌려준다. 없으면 ''.
   var LGC_RE = /\bLGC[\s\-_]*([0-9]{1,8})/i;
+  //  LGC 예약번호를 한 꼴로 — 숫자만 뽑아 'LGC' + 4자리(DB 의 partner_lgc_norm 과 같은 규칙, SQL 215). 숫자가 없으면 빈 값.
+  function partnerLgcNorm(v) { var m = String(v == null ? '' : v).match(/([0-9]{1,6})/); if (!m) return ''; var n = String(Number(m[1])); while (n.length < 4) n = '0' + n; return 'LGC' + n; }
   function lgcNo(remarkLocal, remark) {
     var srcs = [remarkLocal, remark];
     for (var i = 0; i < srcs.length; i++) { var m = String(srcs[i] || '').match(LGC_RE); if (m) return 'LGC' + m[1]; }
@@ -530,7 +532,7 @@
   //  2판(Min 「눈에 딱 들어오지 않는다 … 아예 바꾸자. 아직 사용 전」): 금액 계산·현지 기입 칸·변경내역을 없애고, 대표 연락처·픽업 피켓·희망 골프장(목록)·희망 티업을 넣었다. 1판 파일은 읽지 않는다.
   //  3판(Min 2026-12-11 「LGC 양식에 없는 내용을 굳이 넣지 말고 깔끔하게」): LGC 정리 시트에 없는 칸(연락처·지상비·대표 연락처·피켓·항공 비고·숙소 요청·희망 골프장·희망 티업·골프 비고·명단 비고)을 뺐다.
   //   남긴 예외 = 구분·상품·생년월일·여권(등록·호텔 제출에 쓴다). 칸 자리가 바뀌어 1·2판 파일은 읽지 않는다(쓰기 전이라 나간 파일 없음).
-  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', kind: 'I5', dep: 'B6', arr: 'F6', product: 'B7', rep: 'F7', pax: 'I7',
+  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', kind: 'I5', lgc: 'L5', dep: 'B6', arr: 'F6', product: 'B7', rep: 'F7', pax: 'I7',
     fin: 10, fout: 11, hotelWish: 'B13', twin: 'F13', single: 'H13', dbl: 'J13', triple: 'L13',
     golf0: 16, golfN: 8, mem0: 26, memN: 24, request: 'A51' };
   var PF_PORT = { ICN: '인천', PUS: '김해', GMP: '김포', TAE: '대구', CJJ: '청주', KMJ: '구마모토', FUK: '후쿠오카' };
@@ -583,7 +585,7 @@
     var kind = _pfStr(cells[PF.kind]);
     out.action = /취소|キャンセル|cancel/i.test(kind) ? 'cancel' : (/변경|変更|change/i.test(kind) ? 'change' : 'new');
     out.agency = _pfStr(cells[PF.agency]); out.staff = _pfStr(cells[PF.staff]); out.contact = '';
-    out.ext_no = ''; out.product = _pfStr(cells[PF.product]) || '구마모토 시내 호텔 + 골프';
+    out.ext_no = partnerLgcNorm(cells[PF.lgc]); out.product = _pfStr(cells[PF.product]) || '구마모토 시내 호텔 + 골프';   /* LGC 번호 칸 — 비우면 등록할 때 새 번호를 받는다 */
     out.brand = /트라이얼|トライアル|trial/i.test(out.product) ? 'trial' : 'kumamoto';
     out.dep = _pfDate(cells[PF.dep]); out.arr = _pfDate(cells[PF.arr]);
     out.nights = (out.dep && out.arr) ? nightsBetween(out.dep, out.arr) : 0;
@@ -645,7 +647,7 @@
     out.golf = golf;
     out.golfWish = ''; out.teeWish = '';
     out.request = _pfStr(cells[PF.request]); out.local = '';
-    out.remark = _pfRemark({ ext_no: '', agency: out.agency, hotel: hotel, singleAsked: asked > 0 ? out.single : 0, triple: out.triple, dbl: out.dbl, golf: golf,
+    out.remark = _pfRemark({ ext_no: out.ext_no, agency: out.agency, hotel: hotel, singleAsked: asked > 0 ? out.single : 0, triple: out.triple, dbl: out.dbl, golf: golf,
       tail: [out.request] });
     out.ok = out.errors.length === 0;
     return out;
@@ -665,7 +667,7 @@
     if (!partnerLgcIsSheet(cells)) { out.errors.push('notForm'); return out; }
     var S = function (a) { return _half(_pfStr(cells[a])); };
     var no = (S('A1').match(/LGC\s*\d{3,6}/i) || String(fileName || '').match(/LGC\s*\d{3,6}/i) || [''])[0].replace(/\s+/g, '').toUpperCase();
-    out.ext_no = no; if (!no) out.warns.push('lgcNoNumber');
+    no = no ? partnerLgcNorm(no) : ''; out.ext_no = no; if (!no) out.warns.push('lgcNoNumber');
     out.agency = S('T5') || S('S5') || S('B4'); out.staff = S('F4'); out.contact = '';
     var loc = S('N5') + ' ' + S('B4') + ' ' + S('A12');
     out.brand = /트라이얼\s*리조트|トライアルリゾート/.test(loc) ? 'trial' : 'kumamoto';
@@ -3192,7 +3194,7 @@
     partnerLabel: partnerLabel,
     partnerSegment: partnerSegment,
     partnerAgency: partnerAgency,
-    lgcNo: lgcNo,
+    lgcNo: lgcNo, partnerLgcNorm: partnerLgcNorm,
     partnerNightType: partnerNightType, partnerGolfType: partnerGolfType, partnerDayType: partnerDayType, partnerGolfDay: partnerGolfDay, dinnerTablePlan: dinnerTablePlan, dinnerTableUse: dinnerTableUse, invCodeNorm: invCodeNorm, invNumText: invNumText, menuImportPlan: menuImportPlan, mealHints: mealHints, memberImportPlan: memberImportPlan, MEMBER_CLASSES: MEMBER_CLASSES, invImportRows: invImportRows, invImportCheck: invImportCheck, invScanFind: invScanFind, partnerQuote: partnerQuote,
     partnerRateRows: partnerRateRows, partnerRateCands: partnerRateCands, partnerPrice: partnerPrice,
     PARTNER_TRAVEL_MIN: PARTNER_TRAVEL_MIN, PARTNER_BUS_MIN: PARTNER_BUS_MIN, PARTNER_POINTS: PARTNER_POINTS,
