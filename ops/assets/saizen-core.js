@@ -532,7 +532,7 @@
   //  2판(Min 「눈에 딱 들어오지 않는다 … 아예 바꾸자. 아직 사용 전」): 금액 계산·현지 기입 칸·변경내역을 없애고, 대표 연락처·픽업 피켓·희망 골프장(목록)·희망 티업을 넣었다. 1판 파일은 읽지 않는다.
   //  3판(Min 2026-12-11 「LGC 양식에 없는 내용을 굳이 넣지 말고 깔끔하게」): LGC 정리 시트에 없는 칸(연락처·지상비·대표 연락처·피켓·항공 비고·숙소 요청·희망 골프장·희망 티업·골프 비고·명단 비고)을 뺐다.
   //   남긴 예외 = 구분·상품·생년월일·여권(등록·호텔 제출에 쓴다). 칸 자리가 바뀌어 1·2판 파일은 읽지 않는다(쓰기 전이라 나간 파일 없음).
-  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', kind: 'I5', lgc: 'L5', dep: 'B6', arr: 'F6', product: 'B7', rep: 'F7', pax: 'I7',
+  var PF = { marker: 'N1', agency: 'B5', staff: 'F5', kind: 'I5', agencyRef: 'L5', dep: 'B6', arr: 'F6', product: 'B7', rep: 'F7', pax: 'I7',
     fin: 10, fout: 11, hotelWish: 'B13', twin: 'F13', single: 'H13', dbl: 'J13', triple: 'L13',
     golf0: 16, golfN: 8, mem0: 26, memN: 24, request: 'A51' };
   var PF_PORT = { ICN: '인천', PUS: '김해', GMP: '김포', TAE: '대구', CJJ: '청주', KMJ: '구마모토', FUK: '후쿠오카' };
@@ -585,7 +585,7 @@
     var kind = _pfStr(cells[PF.kind]);
     out.action = /취소|キャンセル|cancel/i.test(kind) ? 'cancel' : (/변경|変更|change/i.test(kind) ? 'change' : 'new');
     out.agency = _pfStr(cells[PF.agency]); out.staff = _pfStr(cells[PF.staff]); out.contact = '';
-    out.ext_no = partnerLgcNorm(cells[PF.lgc]); out.product = _pfStr(cells[PF.product]) || '구마모토 시내 호텔 + 골프';   /* LGC 번호 칸 — 비우면 등록할 때 새 번호를 받는다 */
+    out.ext_no = ''; out.agencyRef = _pfStr(cells[PF.agencyRef]).slice(0, 40); out.product = _pfStr(cells[PF.product]) || '구마모토 시내 호텔 + 골프';   /* L5 = 여행사가 자기 쪽에서 쓰는 관리번호(있으면). LGC 번호는 등록할 때 시스템이 붙인다(SQL 216) */
     out.brand = /트라이얼|トライアル|trial/i.test(out.product) ? 'trial' : 'kumamoto';
     out.dep = _pfDate(cells[PF.dep]); out.arr = _pfDate(cells[PF.arr]);
     out.nights = (out.dep && out.arr) ? nightsBetween(out.dep, out.arr) : 0;
@@ -647,7 +647,7 @@
     out.golf = golf;
     out.golfWish = ''; out.teeWish = '';
     out.request = _pfStr(cells[PF.request]); out.local = '';
-    out.remark = _pfRemark({ ext_no: out.ext_no, agency: out.agency, hotel: hotel, singleAsked: asked > 0 ? out.single : 0, triple: out.triple, dbl: out.dbl, golf: golf,
+    out.remark = _pfRemark({ ext_no: '', agency: out.agency, hotel: hotel, singleAsked: asked > 0 ? out.single : 0, triple: out.triple, dbl: out.dbl, golf: golf,
       tail: [out.request] });
     out.ok = out.errors.length === 0;
     return out;
