@@ -170,3 +170,12 @@ test('partnerFormPins — 같은 값을 적은 사람끼리 한 조·한 방: �
   assert.deepEqual(C.partnerFormPins(ms, null, { twin: 3 }), { room: {}, grp: {}, grpOver: [] });
   assert.deepEqual(C.partnerFormPins(ms, rm(['', '', '', '', ''], ['', '', '', '', '']), { twin: 3 }), { room: {}, grp: {}, grpOver: [] });
 });
+
+test('partnerFormMatch — 여행사 관리번호(같은 여행사 + 같은 번호)로도 같은 팀을 찾는다 · 도착일·대표자가 바뀌어도', () => {
+  const ex = [{ seq: 11, source: 'form', ext_no: 'LGC0150', agency: '가나다투어', dep: '2027-03-07', rep: '홍길동', ref: 'GN-01' },
+              { seq: 12, source: 'form', ext_no: 'LGC0151', agency: '라마바여행사', dep: '2027-03-07', rep: '홍길동', ref: 'GN-01' }];
+  assert.equal(C.partnerFormMatch({ agency: '가나다 투어', dep: '2027-03-09', rep: '김가나', ref: 'gn-01' }, ex), 11);   // 일정·대표자가 바뀐 변경본
+  assert.equal(C.partnerFormMatch({ agency: '가나다투어', dep: '2027-03-09', rep: '김가나', ref: '' }, ex), null);        // 번호가 없으면 전처럼(여행사+도착일+대표자)
+  assert.equal(C.partnerFormMatch({ agency: '가나다투어', dep: '2027-03-07', rep: '홍길동' }, ex), 11);
+  assert.equal(C.partnerFormMatch({ agency: '다른여행사', dep: '2027-03-09', rep: '김가나', ref: 'GN-01' }, ex), null);   // 다른 여행사의 같은 번호는 다른 팀
+});

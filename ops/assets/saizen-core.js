@@ -734,6 +734,8 @@
     var no = norm(f && f.ext_no), i;
     if (no) for (i = 0; i < list.length; i++) if (norm(list[i].ext_no) === no) return list[i].seq;
     var a = norm(f && f.agency), d = String((f && f.dep) || ''), rp = norm(f && f.rep);
+    var rf = norm(f && f.ref);   // 여행사 관리번호 — 같은 여행사가 같은 번호로 다시 보낸 것 = 같은 팀(일정·대표자가 바뀐 변경본도 찾는다)
+    if (a && rf) for (i = 0; i < list.length; i++) if (norm(list[i].agency) === a && norm(list[i].ref) === rf) return list[i].seq;
     if (a && d && rp) for (i = 0; i < list.length; i++) if (norm(list[i].agency) === a && String(list[i].dep || '') === d && norm(list[i].rep) === rp) return list[i].seq;
     return null;
   }
