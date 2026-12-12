@@ -1123,6 +1123,30 @@
     });
     return out;
   }
+  //  항공편 변경(원본 → 변경) — 원본(명단의 편명·시각)은 그대로 두고, 현장에서 바뀐 편(fix)을 얹은 명단을 돌려준다.
+  //   fix = { in:{flight,time}, out:{flight,time} }  in.time = 현지 도착 · out.time = 현지 출발(HH:MM). 빈 값·읽을 수 없는 시각은 「안 바꿈」.
+  //   적용 대상 = 대표자(없으면 첫 사람)와 **같은 편**을 타는 사람(입국·귀국 따로). 다른 편을 타는 사람은 원본 그대로.
+  //   changed = 바뀐 결과가 원본과 실제로 다른가(수배서를 다시 올려 원본이 변경값과 같아지면 false). orig/now = 대표자 기준 원본·지금 값.
+  function partnerFlightFix(members, fix) {
+    var list = members || [], rep = null, i;
+    for (i = 0; i < list.length; i++) if (list[i] && list[i].is_rep) { rep = list[i]; break; }
+    if (!rep) rep = list[0] || null;
+    var nf = function (v) { return String(v == null ? '' : v).toUpperCase().replace(/\s+/g, ''); };
+    var tm = function (v) { var m = String(v == null ? '' : v).match(/(\d{1,2}):(\d{2})/); if (!m) return ''; var h = Number(m[1]), mi = Number(m[2]); if (h > 23 || mi > 59) return ''; return (h < 10 ? '0' : '') + h + ':' + m[2]; };
+    var out = { members: list.map(function (m) { var c = {}; for (var k in m) c[k] = m[k]; return c; }), changed: { in: false, out: false },
+      orig: { in: { flight: rep ? nf(rep.dep_flight) : '', time: rep ? tm(rep.loc_arr_time) : '' }, out: { flight: rep ? nf(rep.ret_flight) : '', time: rep ? tm(rep.ret_dep_time) : '' } } };
+    out.now = { in: { flight: out.orig.in.flight, time: out.orig.in.time }, out: { flight: out.orig.out.flight, time: out.orig.out.time } };
+    if (!rep || !fix || typeof fix !== 'object') return out;
+    [['in', 'dep_flight', 'loc_arr_time'], ['out', 'ret_flight', 'ret_dep_time']].forEach(function (d) {
+      var f = fix[d[0]]; if (!f || typeof f !== 'object') return;
+      var fl = nf(f.flight) || out.orig[d[0]].flight, ti = tm(f.time) || out.orig[d[0]].time;
+      if (fl === out.orig[d[0]].flight && ti === out.orig[d[0]].time) return;
+      out.changed[d[0]] = true; out.now[d[0]] = { flight: fl, time: ti };
+      var base = nf(rep[d[1]]);
+      out.members.forEach(function (m, j) { if (nf(list[j][d[1]]) !== base) return; m[d[1]] = fl; m[d[2]] = ti; });
+    });
+    return out;
+  }
   function partnerRouteOf(leg) { return { in: ['airport', 'hotel'], golf_out: ['hotel', 'course'], golf_back: ['course', 'hotel'], out: ['hotel', 'airport'] }[leg] || ['', '']; }
   function partnerLegOf(from, to) { if (from === 'airport') return 'in'; if (to === 'airport') return 'out'; if (from === 'hotel' && to === 'course') return 'golf_out'; if (from === 'course' && to === 'hotel') return 'golf_back'; return 'other'; }
   //  송영 구간 계획 — team={dep(구간 시작),arr(구간 끝=체크아웃),fullDep,fullArr,arrTime(현지 도착),retTime(현지 출발)} · golf=[{play_date,tee_time}]
@@ -3201,7 +3225,7 @@
     partnerAliasList: partnerAliasList, partnerFindNames: partnerFindNames, partnerRemarkPlan: partnerRemarkPlan,
     partnerVehiclePlan: partnerVehiclePlan, partnerLegPlan: partnerLegPlan, partnerRouteOf: partnerRouteOf, partnerLegOf: partnerLegOf,
     partnerHotelList: partnerHotelList, partnerGenderMF: partnerGenderMF, partnerCountryCode: partnerCountryCode,
-    partnerRoomSlots: partnerRoomSlots, partnerRoomLabel: partnerRoomLabel, partnerRooming: partnerRooming, partnerGolfGroups: partnerGolfGroups, partnerFormPins: partnerFormPins,
+    partnerRoomSlots: partnerRoomSlots, partnerRoomLabel: partnerRoomLabel, partnerRooming: partnerRooming, partnerGolfGroups: partnerGolfGroups, partnerFormPins: partnerFormPins, partnerFlightFix: partnerFlightFix,
     nmCodeConflict: nmCodeConflict,
     weekday: weekday,
     mdWd: mdWd,

@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 월간 숙박 현황표</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=114"></script>
+<script src="../assets/saizen-core.js?v=115"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -145,7 +145,7 @@
     .sc td,.sc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=49.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=49.9">
 </head>
 <body data-so-area="staychart">
 <script>(function(){ var b=new URLSearchParams(location.search).get('brand')||''; if(/^(kumamoto|trial)$/.test(b)) document.body.setAttribute('data-so-area','partner_'+b); })();</script>
@@ -196,7 +196,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=49.8"></script>
+<script src="../assets/saizen-ops.js?v=49.9"></script>
 <script>
 const $=s=>document.querySelector(s);
 const L={
@@ -299,7 +299,7 @@ async function loadPartner(){
   $('#sum').textContent=tx('loading');
   try{
     if(HAS_CX==null){ const cp=await supa.from('partner_bookings').select('cancelled_at',{count:'exact',head:true}); HAS_CX=!cp.error; }   // SQL 212(취소 표시) 적용 여부
-    const bsel=withAg=>supa.from('partner_bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,seg_from,seg_to,seg_nights,seg_sure,combo,pax,product_name,origin,airline,status,nights_label,remark,remark_local'+(HAS_CX?',cancelled_at,cancelled_by':'')+(withAg?',agency':'')).eq('brand',BRAND).lte('seg_from',mEnd).gte('seg_to',m1).neq('status','대기').order('seg_from').order('event_seq');
+    const bsel=withAg=>supa.from('partner_bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,seg_from,seg_to,seg_nights,seg_sure,combo,pax,product_name,origin,airline,status,nights_label,remark,remark_local,ext_no'+(HAS_CX?',cancelled_at,cancelled_by':'')+(withAg?',agency':'')).eq('brand',BRAND).lte('seg_from',mEnd).gte('seg_to',m1).neq('status','대기').order('seg_from').order('event_seq');
     let bs; try{ bs=await fetchAll(bsel(true)); }catch(e){ if(/agency/i.test(String(e&&e.message||e))) bs=await fetchAll(bsel(false)); else throw e; }   // agency 열(SQL 160) 없는 DB 도 그린다
     //  취소된 팀은 표·합계에서 빼고 맨 아래에 따로 적는다(지우지 않는다 — Min 2026-12-09)
     const cx=bs.filter(b=>b.cancelled_at); bs=bs.filter(b=>!b.cancelled_at);
@@ -307,11 +307,14 @@ async function loadPartner(){
     // 수배 목록(手配リスト, SQL 160) 입력값 — 여행사·호텔·객실 수·담당(Min 2026-11-03 「여행사 명도 추가 … 필요한 게 있으면 넣으면」). 표가 없으면 그 칸만 빈 칸.
     if(HAS_DB==null){ const dp=await supa.from('partner_ops').select('dbl',{count:'exact',head:true}); HAS_DB=!dp.error; }   // SQL 213(더블 객실 수)
     try{ const {data:hs,error:he}=await supa.from('partner_hotels').select('id,name_ja,name_ko'); if(he) throw he; (hs||[]).forEach(h=>HOT[h.id]=h);
-      for(let i=0;i<seqs.length;i+=200){ const {data:os,error}=await supa.from('partner_ops').select('event_seq,agency,staff,hotel_id,hotel_note,twin,single,triple'+(HAS_DB?',dbl':'')).in('event_seq',seqs.slice(i,i+200)); if(error) throw error; (os||[]).forEach(o=>OPS[o.event_seq]=o); }
+      for(let i=0;i<seqs.length;i+=200){ const {data:os,error}=await supa.from('partner_ops').select('event_seq,agency,staff,hotel_id,hotel_note,twin,single,triple,flight_fix'+(HAS_DB?',dbl':'')).in('event_seq',seqs.slice(i,i+200)); if(error) throw error; (os||[]).forEach(o=>OPS[o.event_seq]=o); }
     }catch(e){ console.warn('partner_ops/partner_hotels 없음 — 수배 칸은 빈 칸:', e&&e.message||e); }
     for(let i=0;i<seqs.length;i+=200){ const ch=seqs.slice(i,i+200);
       const {data:ms,error}=await supa.from('partner_members').select('event_seq,is_rep,seq_in_team,name_en,dep_flight,ret_flight,origin,airline,loc_arr_time,ret_dep_time').in('event_seq',ch); if(error) throw error;
-      (ms||[]).forEach(r=>{ const cur=REP[r.event_seq]; if(!cur || (r.is_rep&&!cur.is_rep) || (!!r.is_rep===!!cur.is_rep && (r.seq_in_team||99)<(cur.seq_in_team||99))) REP[r.event_seq]=r;
+      /* 항공편 변경(SQL 217) — 수배 화면에서 바꾼 편을 얹어 쓴다(원본은 그대로). 귀국편 색·도착/출발 시각이 바뀐 편을 따른다 */
+      const byT={}; (ms||[]).forEach(r=>{ (byT[r.event_seq]=byT[r.event_seq]||[]).push(r); }); const msFx=[];
+      Object.keys(byT).forEach(k=>{ const g=byT[k].sort((a,c)=>(a.seq_in_team||99)-(c.seq_in_team||99)), f=(OPS[k]||{}).flight_fix; (f&&window.SZCore&&SZCore.partnerFlightFix?SZCore.partnerFlightFix(g,f).members:g).forEach(r=>msFx.push(r)); });
+      msFx.forEach(r=>{ const cur=REP[r.event_seq]; if(!cur || (r.is_rep&&!cur.is_rep) || (!!r.is_rep===!!cur.is_rep && (r.seq_in_team||99)<(cur.seq_in_team||99))) REP[r.event_seq]=r;
         const sq=r.seq_in_team||99, a=flNorm(r.dep_flight), z=flNorm(r.ret_flight);   // 편이 적힌 첫 사람(대표의 편이 비었을 때 쓴다)
         if(a && (!FIN[r.event_seq] || sq<FIN[r.event_seq].s)) FIN[r.event_seq]={f:a,s:sq};
         if(z && (!FOUT[r.event_seq] || sq<FOUT[r.event_seq].s)) FOUT[r.event_seq]={f:z,s:sq}; });
@@ -323,7 +326,7 @@ async function loadPartner(){
       const fullDep=String(b.dep_date||'').slice(0,10), fullArr=String(b.arr_date||'').slice(0,10);
       const dep=String(b.seg_from||b.dep_date||'').slice(0,10), arr=String(b.seg_to||b.arr_date||'').slice(0,10);
       const otherAcc=b.combo&&window.SZCore&&SZCore.accomFromProduct?SZCore.accomFromProduct(b.product_name||''):'';
-      return { seq:b.event_seq, no:String(b.event_no||b.event_seq||''), rep:b.rep_name||'', repEn:p.name_en||'', lgc:(window.SZCore&&SZCore.lgcNo)?SZCore.lgcNo(b.remark_local,b.remark):'', tag:'', cls:'', pax:Number(b.pax||0)||0, accom:brandLabel(true), ak:'P',
+      return { seq:b.event_seq, no:String(b.event_no||b.event_seq||''), rep:b.rep_name||'', repEn:p.name_en||'', lgc:(b.ext_no||'').trim()||((window.SZCore&&SZCore.lgcNo)?SZCore.lgcNo(b.remark_local,b.remark):''), tag:'', cls:'', pax:Number(b.pax||0)||0, accom:brandLabel(true), ak:'P',
         dep, arr, fullDep, fullArr, combo:!!b.combo, sure:b.seg_sure!==false, other:otherAcc?(ACCOM_JA[accomKey(otherAcc)]||otherAcc):'',
         arrT:(dep===fullDep)?hhmm(p.loc_arr_time):'', depT:(arr===fullArr)?hhmm(p.ret_dep_time):'',
         port:(dep===fullDep)?portOf(p.origin||b.origin, p.dep_flight||b.airline):'', retPort:(arr===fullArr)?portOf(p.origin||b.origin, p.ret_flight||b.airline):'',

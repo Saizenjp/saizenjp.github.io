@@ -750,3 +750,25 @@ test('더블 객실(Min 2026-12-10) — 방 목록·배정(D 키, 2명) · 비�
   const hl = C.partnerHotelList({ seq: 1, rep: '홍길동', pax: 4, from: '2027-02-01', to: '2027-02-03' }, [], { hotel: 'H', rooms: { twin: 1, dbl: 1 } });
   assert.ok(JSON.stringify(hl).includes('ダブル1室'));
 });
+
+// ── 항공편 변경(원본 → 변경) — Min 2026-12-12 「편명은 현장에서 변경될 수 있다 … 원장은 이거였으나 수정됐다」
+test('partnerFlightFix — 변경이 있으면 변경값, 없으면 원본 · 대표자와 같은 편을 타는 사람에게만 · 원본과 같아지면 변경 아님', () => {
+  const ms = [
+    { id: 1, is_rep: true, dep_flight: 'TW287', loc_arr_time: '09:25', ret_flight: 'TW288', ret_dep_time: '10:25' },
+    { id: 2, dep_flight: 'TW287', loc_arr_time: '09:25', ret_flight: 'TW288', ret_dep_time: '10:25' },
+    { id: 3, dep_flight: 'TW287', loc_arr_time: '09:25', ret_flight: 'KE2156', ret_dep_time: '19:30' },   // 귀국편이 다른 사람
+  ];
+  let r = C.partnerFlightFix(ms, null);
+  assert.deepEqual(r.changed, { in: false, out: false }); assert.equal(r.members[0].dep_flight, 'TW287'); assert.deepEqual(r.orig.in, { flight: 'TW287', time: '09:25' });
+  r = C.partnerFlightFix(ms, { in: { flight: 'ke2155', time: '18:20' }, out: { time: '11:00' } });
+  assert.deepEqual(r.changed, { in: true, out: true });
+  assert.deepEqual(r.members.map(m => [m.dep_flight, m.loc_arr_time]), [['KE2155', '18:20'], ['KE2155', '18:20'], ['KE2155', '18:20']]);
+  assert.deepEqual(r.members.map(m => [m.ret_flight, m.ret_dep_time]), [['TW288', '11:00'], ['TW288', '11:00'], ['KE2156', '19:30']]);   // 다른 편을 타는 사람은 그대로
+  assert.deepEqual(r.now.in, { flight: 'KE2155', time: '18:20' }); assert.deepEqual(r.orig.out, { flight: 'TW288', time: '10:25' });
+  assert.equal(ms[0].dep_flight, 'TW287');                                              // 원본은 건드리지 않는다
+  r = C.partnerFlightFix(ms, { in: { flight: 'TW 287', time: '9:25' } });               // 원본과 같은 값 = 변경 아님
+  assert.deepEqual(r.changed, { in: false, out: false });
+  r = C.partnerFlightFix(ms, { in: { time: '25:99' }, out: {} });                       // 읽을 수 없는 시각은 무시
+  assert.deepEqual(r.changed, { in: false, out: false });
+  assert.deepEqual(C.partnerFlightFix([], { in: { flight: 'KE1' } }).members, []);
+});
