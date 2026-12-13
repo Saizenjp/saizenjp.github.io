@@ -57,6 +57,8 @@
   .samps{margin-top:10px;border-top:1px dashed var(--border2);padding-top:9px;display:flex;flex-direction:column;gap:4px}
   .samp{font-size:12px;font-family:var(--mono);color:var(--text2);display:flex;gap:9px}
   .samp .es{font-weight:800;color:var(--accent);min-width:104px}
+  a.samp{text-decoration:none;border-radius:6px;padding:2px 6px;margin:0 -6px;cursor:pointer} a.samp:hover{background:var(--surface2)} a.samp .go{margin-left:auto;font-family:inherit;font-weight:800;color:var(--accent);white-space:nowrap}
+  .card .fxgo{display:inline-block;margin-top:7px;padding:5px 12px;border:1px solid var(--accent);border-radius:7px;color:var(--accent);font-size:12px;font-weight:800;text-decoration:none;background:var(--surface)} .card .fxgo:hover{background:var(--accent);color:var(--surface)}
   .more{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:4px}
   #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center}
   .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.16)}
@@ -80,7 +82,7 @@
   .gok{display:inline-block;background:var(--accentSoft);color:var(--ok);border:1px solid #b4cda0;border-radius:5px;padding:1px 8px;font-size:11px;font-weight:800}
   .gsum{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=50.4">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=50.5">
 </head>
 <body data-so-area="admin">
 <div class="topbar so-bar">
@@ -128,7 +130,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-ops.js?v=50.4"></script>
+<script src="../assets/saizen-ops.js?v=50.5"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 데이터 검수(마스터 전용). 82_data_audit.sql 의 data_audit() RPC 호출.
@@ -136,6 +138,7 @@
 // ════════════════════════════════════════════════════════════════════════
 const $=s=>document.querySelector(s);
 let supa=null, myRole=null, RESULT=null;
+let TEAMD={};   //  event_seq → {dep,arr} — 표본에서 그 팀·그 날짜의 화면으로 바로 넘어갈 때 쓴다(Min 2026-12-13 「검수 필요한 데이터는 클릭해서 바로 수정」)
 let EVNO={};   //  event_seq → 행사번호(현장은 행사번호로 관리한다 — Min 2026-12-08). 못 찾으면 #일련번호 그대로.
 
 // 체크 메타(순서·심각도는 RPC가 주지만, 라벨/설명/조치는 화면 i18n)
@@ -166,7 +169,7 @@ const L={
     emptyHint:'接続後、[再検収]で実行します。',
     runBtn:'再検収', running:'検収中…', ranAt:d=>`最終検収 ${d}`,
     allClear:'✓ 異常なし — すべての検収項目をパスしました', issuesN:n=>`要確認 ${n}件`,
-    okNone:'異常なし ✓', teamsUnit:'チーム', rowsUnit:'件', moreN:n=>`… ほか ${n}件（上位20件表示）`,
+    fxGo:'開く →', fx_room:'部屋割りを開く', fx_step1:'データ登録を開く', fx_course:'コース割当表を開く', fx_settle:'精算レポートを開く', fx_partner:'手配リストを開く', fx_members:'会員コード管理を開く', okNone:'異常なし ✓', teamsUnit:'チーム', rowsUnit:'件', moreN:n=>`… ほか ${n}件（上位20件表示）`,
     connFailHint:' (ログインを確認し、続く場合は管理者にお問い合わせください — コード 82)',
     // 체크별 이름/설명/조치
     n_seq_gap:'個人番号 欠番', d_seq_gap:'ネームタグの個人番号(person_tag)がチーム内 1..N の連番になっていない(1,3,5,7…)。過去バージョンimportの残り。',
@@ -233,7 +236,7 @@ const L={
     emptyHint:'연결 후 [재검수]로 실행합니다.',
     runBtn:'재검수', running:'검수 중…', ranAt:d=>`최종 검수 ${d}`,
     allClear:'✓ 이상 없음 — 모든 검수 항목을 통과했습니다', issuesN:n=>`확인 필요 ${n}건`,
-    okNone:'이상 없음 ✓', teamsUnit:'팀', rowsUnit:'건', moreN:n=>`… 외 ${n}건 (상위 20건 표시)`,
+    fxGo:'열기 →', fx_room:'방배정 열기', fx_step1:'데이터 등록 열기', fx_course:'코스 배정표 열기', fx_settle:'정산 보고서 열기', fx_partner:'수배 목록 열기', fx_members:'회원 코드 관리 열기', okNone:'이상 없음 ✓', teamsUnit:'팀', rowsUnit:'건', moreN:n=>`… 외 ${n}건 (상위 20건 표시)`,
     connFailHint:' (로그인을 확인하고, 계속되면 관리자에게 문의해 주세요 — 코드 82)',
     n_seq_gap:'개인번호 결번', d_seq_gap:'네임택 개인번호(person_tag)가 팀 내 1..N 연속이 아님(1,3,5,7…). 과거 버전 임포트의 잔재.',
     f_seq_gap:'조치: 네임택 인쇄는 읽을 때 자동 재부여로 정상 출력. 해당 월을 재임포트하면 저장된 데이터도 1,2,3,4로 교정.',
@@ -298,7 +301,7 @@ const L={
     emptyHint:'After connecting, run with [Re-audit].',
     runBtn:'Re-audit', running:'Auditing…', ranAt:d=>`Last audit ${d}`,
     allClear:'✓ All clear — every audit check passed', issuesN:n=>`${n} to review`,
-    okNone:'Clear ✓', teamsUnit:'teams', rowsUnit:'rows', moreN:n=>`… +${n} more (top 20 shown)`,
+    fxGo:'Open →', fx_room:'Open room assignment', fx_step1:'Open data import', fx_course:'Open course sheet', fx_settle:'Open settlement report', fx_partner:'Open partner list', fx_members:'Open member codes', okNone:'Clear ✓', teamsUnit:'teams', rowsUnit:'rows', moreN:n=>`… +${n} more (top 20 shown)`,
     connFailHint:' (check your login; if it continues, please contact the administrator — code 82)',
     n_seq_gap:'Person-number gaps', d_seq_gap:'Nametag person numbers (person_tag) are not a 1..N run within a team (1,3,5,7…). Leftover from an older import.',
     f_seq_gap:'Fix: Nametag print auto-renumbers on read (already correct). Re-importing the month also fixes the stored data.',
@@ -411,14 +414,14 @@ async function connect(){
 
 //  표본의 일련번호를 행사번호로 바꿔 보여주기 위한 조회 — 실패해도 검수 결과는 그대로 보인다(#일련번호 표시).
 async function loadEvNo(){
-  EVNO={};
+  EVNO={}; TEAMD={};
   const seqs=[...new Set((RESULT||[]).flatMap(r=>Array.isArray(r.samples)?r.samples.map(s=>Number(s.event_seq)):[]).filter(Boolean))];
   for(let i=0;i<seqs.length;i+=200){
     const ch=seqs.slice(i,i+200);
     for(const tb of ['bookings','partner_bookings']){
       try{
-        const {data}=await supa.from(tb).select('event_seq,event_no').in('event_seq',ch); /* 대기 포함: 검수 표본의 번호 표시 — 대기 팀도 점검 대상이다 */
-        (data||[]).forEach(x=>{ const no=String(x.event_no||'').trim(); if(no) EVNO[x.event_seq]=no; });
+        const {data}=await supa.from(tb).select('event_seq,event_no,dep_date,arr_date').in('event_seq',ch); /* 대기 포함: 검수 표본의 번호 표시 — 대기 팀도 점검 대상이다 */
+        (data||[]).forEach(x=>{ const no=String(x.event_no||'').trim(); if(no) EVNO[x.event_seq]=no; TEAMD[x.event_seq]={dep:String(x.dep_date||'').slice(0,10),arr:String(x.arr_date||'').slice(0,10)}; });
       }catch(e){}
     }
   }
@@ -596,6 +599,21 @@ async function groupQuery(all){
   finally{ b1.disabled=b2.disabled=false; }
 }
 
+//  고칠 화면으로 바로 가기 — 점검 항목마다 「어느 화면에서 고치는가」. 표본 한 줄을 누르면 그 팀·그 날짜로 열린다(새 탭 — 검수 결과는 그대로 둔다).
+//   숫자 검산 항목(…_check)은 고칠 화면이 없다(어긋나면 개발에 알리는 항목) → 연결하지 않는다.
+const FIX_OF={ orphan_room:'room', room_over:'room', stay_gap:'room', inhouse_noroom:'room',
+  seq_gap:'step1', count_mismatch:'step1', dup_tag:'step1', stat_pax:'step1', stat_nights:'step1', placeholder_stale:'step1', wait_leak:'step1',
+  golf_dup:'course', golf_two_groups:'course', settle_close_drift:'settle', partner_single_norate:'partner', member_dup:'members' };
+function jstToday(){ return new Date(Date.now()+9*3600e3).toISOString().slice(0,10); }
+function dayBefore(ds){ const d=new Date(ds+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-1); return d.toISOString().slice(0,10); }
+function fixUrl(k,s){ const kind=FIX_OF[k]; if(!kind) return '';
+  const seq=s?Number(s.event_seq)||0:0, td=TEAMD[seq]||{}, m=s?String(s.detail||'').match(/\d{4}-\d{2}-\d{2}/):null, d=m?m[0]:'', q=o=>{ const a=Object.keys(o).filter(x=>o[x]).map(x=>x+'='+encodeURIComponent(o[x])).join('&'); return a?'?'+a:''; };
+  if(kind==='room'){ const date=k==='inhouse_noroom'?jstToday():(d||(k==='stay_gap'&&td.arr?dayBefore(td.arr):td.dep)||''); return 'room.html'+q({date,seq:seq||''}); }
+  if(kind==='course') return 'course.html'+q({date:d});
+  if(kind==='settle') return 'settle_report.html'+q({unit:d?'day':'',d});
+  if(kind==='partner') return 'partner_ops.html'+q({ym:(td.dep||'').slice(0,7),seq:seq||''});
+  if(kind==='members') return 'groupcodes.html';
+  return 'step1.html'; }
 const REF_KEYS=['charge_future'];   // 참고 항목 — 이상이 아니다(현장 매출에 미래분이 섞였는지 읽을 때 참고)
 function render(){
   if(!RESULT){ return; }
@@ -622,11 +640,11 @@ function render(){
     //  두 숫자(모니터 N / 재계산 N)가 보여야 검산한 것이다(§3-3). 정합성 점검은 0건이면 표본이 비어 있어 그대로 「이상 없음」.
     if(Array.isArray(r.samples) && r.samples.length){
       //  행사번호가 없는 점검(회원 중복 등)은 「#0」 대신 번호칸을 비운다
-      const rows=r.samples.map(s=>`<div class="samp">${Number(s.event_seq)?`<span class="es" title="#${esc(s.event_seq)}">${esc(EVNO[s.event_seq]||('#'+s.event_seq))}</span>`:''}<span>${esc(String(s.detail||'').replace(/^room (.+?) · /,(m,no)=>'room '+SZCore.roomNoLabel(no)+' · '))}</span></div>`).join('');
+      const rows=r.samples.map(s=>{ const u=n>0?fixUrl(k,s):''; return `<${u?`a class="samp" target="_blank" rel="noopener" href="${esc(u)}" title="${esc(tx('fx_'+FIX_OF[k]))}"`:'div class="samp"'}>${Number(s.event_seq)?`<span class="es" title="#${esc(s.event_seq)}">${esc(EVNO[s.event_seq]||('#'+s.event_seq))}</span>`:''}<span>${esc(String(s.detail||'').replace(/^room (.+?) · /,(m,no)=>'room '+SZCore.roomNoLabel(no)+' · '))}</span>${u?`<span class="go">${esc(tx('fxGo'))}</span></a>`:'</div>'}`; }).join('');
       const more=(n>r.samples.length)?`<div class="more">${esc(tx('moreN')(n-r.samples.length))}</div>`:'';
       samps=`<div class="samps">${rows}${more}</div>`;
     }
-    const body=(n>0?`${hasKey('d_'+k)?`<div class="ds">${tx('d_'+k)}</div>`:''}${hasKey('f_'+k)?`<div class="fx">${tx('f_'+k)}</div>`:''}`:'')+samps;
+    const body=(n>0?`${hasKey('d_'+k)?`<div class="ds">${tx('d_'+k)}</div>`:''}${hasKey('f_'+k)?`<div class="fx">${tx('f_'+k)}</div>`:''}`:'')+samps+((n>0&&FIX_OF[k])?`<a class="fxgo" target="_blank" rel="noopener" href="${esc(fixUrl(k,null))}">${esc(tx('fx_'+FIX_OF[k]))}</a>`:'');
     return `<div class="card ${cls}">
       <div class="hd"><span class="nm">${esc(hasKey('n_'+k)?tx('n_'+k):k)}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span></div>
       ${body}
