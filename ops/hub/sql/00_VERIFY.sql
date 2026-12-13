@@ -350,6 +350,7 @@ from (
   union all select 217,'217 수배 항공편 변경(원본 → 변경)','partner_ops.flight_fix(jsonb) — 원본 항공편은 partner_members 에 그대로', case when not exists(select 1 from information_schema.columns where table_schema='public' and table_name='partner_ops' and column_name='flight_fix') then '❌ 미적용 (217) — 항공편 변경을 저장할 수 없음' else '✅ 적용' end
   union all select 218,'218 수배 LGC 번호 유일 제약','partner_bookings_ext_no_uq — 같은 번호를 두 팀이 가질 수 없다', case when not exists(select 1 from pg_indexes where schemaname='public' and indexname='partner_bookings_ext_no_uq') then '❌ 미적용 (218) — 번호 중복을 DB 가 막지 않음' else '✅ 적용' end
   union all select 219,'219 경영 통계 룸나잇 + 검산','exec_stats.occupancy.room_nights · data_audit rn_check', case when position('rn_assigned' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 or position('rn_check' in pg_get_functiondef('public.data_audit()'::regprocedure)) = 0 then '❌ 미적용 (219) — 경영 통계에 룸나잇이 안 나옴' else '✅ 적용' end
+  union all select 220,'220 경영 통계 월별 룸나잇','exec_stats.months[].room_nights · rn_check 월별 합 = 전체', case when position('rn_m as' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 or position('mx220' in pg_get_functiondef('public.data_audit()'::regprocedure)) = 0 then '❌ 미적용 (220) — 월별 추이에 룸나잇이 안 나옴' else '✅ 적용' end
 ) t
 order by ord, 항목;
 
