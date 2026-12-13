@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Yamanami 운영 관리 · 送迎表(송영표) 인쇄</title>
+<title>Yamanami 운영 관리 · 車両配車表(차량 배차표) 인쇄</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <style>
 
@@ -119,12 +119,12 @@
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fdf6e7;color:#6b5312}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=50.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=50.6">
 </head>
 <body data-so-area="transfer frontdesk">
 <div class="topbar so-bar">
   <a class="so-logo" href="../index.html" title="홈"><img class="so-logo-img" src="../../assets/logo-saizen-horizontal.svg" alt="SaiZen"></a>
-  <span class="step" id="t-step">送迎表 · 송영표 인쇄</span>
+  <span class="step" id="t-step">車両配車表 · 차량 배차표 인쇄</span>
   <a class="navhome" href="../index.html" id="t-home">← 홈</a>
   <div class="grow so-spacer"></div>
   <div class="so-controls">
@@ -141,7 +141,7 @@
   <input class="inp" id="sb-url" type="text" placeholder="Supabase Project URL" autocomplete="off">
   <input class="inp" id="sb-key" type="password" placeholder="Publishable key" autocomplete="off">
   <button class="btn sm" id="btn-connect" type="button">연결</button>
-  <span class="hint" id="t-connhint">그날 공항 픽업·샌딩 팀을 항공편별로 묶어 송영표(체크표)를 인쇄합니다.</span>
+  <span class="hint" id="t-connhint">그날 공항 픽업·샌딩 팀을 항공편별로 묶어 차량 배차표(체크표)를 인쇄합니다.</span>
 </div>
 
 <div class="wrap" id="content">
@@ -150,23 +150,23 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=116"></script>
-<script src="../assets/saizen-ops.js?v=50.5"></script>
+<script src="../assets/saizen-ops.js?v=50.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 
 // ── i18n (화면 chrome. 인쇄물은 현장 양식대로 일본어+한국어 병기 고정) ──
 const L={
-  ja:{ step:'送迎表', home:'← ホーム',
+  ja:{ step:'車両配車表', home:'← ホーム',
     connect:'接続', connecting:'接続中…', connectedBtn:'✓ 接続済', connFailBtn:'接続失敗・再試行',
     notConn:'未接続', connOk:'接続済', connFail:'接続失敗', needUrlKey:'URL・key必要', needLogin:'ログイン必要',
-    connHint:'その日の空港ピックアップ・送りのチームを便ごとにまとめ、送迎表(点呼表)を印刷します。',
+    connHint:'その日の空港ピックアップ・送りのチームを便ごとにまとめ、車両配車表(点呼表)を印刷します。',
     preConn:'接続すると表示されます。', loginNeedTitle:'ログインが必要です。', loginNeedSub:'中央のログインカードでログインしてから再接続してください。',
     panelH:'日付 · 絞り込み', date:'日付', prev:'◀ 前日', next:'翌日 ▶', today:'今日',
     dir:'区分', dAll:'全体', dIn:'到着(空港→宿)', dOut:'出発(宿→空港)', dStay:'滞在中(宿↔やまなみ)', stayAm:'朝', stayPm:'夕',
     dpH:'配車', dpAdd:'＋ 車を追加', dpMk:'宿ごとの行', dpMkT:'この便の宿ごとに行を作り、行き先を入れます', dpCopy:'前回の配車', dpCopyT:'同じ便(滞在は同じ宿)のいちばん最近の配車をコピー。空港便の出発時刻はコピーしません', dpCopyAll:n=>`空の${n}件すべて 前回の配車で`, dpCopied:n=>`${n}行をコピー — 違うところだけ直してください(オレンジ枠=未確認)`, dpCopyNone:'前回の配車がありません', dpCopiedAll:(n,m)=>`${n}行をコピー`+(m?` · 前回なし ${m}件`:''), dpVeh:'車両', dpDrv:'ドライバー', dpDep:'出発', dpDest:'行き先', dpDel:'削除',
     dpSaved:'配車を保存しました', dpFail:e=>'配車の保存に失敗: '+e, dpNone:'未入力 — 印刷は空欄になります', accom:'宿泊施設', all:'全体',
     desc:'その日の<b>到着</b>(空港→宿)・<b>滞在中</b>(宿⇔ゴルフ場)・<b>出発</b>(宿→空港)を<b>便ごと</b>にまとめます。画面はタブレットで<b>点呼</b>し、印刷は<b>1日1枚</b>の運行表 — 便の中を<b>宿ごと</b>に分け、左に<b>宿名・人数・車両・ドライバー・出発</b>、右にその宿のチーム名簿を並べます。',
-    printBtn:'🖨 送迎表 印刷プレビュー',
+    printBtn:'🖨 車両配車表 印刷プレビュー',
     orphDisp:n=>`どのカードにも付かない配車 ${n}件 — 便名・時刻が変わった可能性があります。該当する便のカードに入れ直してください`, loading:'読み込み中…', loadFail:'読み込み失敗', noData:'この日の送迎はありません。',
     thDir:'区分', thTime:'時刻', thFlight:'便名', thRoute:'区間', thTag:'コード', thRep:'代表者', thPax:'人数', thAccom:'宿泊施設',
     cntSum:(t,p)=>`${t}チーム · ${p}名`, sumIn:(t,p)=>`到着 ${t}チーム ${p}名`, sumOut:(t,p)=>`出発 ${t}チーム ${p}名`,
@@ -178,17 +178,17 @@ const L={
     noRoster:'名簿がまだ登録されていません(予約人数のみ)。',
     saveFail:'保存に失敗しました',
     dpStale:'保存されませんでした — 変更権限がないか、他の端末で削除された行です。最新の内容を読み直しました。', noWrite:'変更する権限がありません(閲覧のみ)' },
-  ko:{ step:'송영표', home:'← 홈',
+  ko:{ step:'차량 배차표', home:'← 홈',
     connect:'연결', connecting:'연결 중…', connectedBtn:'✓ 연결됨', connFailBtn:'연결 실패·재시도',
     notConn:'미연결', connOk:'연결됨', connFail:'연결 실패', needUrlKey:'URL·key 필요', needLogin:'로그인 필요',
-    connHint:'그날 공항 픽업·샌딩 팀을 항공편별로 묶어 송영표(체크표)를 인쇄합니다.',
+    connHint:'그날 공항 픽업·샌딩 팀을 항공편별로 묶어 차량 배차표(체크표)를 인쇄합니다.',
     preConn:'연결 후 표시됩니다.', loginNeedTitle:'로그인이 필요합니다.', loginNeedSub:'가운데 로그인 카드에서 로그인 후 다시 연결하세요.',
     panelH:'날짜 · 필터', date:'날짜', prev:'◀ 전날', next:'다음날 ▶', today:'오늘',
     dir:'구분', dAll:'전체', dIn:'도착(공항→숙소)', dOut:'출발(숙소→공항)', dStay:'체류중(숙소↔야마나미)', stayAm:'아침', stayPm:'저녁',
     dpH:'배차', dpAdd:'＋ 차 추가', dpMk:'숙소별 줄', dpMkT:'이 편의 숙소마다 줄을 만들고 행선지를 채웁니다', dpCopy:'지난 배차', dpCopyT:'같은 편(체류는 같은 숙소)의 가장 최근 배차를 복사합니다. 공항편 출발 시각은 복사하지 않습니다', dpCopyAll:n=>`빈 ${n}건 전부 지난 배차로`, dpCopied:n=>`${n}줄 복사 — 달라진 것만 고치세요(주황 테두리 = 아직 확인 안 한 줄)`, dpCopyNone:'지난 배차가 없습니다', dpCopiedAll:(n,m)=>`${n}줄 복사`+(m?` · 지난 배차 없음 ${m}건`:''), dpVeh:'차량', dpDrv:'기사', dpDep:'출발', dpDest:'행선지', dpDel:'삭제',
     dpSaved:'배차를 저장했습니다', dpFail:e=>'배차 저장 실패: '+e, dpNone:'미입력 — 인쇄는 빈칸으로 나옵니다', accom:'숙소', all:'전체',
     desc:'그날 <b>도착</b>(공항→숙소)·<b>체류중</b>(숙소⇔골프장)·<b>출발</b>(숙소→공항)을 <b>항공편별</b>로 묶습니다. 화면은 태블릿으로 <b>인원을 점검</b>하고, 인쇄물은 <b>하루 한 장</b>짜리 운행표입니다 — 편 안을 <b>숙소별</b>로 나눠 왼쪽에 <b>숙소명·인원·차량·기사·출발</b>, 오른쪽에 그 숙소 팀 명단을 둡니다.',
-    printBtn:'🖨 송영표 인쇄 미리보기',
+    printBtn:'🖨 차량 배차표 인쇄 미리보기',
     orphDisp:n=>`어느 카드에도 붙지 못한 배차 ${n}건 — 편명·시각이 바뀌었을 수 있습니다. 맞는 편 카드에 다시 입력하세요`, loading:'불러오는 중…', loadFail:'로드 실패', noData:'이 날짜에 송영이 없습니다.',
     thDir:'구분', thTime:'시각', thFlight:'항공편', thRoute:'구간', thTag:'코드', thRep:'대표자', thPax:'인원', thAccom:'숙소',
     cntSum:(t,p)=>`${t}팀 · ${p}명`, sumIn:(t,p)=>`도착 ${t}팀 ${p}명`, sumOut:(t,p)=>`출발 ${t}팀 ${p}명`,
@@ -200,7 +200,7 @@ const L={
     noRoster:'명단이 아직 등록되지 않았습니다(예약 인원만).',
     saveFail:'저장 실패',
     dpStale:'저장되지 않았습니다 — 수정 권한이 없거나 다른 기기에서 이미 지운 줄입니다. 최신 내용으로 다시 불러왔습니다.', noWrite:'수정 권한이 없습니다(읽기 전용)' },
-  en:{ step:'Transfer sheet', home:'← Home',
+  en:{ step:'Vehicle assignment sheet', home:'← Home',
     connect:'Connect', connecting:'Connecting…', connectedBtn:'✓ Connected', connFailBtn:'Failed · retry',
     notConn:'Not connected', connOk:'Connected', connFail:'Connection failed', needUrlKey:'URL·key required', needLogin:'Login required',
     connHint:'Groups the day\u2019s airport pickups and drop-offs by flight and prints a transfer / head-count sheet.',
@@ -210,7 +210,7 @@ const L={
     dpH:'Dispatch', dpAdd:'＋ Add vehicle', dpMk:'Row per lodging', dpMkT:'Creates a row for each lodging on this flight with the destination filled in', dpCopy:'Last dispatch', dpCopyT:'Copies the most recent dispatch for the same flight (same lodging for stay shuttles). Airport departure times are not copied', dpCopyAll:n=>`Fill all ${n} empty from last dispatch`, dpCopied:n=>`Copied ${n} rows — fix only what differs (orange = not yet checked)`, dpCopyNone:'No earlier dispatch found', dpCopiedAll:(n,m)=>`Copied ${n} rows`+(m?` · none found for ${m}`:''), dpVeh:'Vehicle', dpDrv:'Driver', dpDep:'Depart', dpDest:'To', dpDel:'Remove',
     dpSaved:'Dispatch saved', dpFail:e=>'Could not save dispatch: '+e, dpNone:'Not set — will print blank', accom:'Lodging', all:'All',
     desc:'Groups that day\u2019s <b>arrivals</b> (airport → lodging), <b>in-stay</b> shuttles (lodging ⇔ course) and <b>departures</b> (lodging → airport) <b>by flight</b>. On screen you tick heads off on a tablet; the printout is a <b>one-page daily run sheet</b> — each flight is split <b>by lodging</b>: on the left the <b>lodging, headcount, vehicle, driver and departure</b>, on the right that lodging’s team list.',
-    printBtn:'🖨 Transfer sheet print preview',
+    printBtn:'🖨 Vehicle assignment sheet print preview',
     orphDisp:n=>`${n} dispatch entr(ies) not attached to any card — the flight number or time may have changed. Enter them again on the right flight card`, loading:'Loading…', loadFail:'Load failed', noData:'No transfers on this date.',
     thDir:'Type', thTime:'Time', thFlight:'Flight', thRoute:'Route', thTag:'Code', thRep:'Rep', thPax:'Pax', thAccom:'Lodging',
     cntSum:(t,p)=>`${t} teams · ${p} pax`, sumIn:(t,p)=>`Arrivals ${t} teams ${p} pax`, sumOut:(t,p)=>`Departures ${t} teams ${p} pax`,
@@ -395,7 +395,7 @@ async function load(){
     const {data:gm,error:eM}=await pagedIn('guest_members','id,event_seq,seq_in_team,name_kr,name_en,passenger_id,actual_dep','event_seq',seqs);
     if(eM) throw eM;
     // 골프장 수기 지정(play_course, SQL 99) — 코스 배정표·전기카트 표에서 그날 사람이 고른 골프장. 규칙(SZCore.golfRows)보다 우선한다.
-    //  못 읽으면 규칙 코스로 조용히 그리지 않는다(행선지가 틀린 송영표가 나간다) — 표가 아직 없을 때만 「지정 없음」으로 본다.
+    //  못 읽으면 규칙 코스로 조용히 그리지 않는다(행선지가 틀린 차량 배차표가 나간다) — 표가 아직 없을 때만 「지정 없음」으로 본다.
     const PCD={};
     { const {data:pcs,error:ePC}=await supa.from('play_course').select('event_seq,course').eq('play_date',DATE);
       if(ePC && !_noTable(ePC)) throw ePC;
@@ -926,7 +926,7 @@ function dirShort(d){ const ja=lang()==='ja', en=lang()==='en';
   if(d==='stay') return ja?'滞在':(en?'STAY':'체류');
   return d==='in'?(ja?'到着':(en?'IN':'도착')):(ja?'出発':(en?'OUT':'출발')); }
 
-// ── 송영표·미팅 명단표 공통: 便(또는 체류 묶음) 안을 숙소별 칸으로(Min 2026-12-01) ──
+// ── 차량 배차표·미팅 명단표 공통: 便(또는 체류 묶음) 안을 숙소별 칸으로(Min 2026-12-01) ──
 //   「명단과 숙소가 나눠져 있어서 보기 힘들다 — 명단 왼쪽에 숙소·인원, 차량·기사도 왼쪽으로, 눈이 위아래로 오가지 않게」.
 //   왼쪽 = 숙소명·인원·팀 수·車両·ドライバー·出発, 오른쪽 = 그 숙소 명단(o.right). 입력된 배차는 행선지(dest)가 그 숙소인 줄을 그 칸에
 //   찍는다(여러 대면 아래로). 행선지를 비운 배차는 숙소가 하나뿐일 때만 그 칸 — 아니면 칸들 위에 한 줄(.dp).
@@ -1062,12 +1062,12 @@ function printSheet(){
 
   //  IN · 체류중 · OUT 은 **각각 다른 장**으로(Min 2026-08).
   //   같은 종이에 섞이면 기사가 자기 구간을 찾기 어렵다. 빈 구간은 장을 만들지 않는다.
-  const hd=`<div class="hd"><h2>送迎表 <i>송영표</i></h2>
+  const hd=`<div class="hd"><h2>車両配車表 <i>차량 배차표</i></h2>
       <div class="rest">休み <u></u></div>
       <div class="date">${mdw(DATE)}</div></div>`;
   const sections=[flightBlock('in',ins), stayBlock(), flightBlock('out',outs)].filter(Boolean);
   const body=sections.map(sec=>`<div class="page">${hd}${sec}</div>`).join('');
-  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>送迎表_${DATE}</title>
+  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>車両配車表_${DATE}</title>
 <style>${window.__SO_JP_FONT||''}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Yu Gothic','Meiryo','Malgun Gothic',sans-serif;background:#e9eaec;color:#111;
@@ -1139,7 +1139,7 @@ function printSheet(){
   @media print{ @page{size:A4 portrait;margin:0} body{background:#fff} .bar{display:none}
     .page{margin:0;width:auto;min-height:auto;padding:8mm 10mm} }
 </style></head><body>
-  <div class="bar"><h1>${lang()==='ja'?'送迎表':(lang()==='en'?'Transfer sheet':'송영표')}</h1><div class="meta">${DATE} · ${vis.length}${lang()==='ja'?'件':(lang()==='en'?' rows':'건')}</div><div style="flex:1"></div>
+  <div class="bar"><h1>${lang()==='ja'?'車両配車表':(lang()==='en'?'Vehicle assignment sheet':'차량 배차표')}</h1><div class="meta">${DATE} · ${vis.length}${lang()==='ja'?'件':(lang()==='en'?' rows':'건')}</div><div style="flex:1"></div>
     <button onclick="window.print()">\u{1F5A8} ${lang()==='ja'?'印刷':(lang()==='en'?'Print':'인쇄')}</button>
     <button class="x" onclick="window.close()">✕ ${lang()==='ja'?'閉じる':(lang()==='en'?'Close':'닫기')}</button></div>
   ${body}

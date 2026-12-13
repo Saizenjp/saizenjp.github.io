@@ -113,7 +113,7 @@
 
 ## 7. 화면·섹션 구조 (코드 기준이 유일한 정답)
 - **인쇄물 4종 + 現地精算表는 모두 `/ops/hub/`**: `nametag`(ネームタグ) · `aircover`(航空カバー) · `dispatch`(現地手配書) · `dinner`(夕食オーダー·レストラン名札) · `settle_merit`(現地精算表 B2B).
-  - ~~⑦ `transfer` 送迎配車表 · ⑧ `accom` 宿泊配置表 · ⑨ `golf` ゴルフ組合せ表~~ — **준비중 탭 전면 제거(Min 결정 2026-07)**: 골프 조편성·카트 배정·송영 배차는 **ops로 일원화**(지금: 골프 조편성=`ops/hub/course.html` 코스 배정표 — `golf.html` 은 여기에 흡수돼 삭제 / 카트=조별 카트 번호 배정은 `course.html`, 전기카트 신청·대수·번호 등록은 `cart.html` 전기카트 배정표 / 송영=`transfer.html` 송영표). 이 탭들이 있던 `/app/` 은 2026-08 에 통째로 삭제됐다. (⑧⑨ 탭은 이전에 이미 제거됨.)
+  - ~~⑦ `transfer` 送迎配車表 · ⑧ `accom` 宿泊配置表 · ⑨ `golf` ゴルフ組合せ表~~ — **준비중 탭 전면 제거(Min 결정 2026-07)**: 골프 조편성·카트 배정·송영 배차는 **ops로 일원화**(지금: 골프 조편성=`ops/hub/course.html` 코스 배정표 — `golf.html` 은 여기에 흡수돼 삭제 / 카트=조별 카트 번호 배정은 `course.html`, 전기카트 신청·대수·번호 등록은 `cart.html` 전기카트 배정표 / 송영=`transfer.html` 차량 배차표). 이 탭들이 있던 `/app/` 은 2026-08 에 통째로 삭제됐다. (⑧⑨ 탭은 이전에 이미 제거됨.)
 - **`/ops/` Hub 카드**: 정답은 `ops/index.html` 의 카드(`data-area`)와 권한 트리 `SZCore.AREA_TREE`(`saizen-core.js`) — 화면 목록은 루트 `README.md`. *(`/app/` 링크 카드는 없어졌고, 네임택·항공커버는 `nametag.html`·`aircover.html` 로 들어와 있다.)*
 - 각 표 구조의 정답은 그 화면 파일 안의 머리글 배열(예: `settle_merit.html` 의 `HDRS_SETTLE_XLSX`·`hdrs`) — 옛 `/app/` 의 `HDRS.*` 객체는 도구와 함께 없어졌다. ⑤ 정산의 **區分 목록(① ラウンド追加 … ⑥)** 은 탭 번호와 무관하니 혼동 금지.
 
