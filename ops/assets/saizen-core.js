@@ -1304,15 +1304,23 @@
       //  라운드 유무로 가르는 상품(현지 회신 2026-12-14 「라운드 있는 날 / 없는 날」) = 「라운딩 없는 날」 값이 적힌 상품.
       //    그 상품은 입국일·귀국일 칸이 비어 있으면: 라운드가 있는 날 = 일반일 값 · 없는 날 = 라운딩 없는 날 값. 칸을 따로 적으면 그 값이 먼저(종전 그대로).
       //    「라운딩 없는 날」 값이 없는 상품은 종전과 같다(입국일 = 일반일 · 귀국일 = 0).
-      //    판정은 줄 단위(검수 2026-12-14): 그날 일반일·라운딩 없는 날 값을 내는 바로 그 줄에 「라운딩 없는 날」 값이 있을 때만.
-      //    공통 줄에만 그 값이 있고 상품 줄에는 없으면 그 상품은 갈리는 상품이 아니다 — 칸 단위로 보면 같은 견적 안에서 라운드 없는 날의 값이 날마다 달라졌다.
-      var gCands = partnerRateCands(rows, 'guide', gref, gds), gRound = false;
-      for (var gc = 0; gc < gCands.length; gc++) { var gp = gCands[gc].prices || {}, gHas = function (v) { return v != null && v !== '' && isFinite(Number(v)); };
-        if (gHas(gp.day) || gHas(gp.noround)) { gRound = gHas(gp.noround); break; } }
-      var gPath = gk === 'day' ? [['day']] : (gk === 'noround' ? [['noround'], ['day']]
-        : (gk === 'arr' ? ((gRound && !rdays[gds]) ? [['arr'], ['noround'], ['day']] : [['arr'], ['day']])
-        : (gRound ? (rdays[gds] ? [['dep'], ['day']] : [['dep'], ['noround']]) : [['dep']])));
-      guide += num(partnerPrice(rows, 'guide', gref, gds, gPath));
+      //    판정·값은 「층」 단위(검수 2026-12-14 2차): 층 = 상품 줄들 또는 공통 줄들. 그날 일반일·라운딩 없는 날 값을 가진 첫 후보 줄의 층을 그 상품의 층으로 삼고,
+      //    그 층의 줄들 안에 「라운딩 없는 날」 값이 있으면 갈리는 상품이다. 값도 그 층 안에서 칸마다 찾는다(기간이 좁은 줄에 일반일만 적어도 넓은 줄의 라운딩 없는 날 값이 쓰인다).
+      //    공통 줄에만 그 값이 있고 상품 줄에 일반일 값이 있으면 그 상품은 갈리는 상품이 아니다(종전 규칙). 상품 줄에 일반일·라운딩 없는 날이 둘 다 없으면 공통 층을 쓴다.
+      var gCands = partnerRateCands(rows, 'guide', gref, gds), gHas = function (v) { return v != null && v !== '' && isFinite(Number(v)); };
+      var gRefOf = function (r) { return (r.ref_id == null || r.ref_id === '') ? null : Number(r.ref_id); }, gLv = [];
+      for (var gc = 0; gc < gCands.length; gc++) { var gp = gCands[gc].prices || {};
+        if (gHas(gp.day) || gHas(gp.noround)) { var gL = gRefOf(gCands[gc]); gLv = gCands.filter(function (r) { return gRefOf(r) === gL; }); break; } }
+      var gAt = function (key) { for (var q = 0; q < gLv.length; q++) { var pv = (gLv[q].prices || {})[key]; if (gHas(pv)) return Number(pv); } return null; };
+      if (gAt('noround') != null) {
+        var gv = gk === 'arr' ? gAt('arr') : (gk === 'dep' ? gAt('dep') : null);
+        if (gv == null) gv = rdays[gds] ? gAt('day') : gAt('noround');
+        if (gv == null) gv = partnerPrice(rows, 'guide', gref, gds, [[rdays[gds] ? 'day' : 'noround']]);
+        guide += num(gv);
+      } else {
+        var gPath = gk === 'day' ? [['day']] : (gk === 'noround' ? [['noround'], ['day']] : (gk === 'arr' ? [['arr'], ['day']] : [['dep']]));
+        guide += num(partnerPrice(rows, 'guide', gref, gds, gPath));
+      }
     }
     //  후쿠오카 송영(입국·귀국 각각 fukLegs 0~2): 1대 요금(van_fuk) × 대수 ÷ 인원을 1인 요금에 더한다. 입국 쪽은 도착일, 귀국 쪽은 귀국일의 줄.
     var fukDays = (o.fukIn != null || o.fukOut != null) ? [o.fukIn ? from : '', o.fukOut ? to : ''].filter(Boolean) : [from, to].slice(0, Math.max(0, Math.min(2, Math.floor(num(o.fukLegs)))));

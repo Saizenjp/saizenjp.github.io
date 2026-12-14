@@ -712,6 +712,19 @@ test('partnerQuote — 인솔: 라운드 유무 판정은 줄 단위 — 공통 
   assert.equal(C.partnerQuote(Object.assign({ brand: 'kumamoto' }, o), rows).guide, 40 + 20 + 40 + 20);   // 공통 줄을 쓰는 상품: 라운드 유무로
 });
 
+test('partnerQuote — 인솔: 기간이 좁은 줄에 일반일만 적어도 같은 층의 「라운딩 없는 날」 값이 쓰인다 · 일반일 값이 없는 상품 줄은 공통 층(검수 2026-12-14 2차)', () => {
+  const base = [{ id: 1, kind: 'hotel', ref_id: 7, prices: { twin: { mt: 100, fri: 100, sat: 100, sun: 100 } } }, { id: 2, kind: 'golf', ref_id: null, prices: { mt: 10, fri: 10, sat: 10, sun: 10 } }];
+  const rows = base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 40, noround: 20 } },
+    { id: 4, kind: 'guide', ref_id: null, from_date: '2026-11-10', to_date: '2026-11-12', prices: { day: 60 } }]);
+  const q = (to, golf) => C.partnerQuote(Object.assign({ from: '2026-11-09', to, hotelId: 7, twin: 1, pax: 4 }, golf ? { golfDates: golf } : {}), rows).guide;
+  assert.equal(q('2026-11-12'), 40 + 60 + 60 + 20);          // 귀국일이 좁은 기간 안이어도 귀국일분이 붙는다
+  assert.equal(q('2026-11-13'), 40 + 60 + 60 + 60 + 20);
+  assert.equal(q('2026-11-13', ['2026-11-09', '2026-11-10', '2026-11-12']), 40 + 60 + 20 + 60 + 20);   // 좁은 기간 안의 쉬는 날 = 라운딩 없는 날 값
+  // 상품 줄에 일반일·라운딩 없는 날이 없으면(다른 칸만 적은 줄) 공통 층으로 판정·계산한다
+  const rows2 = base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 40, noround: 20 } }, { id: 4, kind: 'guide', ref_id: 2, prices: { van_fuk: 100 } }]);
+  assert.equal(C.partnerQuote({ brand: 'trial', from: '2026-11-09', to: '2026-11-11', hotelId: 7, twin: 1, pax: 4, golfDates: ['2026-11-10'] }, rows2).guide, 20 + 40 + 20);
+});
+
 test('partnerQuote — 인원 미달 가산(3명·2명, 1인·1박) · 2인 1조 할증(2명 조만, 라운드마다 평일/토·일·공휴일) — 가상 요금', () => {
   const R = [
     { id: 1, kind: 'hotel', ref_id: null, prices: { twin: { mt: 10, fri: 10, sat: 10, sun: 10 }, single: { mt: 20, fri: 20, sat: 20, sun: 20 } } },
