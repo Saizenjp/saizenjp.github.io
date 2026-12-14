@@ -1,10 +1,11 @@
 -- ============================================================================
 -- 223_audit_fast.sql — 데이터 검수: 느린 네 항목을 같은 결과로 빠르게 (2026-12-14)
---  ⚠ 아직 적용하지 않았다(2026-12-14) — 옛 함수와 결과가 같은지 보는 되돌림 시험을 마친 뒤 적용한다. 적용하면 이 줄을 지우고 00_VERIFY 에 점검 행을 넣는다.
+--  적용 2026-12-14(Min 「데이터 검수 실행 시간도 줄여줘」→「다시 실행해」). 적용 전 되돌림 시험: 옛 함수와 결과가 같음(깨끗한 자료 · 일부러 어긋나게 만든 자료 모두).
 --  Min 2026-12-14 「데이터 검수 실행 시간도 줄여줘」. 항목별로 시간을 재 보니 네 항목이 대부분을 썼다:
 --    방 정원 초과(room_over) · 개인번호 결번(seq_gap) · 고아 방배정(orphan_room) · 명단 수 불일치(count_mismatch).
 --  까닭: 건수와 표본을 따로 계산해 같은 일을 두 번 했고, room_over 는 배정 줄마다 「그 방의 밤마다 인원」을 다시 셌다.
---  고침: 걸리는 줄을 한 번만 구해 건수와 표본이 같이 쓴다. room_over 는 방·밤별 인원을 한 번 만들어 둔다.
+--  고침: 걸리는 줄을 한 번만 구해 건수와 표본이 같이 쓴다. room_over 는 방·밤별 인원을 한 번 만들어 두고 배정 줄과 조인한다
+--        (첫 안은 배정 줄마다 그 표를 다시 훑어 오히려 느렸다 — 조인으로 바꾸고, 대상 줄들의 가장 이른 입실일보다 앞선 밤·배정은 미리 뺐다).
 --  **결과(건수·표본 글·순서)는 바뀌지 않는다.** 판정식은 그대로다:
 --    room_over = 배정 줄 a(퇴실일이 7일 전 이후)의 기간 안에서, 같은 방 배정들의 입실일을 밤으로 삼아 그 밤 인원의 최댓값 > 정원.
 --  방식·멱등: 네 문장을 「그 문장의 시작 ~ 다음 문장의 시작」으로 찾아 통째로 바꾼다. 이미 바뀌어 있으면(⟪223⟫) 건너뛰고, 자리를 못 찾으면 오류.
@@ -63,20 +64,24 @@ $q$;
       from rooms r join room_inventory i on i.id = r.inventory_id
       where r.member_id is not null
         and r.check_out >= ((now() at time zone 'Asia/Tokyo')::date - 7)),
-    st as (   -- 그 방들의 밤 후보 = 같은 방 배정들의 입실일
+    lo as materialized (select min(check_in) d from a),   -- 이보다 이른 밤·이보다 일찍 끝난 배정은 어느 줄의 기간에도 들지 않는다
+    st as materialized (   -- 그 방들의 밤 후보 = 같은 방 배정들의 입실일
       select distinct r2.inventory_id, r2.check_in as night
       from rooms r2
-      where r2.member_id is not null and r2.inventory_id in (select inventory_id from a)),
+      where r2.member_id is not null and r2.check_in >= (select d from lo)
+        and r2.inventory_id in (select inventory_id from a)),
     np as materialized (   -- 방·밤별 인원
       select st.inventory_id, st.night, coalesce(sum(b.assigned_pax),0) pax
       from st join rooms b on b.inventory_id = st.inventory_id and b.member_id is not null
-                          and b.check_in <= st.night and b.check_out > st.night
+                          and b.check_in <= st.night and b.check_out > st.night and b.check_out > (select d from lo)
       group by 1, 2),
+    pk as (   -- 배정 줄마다 그 기간 안 밤들의 최댓값
+      select a.id, max(np.pax) peak
+      from a join np on np.inventory_id = a.inventory_id and np.night >= a.check_in and np.night < a.check_out
+      group by a.id),
     ov as materialized (
       select a.id, a.event_seq, a.check_in, a.check_out, i.room_no, i.max_capacity, pk.peak
-      from a join room_inventory i on i.id = a.inventory_id
-      cross join lateral (select coalesce(max(np.pax),0) peak from np
-                           where np.inventory_id = a.inventory_id and np.night >= a.check_in and np.night < a.check_out) pk
+      from a join pk on pk.id = a.id join room_inventory i on i.id = a.inventory_id
       where pk.peak > i.max_capacity)
     select jsonb_build_object(
       'key','room_over','sev','error',

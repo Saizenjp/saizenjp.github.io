@@ -353,6 +353,7 @@ from (
   union all select 220,'220 경영 통계 월별 룸나잇','exec_stats.months[].room_nights · rn_check 월별 합 = 전체', case when position('rn_m as' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 or position('mx220' in pg_get_functiondef('public.data_audit()'::regprocedure)) = 0 then '❌ 미적용 (220) — 월별 추이에 룸나잇이 안 나옴' else '✅ 적용' end
   union all select 221,'221 검수 싱글 요금 미정 — 먼 견적 건 제외','data_audit partner_single_norate: 견적이면서 도착까지 30일 넘게 남은 팀 제외 · 표본 날짜 YYYY-MM-DD', case when position('⟪221⟫' in pg_get_functiondef('public.data_audit()'::regprocedure)) = 0 then '❌ 미적용 (221)' else '✅ 적용' end
   union all select 222,'222 경영 통계 룸나잇 — 빠른 계산','exec_stats: 기간과 겹치는 배정·예약만 밤으로 펼침(값은 219·220 과 같다)', case when position('rn_rd as' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 then '❌ 미적용 (222) — 룸나잇 계산이 느림' else '✅ 적용' end
+  union all select 223,'223 데이터 검수 — 느린 네 항목 빠르게','data_audit: room_over·seq_gap·orphan_room·count_mismatch 를 한 번만 계산(결과는 같다)', case when position('⟪223⟫' in pg_get_functiondef('public.data_audit()'::regprocedure)) = 0 then '❌ 미적용 (223) — 데이터 검수가 느림' else '✅ 적용' end
 ) t
 order by ord, 항목;
 
