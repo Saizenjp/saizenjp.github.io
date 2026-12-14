@@ -219,7 +219,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=51.7">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=51.8">
 </head>
 <body data-so-area="frontdesk">
 <div class="topbar so-bar">
@@ -270,7 +270,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=119"></script>
-<script src="../assets/saizen-ops.js?v=51.7"></script>
+<script src="../assets/saizen-ops.js?v=51.8"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null;
@@ -590,6 +590,8 @@ async function load(){
     // 석식 장소(날짜 기본 134 · 팀별 145) — 석식 목록을 장소별로 묶어 보여준다(지정은 夕食オーダー 화면에서)
     let DVN=''; const TVM={};
     try{ const {data:dv}=await supa.from('dinner_venue').select('venue').eq('dinner_date',day).limit(1); DVN=(dv&&dv[0]&&dv[0].venue)||''; }catch(_){}
+    const SKD={};   /* 그날만 夕食除外(dinner_skip, SQL 224) — 표가 없으면 종전대로 */
+    try{ const {data:sk}=await supa.from('dinner_skip').select('event_seq,reason').eq('dinner_date',day); (sk||[]).forEach(x=>{ SKD[x.event_seq]=x.reason||''; }); }catch(_){}
     try{ const {data:tv}=await supa.from('dinner_team_venue').select('event_seq,venue').eq('dinner_date',day); (tv||[]).forEach(x=>{ TVM[x.event_seq]=x.venue; }); }catch(_){}
     if(day!==state.day) return;   // 그 사이 다른 날짜 조회가 시작됐다 — 늦게 온 이 응답이 새 날짜 화면을 덮어쓰지 않게 버린다
     state.dayVenue=DVN;
@@ -625,7 +627,7 @@ async function load(){
         folios:FOL[b.event_seq]||[],
         memo,remarks:n.remarks||'',noteMemo:n.memo||'',teamLabel:n.team_label||'',members,search,
         ecoCnt:ECO[b.event_seq]||0, earlyDeps:EARLY[b.event_seq]||[],
-        excluded:!!ov.excluded, excludeReason:ov.exclude_reason||'', dinnerSplit:!!ov.dinner_split, teamGroup:ov.team_group||'',
+        excluded:!!ov.excluded||(b.event_seq in SKD), excludeReason:ov.exclude_reason||SKD[b.event_seq]||'', dinnerSplit:!!ov.dinner_split, teamGroup:ov.team_group||'',
         dinnerVenue:TVM[b.event_seq]||'',   // 팀별 석식 장소(145) — 비면 그날 기본 장소
         addons:ADD[b.event_seq]||[],
         followups:FU[b.event_seq]||[], memb:MB[b.event_seq]||{n:0,g:{}},
