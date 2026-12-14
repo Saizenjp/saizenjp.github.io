@@ -355,6 +355,7 @@ from (
   union all select 222,'222 경영 통계 룸나잇 — 빠른 계산','exec_stats: 기간과 겹치는 배정·예약만 밤으로 펼침(값은 219·220 과 같다)', case when position('rn_rd as' in pg_get_functiondef('public.exec_stats(date,date)'::regprocedure)) = 0 then '❌ 미적용 (222) — 룸나잇 계산이 느림' else '✅ 적용' end
   union all select 223,'223 데이터 검수 — 느린 네 항목 빠르게','data_audit: room_over·seq_gap·orphan_room·count_mismatch 를 한 번만 계산(결과는 같다)', case when position('⟪223⟫' in pg_get_functiondef('public.data_audit()'::regprocedure)) = 0 then '❌ 미적용 (223) — 데이터 검수가 느림' else '✅ 적용' end
   union all select 224,'224 夕食除外 날짜별','dinner_skip 표(RLS·active_staff_only) · 모니터 석식 명단과 검수 재계산이 그날 제외 줄을 뺀다', case when to_regclass('public.dinner_skip') is not null and exists(select 1 from pg_policies where tablename='dinner_skip' and policyname='active_staff_only' and permissive='RESTRICTIVE') and position('⟪224⟫' in pg_get_functiondef('public._signage_dinner_live(date)'::regprocedure))>0 and position('⟪224⟫' in pg_get_functiondef('public.data_audit()'::regprocedure))>0 then '✅ 적용' else '❌ 224 실행 필요' end
+  union all select 225,'225 LGC 번호 자동 생성 중단','예약이 들어올 때 새 번호를 만들어 붙이지 않는다(비고의 번호·있던 번호만) — partner_bookings_lgc_trg', case when position('⟪225⟫' in pg_get_functiondef('public.partner_bookings_lgc_trg()'::regprocedure))>0 then '✅ 적용' else '❌ 225 실행 필요' end
 ) t
 order by ord, 항목;
 
