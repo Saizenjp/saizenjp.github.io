@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 수배 목록</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=117"></script>
+<script src="../assets/saizen-core.js?v=118"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -260,7 +260,7 @@
   @media (min-width:1400px) and (max-width:1799px){ .cols:not(.nosel) .lt .cdp{display:none} }
   .detail textarea.inp{width:100%;min-height:64px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=50.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=50.9">
 </head>
 <body data-so-area="partner_kumamoto partner_trial">
 <div class="topbar so-bar">
@@ -348,7 +348,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=50.8"></script>
+<script src="../assets/saizen-ops.js?v=50.9"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1076,12 +1076,15 @@ function reqGolfHTML(t,g,p){ const rq=(p.golf||[]).filter(x=>x.courseId), wish=(
 let HIST={};
 const HIST_ACT={edit:'hEdit',team_delete:'hDel',team_restore:'hRes',form_new:'hNew',form_update:'hUpd',form_cancel:'hCx',dcheck:'hDck',bulk_hotel:'hBulk',bulk_staff:'hBulk',golf:'hGolf',golf_del:'hGolfDel',lgc_no:'hLgc',ops:'hOps'};
 function histHTML(t){ const h=HIST[t.seq]; if(h===undefined){ loadHist(t.seq); }
-  const fld={staff:tx('dStaff'),memo:tx('secMemo'),hotel_id:tx('hotel'),agency:tx('dAgency')}, show=r=>HIST_ACT[r.action]&&!(r.action==='ops'&&(r.label==='edit_popup'||r.label==='bulk_undo'||!String(r.label||'').split(',').some(k=>fld[k.trim()])));   /* 「저장」은 사람이 읽을 칸(담당자·메모 등)이 바뀐 것만 */
-  const txt=r=>r.action==='ops'?String(r.label||'').split(',').map(k=>fld[k.trim()]).filter(Boolean).join(' · '):(r.action==='golf_del'||/^bulk_/.test(r.action)?'':(r.label||''));
-  const list=(h||[]).filter(show), rows=list.slice(0,30).map(r=>`<div class="hr"><span class="mono">${esc(stampL(r.changed_at).slice(5))}</span><b>${esc(tx(HIST_ACT[r.action]))}</b><span>${esc(txt(r))}</span><small>${esc(r.changed_by||'')}</small></div>`).join('');
+  const fld={staff:tx('dStaff'),memo:tx('secMemo'),hotel_id:tx('hotel'),agency:tx('dAgency')}, kindOf=r=>r.action!=='ops'?r.action:(r.label==='dcheck'?'dcheck':(/^bulk_(hotel|staff)$/.test(r.label||'')?r.label:'ops')),
+    keysOf=r=>(r.label==='save'||!r.label)?Object.keys(r.changes||{}):String(r.label).split(',').map(k=>k.trim()),   /* 저장 기록은 label 이 'save' — 바뀐 칸은 changes 의 키에 있다. 옛 기록(label = 칸 이름 목록)도 읽는다 */
+    show=r=>HIST_ACT[r.action]&&!(r.action==='ops'&&(r.label==='edit_popup'||r.label==='bulk_undo'||(kindOf(r)==='ops'&&!keysOf(r).some(k=>fld[k]))));   /* 「저장」은 사람이 읽을 칸(담당자·메모 등)이 바뀐 것만. 일괄 배정·더블 체크는 보인다(검수 2026-12-14 — 전에는 label 이 칸 이름이 아니라 전부 숨겨졌다) */
+  const txt=r=>{ const k=kindOf(r), ch=r.changes||{}; if(k==='bulk_hotel') return hotelName(hotelById(ch.hotel_id))||''; if(k==='bulk_staff') return String(ch.staff||''); if(k==='dcheck') return '';
+    return r.action==='ops'?keysOf(r).map(x=>fld[x]).filter(Boolean).join(' · '):(r.action==='golf_del'||/^bulk_/.test(r.action)?'':(r.label||'')); };
+  const list=(h||[]).filter(show), rows=list.slice(0,30).map(r=>`<div class="hr"><span class="mono">${esc(stampL(r.changed_at).slice(5))}</span><b>${esc(tx(HIST_ACT[kindOf(r)]||HIST_ACT[r.action]))}</b><span>${esc(txt(r))}</span><small>${esc(r.changed_by||'')}</small></div>`).join('');
   return `<details class="so-fold hist" id="hist"${HIST_OPEN?' open':''}><summary>${esc(tx('histT'))}${h?` <small>${list.length}</small>`:''}</summary>${h===undefined?`<div class="hint">${esc(tx('loading'))}</div>`:(rows||`<div class="hint">${esc(tx('histNone'))}</div>`)}</details>`; }
 let HIST_OPEN=false;
-async function loadHist(seq){ HIST[seq]=null; try{ const {data,error}=await supa.from('change_log').select('action,label,changed_by,changed_at').eq('entity','partner_ops').eq('entity_id',String(seq)).order('changed_at',{ascending:false}).limit(60); HIST[seq]=error?[]:(data||[]); }catch(e){ HIST[seq]=[]; }
+async function loadHist(seq){ HIST[seq]=null; try{ const {data,error}=await supa.from('change_log').select('action,label,changes,changed_by,changed_at').eq('entity','partner_ops').eq('entity_id',String(seq)).order('changed_at',{ascending:false}).limit(60); HIST[seq]=error?[]:(data||[]); }catch(e){ HIST[seq]=[]; }
   if(SEL===seq){ const el=$('#hist'), t=teamOf(seq); if(el&&t){ HIST_OPEN=el.open; el.outerHTML=histHTML(t); } } }
 // 상세 패널 이벤트(위임) — 담당자·메모만 초안(DR)에 반영하고 DB 는 [저장]에서
 $('#detail').addEventListener('change',e=>{
@@ -1147,7 +1150,10 @@ function defRows(kind){ return DD[kind]?DD[kind].rows:defRowsDB(kind); }
 function defDirty(){ return Object.keys(DD).some(k=>DD[k]&&DD[k].dirty)||Object.keys(REGDIRTY).some(t=>Object.keys(REGDIRTY[t]).length); }
 function commonPlaceholder(kind,cell,rows){ const cm=rows.filter(r=>r.t==='cm'&&r.ref==null&&r.p[cell]!=null); return cm.length?String(cm[cm.length-1].p[cell]):''; }
 function cellPlaceholder(kind,c,r,rows){   // 빈 칸이 견적에서 쓰는 값(옅은 글씨)
-  if(kind==='guide'){ if(c==='dep') return r.p.dep!=null?'':(r.ref==null?'0':(commonPlaceholder(kind,'dep',rows)||'0'));
+  if(kind==='guide'){
+    //  「라운딩 없는 날」 값이 있는 줄 = 라운드 유무로 가른다 → 입국일·귀국일 빈 칸은 「라운드 있는 날 값 / 없는 날 값」 둘을 같이 보여 준다(견적이 그날 라운드에 따라 둘 중 하나를 쓴다).
+    if((c==='dep'||c==='arr')&&r.p[c]==null&&r.p.noround!=null){ const dv=r.p.day!=null?String(r.p.day):(r.ref==null?'':commonPlaceholder(kind,'day',rows)); return (dv||'—')+' / '+String(r.p.noround); }
+    if(c==='dep') return r.p.dep!=null?'':(r.ref==null?'0':(commonPlaceholder(kind,'dep',rows)||'0'));
     if(c==='arr'||c==='noround'){ if(r.p.day!=null) return String(r.p.day); return r.ref==null?'':commonPlaceholder(kind,c,rows)||commonPlaceholder(kind,'day',rows); } }
   if(kind==='hotel'&&/^(triple|dbl)\./.test(c)){ const tw=r.p['twin.'+c.split('.')[1]]; return tw!=null?String(tw):''; }   // 트리플을 비우면 트윈 요금
   return (r.t==='cm'&&r.ref==null)?'':commonPlaceholder(kind,c,rows);
@@ -1158,7 +1164,7 @@ function defTableHTML(kind){
   const nEnt=K.arr().length;
   const head1=groups?`<tr><th class="g"></th>${K.block?'<th class="g"></th>':''}<th class="g"></th>${groups.map(g=>`<th class="g gs" colspan="${g[1]}">${esc(g[0])}</th>`).join('')}${K.extra.map(()=>'<th class="g"></th>').join('')}${K.table?'<th class="g"></th>':''}<th class="g"></th></tr>`:'';
   const head2=`<tr><th class="l">${esc(tx(K.table?'colName':(K.refSel?'colProduct':'colTarget')))}</th>${K.block?`<th title="${esc(tx(K.blockLbl+'T'))}">${esc(tx(K.blockLbl))}</th>`:''}<th title="${esc(tx('colPeriodT'))}">${esc(tx('colPeriod'))}</th>${lbls.map((l,i)=>`<th${groups&&/\.mt$/.test(K.cells[i])?' class="gs"':''}>${esc(l)}</th>`).join('')}${K.extra.map(f=>`<th title="${esc(tx(f+'T'))}">${esc(tx(f))}</th>`).join('')}${K.table?`<th>${esc(tx('active'))}</th>`:''}<th></th></tr>`;
-  const pcell=(r,i)=>K.cells.map(c=>`<td class="c${groups&&/\.mt$/.test(c)?' gs':''}"><input class="inp num" type="number" min="0" step="100" data-pc="${c}" value="${r.p[c]==null?'':esc(r.p[c])}" placeholder="${esc(cellPlaceholder(kind,c,r,rows))}" ${disR}></td>`).join('');
+  const pcell=(r,i)=>K.cells.map(c=>`<td class="c${groups&&/\.mt$/.test(c)?' gs':''}"><input class="inp num" type="number" min="0" step="${c==='min_pax'?1:100}" data-pc="${c}" value="${r.p[c]==null?'':esc(r.p[c])}" placeholder="${esc(cellPlaceholder(kind,c,r,rows))}" ${disR}></td>`).join('');
   const prodSel=r=>`<select class="inp" data-pr ${disR}><option value="">${esc(tx('prodAll'))}</option>${((window.SZCore&&SZCore.PARTNER_BRANDS)||[]).map(b=>`<option value="${b.ref}"${r.ref===b.ref?' selected':''}>${esc(brandShort(b.key))}</option>`).join('')}</select>`;
   const pd=(r,on)=>`<td class="pd"><input class="inp" type="date" data-pf="from" value="${esc(r.from||'')}" title="${esc(tx('blockFrom'))}" ${on?dis:'disabled'}><input class="inp" type="date" data-pf="to" value="${esc(r.to||'')}" title="${esc(tx('blockTo'))}" ${on?dis:'disabled'}></td>`;
   const body=rows.map((r,i)=>{
@@ -1434,7 +1440,7 @@ function renderBulk(){ let bg=$('#bkbg'); if(!bg){ bg=document.createElement('di
     <div class="acts"><button class="btn sm ghost" type="button" id="bk-close">${esc(tx('fClose'))}</button></div></div>`;
   const sc2=bg.querySelector('.sc'); if(sc2) sc2.scrollTop=top; }
 async function bulkGolfRemove(t,made){ if(!made) return; const {error}=await supa.from('partner_golf').delete().eq('id',made.id); if(!error) GOLF[t.seq]=(GOLF[t.seq]||[]).filter(r=>r.id!==made.id); }
-async function bulkUndo(){ if(BULK_BUSY) return; const u=BULK_UNDO||[]; BULK_BUSY=true; try{ for(const f of u) await f(); }finally{ BULK_BUSY=false; } BULK_UNDO=null; renderAll(); if($('#bkbg')) renderBulk(); toast(tx('bkUndone',u.length),'ok'); }
+async function bulkUndo(){ if(BULK_BUSY) return; const u=BULK_UNDO||[]; BULK_BUSY=true; try{ for(const f of u) await f(); }finally{ BULK_BUSY=false; } BULK_UNDO=null; DR=null; renderAll(); if($('#bkbg')) renderBulk(); toast(tx('bkUndone',u.length),'ok'); }   /* DR=null — 상세가 일괄 배정 전 값을 들고 있으면 다음 [저장]이 그 값으로 되돌린다(검수 2026-12-14) */
 async function bulkGo(){ if(BULK_BUSY) return; const sel=bkTeams().filter(t=>BK.sel.has(t.seq)); if(!sel.length){ toast(tx('bkNone'),'warn'); return; } let jobs=[], what='';
   if(BK.tab==='hotel'){ const id=Number(BK.val.hotel), h=hotelById(id); if(!h){ toast(tx('bkPick'),'warn'); return; } what=hotelName(h);
     jobs=sel.filter(t=>Number(ops(t.seq).hotel_id)!==id).map(t=>{ const was=ops(t.seq).hotel_id||null; return { run:()=>saveOps(t.seq,{hotel_id:id},'bulk_hotel',true), undo:()=>saveOps(t.seq,{hotel_id:was},'bulk_undo',true) }; }); }
@@ -1447,7 +1453,7 @@ async function bulkGo(){ if(BULK_BUSY) return; const sel=bkTeams().filter(t=>BK.
   if(!jobs.length){ toast(tx('bkSame'),'warn'); return; }
   if(!window.confirm(tx('bkAsk',jobs.length,what))) return;
   BULK_BUSY=true; const done=[]; try{ for(const j of jobs){ const ok=await j.run(); if(ok===false||ok===null) break; done.push(j.undo); } }finally{ BULK_BUSY=false; }
-  BULK_UNDO=done.length?done:null; BK.sel=new Set(); renderAll(); if($('#bkbg')) renderBulk(); if(done.length) toast(tx('bkDone',done.length),'ok'); }
+  BULK_UNDO=done.length?done:null; BK.sel=new Set(); DR=null; renderAll(); if($('#bkbg')) renderBulk(); if(done.length) toast(tx('bkDone',done.length),'ok'); }
 $('#btn-bulk').addEventListener('click',()=>openBulk());
 // ── 팀 변경 창(Min 2026-12-12 — LGC 문의 「参加人数の変更、ホテルのタイプ変更、LGC番号登録、ゴルフ場の変更のポップアップ」) ──
 //  상세는 보기 전용이라, 한 팀의 호텔·객실 수 · 날짜별 골프장/티오프를 고치는 창을 따로 둔다(LGC 번호는 자동 배정이라 여기서 고치지 않는다). [저장]을 눌러야 바뀐 것만 저장한다.

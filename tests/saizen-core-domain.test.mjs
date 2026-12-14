@@ -301,7 +301,7 @@ test('airportLabel / accomColor: 세 인쇄물 표기가 한 곳에서 나온다
   // 같은 공항을 인쇄물 성격에 맞는 형식으로 — 매핑은 한 곳
   assert.equal(SZCore.airportLabel('ICN', 'code'), 'ICN');   // 네임택
   assert.equal(SZCore.airportLabel('ICN', 'city'), 'ソウル'); // 航空カバー
-  assert.equal(SZCore.airportLabel('ICN', 'full'), '仁川空港'); // 송영표
+  assert.equal(SZCore.airportLabel('ICN', 'full'), '仁川空港'); // 차량 배차표
   assert.equal(SZCore.airportLabel('PUS', 'city'), '釜山');
   assert.equal(SZCore.airportLabel('PUS', 'full'), '金海空港');
   assert.equal(SZCore.airportLabel('부산', 'full'), '金海空港');   // 지명으로 줘도 같은 결과
@@ -653,7 +653,7 @@ test('mealPlan: 九重高原CC 휴장일(2027 평일)에 야마나미에서 치�
   const y = { accom: '야마나미 리조트', dep: '2027-07-18', arr: '2027-07-24', isPus: false };
   assert.equal(SZ.mealPlan(y, '2027-07-23').lunchKind, 'cont');   // 야마나미 팀은 원래 cont
 });
-// Min 2026-11-20(검수 결정) — 코스 배정표·전기카트 표에서 사람이 고른 골프장(play_course)을 송영표·중식 식수·現地手配書도 따른다
+// Min 2026-11-20(검수 결정) — 코스 배정표·전기카트 표에서 사람이 고른 골프장(play_course)을 차량 배차표·중식 식수·現地手配書도 따른다
 test('golfRows·mealPlan: 골프장 수기 지정(play_course)이 규칙보다 우선 — 휴장일과 같은 결과, note 는 구분', () => {
   const gz = { accom: '간지호텔', dep: '2026-11-18', arr: '2026-11-24' };   // 수 입국 ~ 화 귀국(인천편)
   const fix = { '2026-11-20': 'やまなみCC' };                                // 금(평일) — 규칙은 九重高原CC

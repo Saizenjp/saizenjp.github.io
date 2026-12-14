@@ -704,6 +704,14 @@ test('partnerQuote — 인원 미달: 최소 출발 인원(min_pax) 칸이 있�
   assert.equal(C.partnerQuote({ from: '2026-11-09', to: '2026-11-11', hotelId: 7, twin: 1, pax: 2, shortPax: 4 }, base.concat(G)).short, 0);
 });
 
+test('partnerQuote — 인솔: 라운드 유무 판정은 줄 단위 — 공통 줄에만 「라운딩 없는 날」 값이 있으면 상품 줄의 상품은 종전 규칙(검수 2026-12-14)', () => {
+  const base = [{ id: 1, kind: 'hotel', ref_id: 7, prices: { twin: { mt: 100, fri: 100, sat: 100, sun: 100 } } }, { id: 2, kind: 'golf', ref_id: null, prices: { mt: 10, fri: 10, sat: 10, sun: 10 } }];
+  const rows = base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 40, noround: 20 } }, { id: 4, kind: 'guide', ref_id: 2, prices: { day: 50 } }]);
+  const o = { from: '2026-11-09', to: '2026-11-12', hotelId: 7, twin: 1, pax: 4, golfDates: ['2026-11-09', '2026-11-11'] };
+  assert.equal(C.partnerQuote(Object.assign({ brand: 'trial' }, o), rows).guide, 50 + 50 + 50 + 0);    // 상품 줄: 라운드 없는 날 = 그 줄의 일반일 · 귀국일 0
+  assert.equal(C.partnerQuote(Object.assign({ brand: 'kumamoto' }, o), rows).guide, 40 + 20 + 40 + 20);   // 공통 줄을 쓰는 상품: 라운드 유무로
+});
+
 test('partnerQuote — 인원 미달 가산(3명·2명, 1인·1박) · 2인 1조 할증(2명 조만, 라운드마다 평일/토·일·공휴일) — 가상 요금', () => {
   const R = [
     { id: 1, kind: 'hotel', ref_id: null, prices: { twin: { mt: 10, fri: 10, sat: 10, sun: 10 }, single: { mt: 20, fri: 20, sat: 20, sun: 20 } } },

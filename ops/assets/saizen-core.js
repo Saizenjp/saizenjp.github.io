@@ -1304,7 +1304,11 @@
       //  라운드 유무로 가르는 상품(현지 회신 2026-12-14 「라운드 있는 날 / 없는 날」) = 「라운딩 없는 날」 값이 적힌 상품.
       //    그 상품은 입국일·귀국일 칸이 비어 있으면: 라운드가 있는 날 = 일반일 값 · 없는 날 = 라운딩 없는 날 값. 칸을 따로 적으면 그 값이 먼저(종전 그대로).
       //    「라운딩 없는 날」 값이 없는 상품은 종전과 같다(입국일 = 일반일 · 귀국일 = 0).
-      var gRound = partnerPrice(rows, 'guide', gref, gds, [['noround']]) != null;
+      //    판정은 줄 단위(검수 2026-12-14): 그날 일반일·라운딩 없는 날 값을 내는 바로 그 줄에 「라운딩 없는 날」 값이 있을 때만.
+      //    공통 줄에만 그 값이 있고 상품 줄에는 없으면 그 상품은 갈리는 상품이 아니다 — 칸 단위로 보면 같은 견적 안에서 라운드 없는 날의 값이 날마다 달라졌다.
+      var gCands = partnerRateCands(rows, 'guide', gref, gds), gRound = false;
+      for (var gc = 0; gc < gCands.length; gc++) { var gp = gCands[gc].prices || {}, gHas = function (v) { return v != null && v !== '' && isFinite(Number(v)); };
+        if (gHas(gp.day) || gHas(gp.noround)) { gRound = gHas(gp.noround); break; } }
       var gPath = gk === 'day' ? [['day']] : (gk === 'noround' ? [['noround'], ['day']]
         : (gk === 'arr' ? ((gRound && !rdays[gds]) ? [['arr'], ['noround'], ['day']] : [['arr'], ['day']])
         : (gRound ? (rdays[gds] ? [['dep'], ['day']] : [['dep'], ['noround']]) : [['dep']])));
