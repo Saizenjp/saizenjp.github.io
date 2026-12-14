@@ -89,6 +89,7 @@
   .sc th.sun .wd{color:#b3261e} .sc th.sat .wd{color:#2b5fa8} .sc th.hol .wd{color:#b3261e}
   .sc td.on{background:#dcebc8;font-weight:800;color:#1f3a12}
   .sc td.on.sun{background:#d9dfc0} .sc td.on.sat{background:#cfe0c8}
+  .sc td.on.out{background-image:linear-gradient(rgba(255,255,255,.62),rgba(255,255,255,.62));font-weight:600}   /* 떠나는 날 — 같은 색을 옅게 */
   .sc td.on.first{border-left:2px solid #4a6b2f} .sc td.on.last{border-right:2px solid #4a6b2f}
   .sc tr.grp td{background:#dfe4d8;font-weight:800;text-align:left;color:#2f3a2f}
   .sc tr.sub td{background:#f1f3ee;font-weight:800}
@@ -145,7 +146,7 @@
     .sc td,.sc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=51.9">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=52.0">
 </head>
 <body data-so-area="staychart">
 <script>(function(){ var b=new URLSearchParams(location.search).get('brand')||''; if(/^(kumamoto|trial)$/.test(b)) document.body.setAttribute('data-so-area','partner_'+b); })();</script>
@@ -196,7 +197,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=51.9"></script>
+<script src="../assets/saizen-ops.js?v=52.0"></script>
 <script>
 const $=s=>document.querySelector(s);
 const L={
@@ -399,10 +400,10 @@ function legendHTML(list){
 const BIG_PAX=4;   // 이 인원 이상이면 팀 줄을 노랗게(Min 2026-10-26)
 function headHTML(ym, tot){
   const N=daysIn(ym);
-  const info=BRAND?[['No.','행사'],['代表者','대표자'],['旅行会社','여행사'],['ホテル','호텔'],['部屋','객실'],['担当','담당'],['区分','구분'],['人数','인원'],['IN','체크인'],['到着','도착'],['OUT','체크아웃'],['出発','출발'],['泊','박수']]
+  const info=BRAND?[['No.','행사'],['代表者','대표자'],['旅行会社','여행사'],['ホテル','호텔'],['部屋','객실'],['担当','담당'],['区分','구분'],['人数','인원'],['IN','체크인'],['到着','도착'],['OUT','체크아웃'],['出発','출발'],['日数','일수']]
                   :[['No.','행사'],['代表者','대표자'],['タグ','태그'],['区分','회원구분'],['人数','인원'],['宿泊先','숙소'],['入国','입국'],['到着','도착'],['帰国','귀국'],['出発','출발'],['泊','박수']];
   //  머리글 = 인쇄는 일본어(+작은 한국어) 그대로, **화면은 고른 언어로**(Min 2026-12-11 「한국어 체크했을 때 일본어 표기가 저렇게 나오는 것」) — .pj = 인쇄용, .sl = 화면용(CSS 가 가른다)
-  const EN={'No.':'No.','代表者':'Lead','旅行会社':'Agency','ホテル':'Hotel','部屋':'Rooms','担当':'Staff','区分':'Type','人数':'Pax','IN':'IN','到着':'Arr.','OUT':'OUT','出発':'Dep.','泊':'N','タグ':'Tag','宿泊先':'Lodging','入国':'Arrive','帰国':'Return'};
+  const EN={'No.':'No.','代表者':'Lead','旅行会社':'Agency','ホテル':'Hotel','部屋':'Rooms','担当':'Staff','区分':'Type','人数':'Pax','IN':'IN','到着':'Arr.','OUT':'OUT','出発':'Dep.','泊':'N','日数':'Days','タグ':'Tag','宿泊先':'Lodging','入国':'Arrive','帰国':'Return'};
   const sl=(j,k)=>lang()==='ko'?k:(lang()==='en'?(EN[j]||j):j), WDL=lang()==='ko'?['일','월','화','수','목','금','토']:(lang()==='en'?['Su','Mo','Tu','We','Th','Fr','Sa']:WD_JA);
   const r1='<tr>'+info.map(([j,k])=>`<th rowspan="5" class="tt"><span class="pj">${j}<small>${k}</small></span><span class="sl">${sl(j,k)}</span></th>`).join('')+Array.from({length:N},(_,i)=>`<th class="d day num${dayCls(ym,i+1)}">${i+1}</th>`).join('')+'</tr>';
   const r2='<tr>'+Array.from({length:N},(_,i)=>`<th class="d day${dayCls(ym,i+1)}"><span class="wd"><span class="pj">${WD_JA[wdOf(dstr(ym,i+1))]}</span><span class="sl">${WDL[wdOf(dstr(ym,i+1))]}</span></span></th>`).join('')+'</tr>';
@@ -413,8 +414,11 @@ function headHTML(ym, tot){
 function teamRowHTML(t, ym){
   const N=daysIn(ym), span=new Set(nightSpan(t,ym)), fc=flCls(t);
   const cells=Array.from({length:N},(_,i)=>{ const d=i+1, ds=dstr(ym,d); const on=span.has(d);
-    const first=on&&ds===t.dep, last=on&&nextDstr(ym,d)===t.arr;   // 다음 날이 귀국일이면 마지막 밤(말일 밤 + 다음 달 1일 귀국 포함)
-    return `<td class="d${dayCls(ym,d)}${on?' on'+fc:''}${first?' first':''}${last?' last':''}">${on?t.pax:''}</td>`; }).join('');
+    //  시내투어·트라이얼(BRAND)은 날짜 단위로 움직인다(가이드·차량·골프) → 떠나는 날도 옅은 칸으로 잇는다(LGC 요청 2026-12-14 「泊数ではなく日数表示」).
+    //   묵는 밤이 아니므로 위 「宿泊」 인원·아래 합계에는 넣지 않는다. 막대의 오른쪽 끝 선은 떠나는 날 칸으로 옮긴다(다음 달에 떠나면 마지막 밤에 그대로).
+    const out=BRAND&&ds===t.arr, outIn=BRAND&&String(t.arr||'').slice(0,7)===ym;
+    const first=(on||out)&&ds===t.dep, last=out||(on&&!outIn&&nextDstr(ym,d)===t.arr);   // 다음 날이 귀국일이면 마지막 밤(말일 밤 + 다음 달 1일 귀국 포함)
+    return `<td class="d${dayCls(ym,d)}${(on||out)?' on'+fc:''}${out?' out':''}${first?' first':''}${last?' last':''}">${(on||out)?t.pax:''}</td>`; }).join('');
   const noTail=t.no.includes('-')?t.no.split('-').pop():t.no;
   if(BRAND){   // 区分(単独/コンボ + 상대 숙소) · IN(←상대 숙소에서) · 到着(입국일일 때만) · OUT(→상대 숙소로) · 出発(귀국일일 때만) · 泊
     const kind=t.combo?`${esc(tx('kindCombo'))}${t.other?`<small>${esc(t.other)}</small>`:''}`:esc(tx('kindSolo'));
@@ -425,7 +429,7 @@ function teamRowHTML(t, ym){
     const rm=[t.rooms&&t.rooms.t?`T${t.rooms.t}`:'',t.rooms&&t.rooms.d?`D${t.rooms.d}`:'',t.rooms&&t.rooms.s?`S${t.rooms.s}`:'',t.rooms&&t.rooms.tr?`Tr${t.rooms.tr}`:''].filter(Boolean).join(' ');   // T=ツイン S=シングル Tr=トリプル
     return `<tr class="team${t.pax>=BIG_PAX?' big':''}${t.sure?'':' unsure'}" data-seq="${t.seq}">`
       +`<td class="mono num" title="${esc(t.no)}"><a class="go" href="${goHref(t)}">${esc(t.no)}</a>${t.lgc?`<small>${esc(t.lgc)}</small>`:''}</td><td class="l name"><a class="go" href="${goHref(t)}">${esc(t.rep)}</a>${enHTML(t)}</td><td class="l ag">${esc(t.agency||'')}</td><td class="l ho">${esc(hotel)}</td><td class="rm" title="T=ツイン · D=ダブル · S=シングル · Tr=トリプル">${esc(rm)}</td><td class="l st">${esc(t.staff||'')}</td><td class="kind">${kind}${unsure}</td><td class="pax">${t.pax}</td>`
-      +`<td class="mono dt${dateCls(t.dep)}">${md(t.dep)}${inFrom}</td><td class="mono"${t.fin?` title="${esc(t.fin)}"`:''}>${esc(t.arrT)}${t.port?`<small>${t.port}</small>`:''}</td><td class="mono dt${dateCls(t.arr)}">${md(t.arr)}${outTo}</td><td class="mono"${t.fout?` title="${esc(t.fout)}"`:''}>${esc(t.depT)}${t.retPort?`<small>${t.retPort}</small>`:''}</td><td>${t.nights}</td>`+cells+'</tr>';
+      +`<td class="mono dt${dateCls(t.dep)}">${md(t.dep)}${inFrom}</td><td class="mono"${t.fin?` title="${esc(t.fin)}"`:''}>${esc(t.arrT)}${t.port?`<small>${t.port}</small>`:''}</td><td class="mono dt${dateCls(t.arr)}">${md(t.arr)}${outTo}</td><td class="mono"${t.fout?` title="${esc(t.fout)}"`:''}>${esc(t.depT)}${t.retPort?`<small>${t.retPort}</small>`:''}</td><td>${t.nights+1}<small><span class="pj">${t.nights}泊</span><span class="sl">${lang()==='ko'?t.nights+'박':(lang()==='en'?t.nights+'N':t.nights+'泊')}</span></small></td>`+cells+'</tr>';
   }
   return `<tr class="team${t.member?' mem':''}${t.pax>=BIG_PAX?' big':''}" data-seq="${t.seq}">`
     +`<td class="mono num" title="${esc(t.no)}">${esc(noTail)}</td><td class="l name">${esc(t.rep)}${enHTML(t)}</td><td class="mono">${esc(t.tag)}</td><td class="cls">${esc(t.cls)}</td><td class="pax">${t.pax}</td><td>${ACCOM_JA[t.ak]||esc(t.accom)}</td>`
