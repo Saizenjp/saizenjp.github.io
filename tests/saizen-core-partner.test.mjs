@@ -667,7 +667,41 @@ test('partnerQuote — 인솔 = 날마다: 입국일 arr · 귀국일 dep · 라
   assert.equal(one.guide, 7 + 2); assert.deepEqual(one.guideDays, { arr: 1, day: 0, noround: 0, dep: 1 });
   // 골프 날짜를 따로 주지 않으면(밤마다 1라운드) 라운딩 없는 날은 없다
   const dflt = C.partnerQuote({ from: '2026-11-09', to: '2026-11-13', hotelId: 7, twin: 1, pax: 2 }, base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 5, noround: 1 } }]));
-  assert.equal(dflt.guide, 5 * 4); assert.equal(dflt.guideDays.noround, 0);
+  assert.equal(dflt.guide, 5 * 4 + 1); assert.equal(dflt.guideDays.noround, 0);   // 2026-12-14: 「라운딩 없는 날」 값이 있으면 귀국일(라운드 없음)도 그 값 — 귀국일 칸이 비어 있을 때
+});
+
+test('partnerQuote — 인솔: 「라운딩 없는 날」 값이 있는 상품은 라운드 유무로 가른다(현지 회신 2026-12-14 — 가상 요금)', () => {
+  const base = [{ id: 1, kind: 'hotel', ref_id: 7, prices: { twin: { mt: 100, fri: 100, sat: 100, sun: 100 } } }, { id: 2, kind: 'golf', ref_id: null, prices: { mt: 10, fri: 10, sat: 10, sun: 10 } }];
+  const G = [{ id: 3, kind: 'guide', ref_id: null, prices: { day: 40, noround: 20 } }];
+  const q = (from, to, golf, pax) => C.partnerQuote(Object.assign({ from, to, hotelId: 7, twin: 1, pax: pax || 4 }, golf ? { golfDates: golf } : {}), base.concat(G));
+  // 기본 일정(묵는 날마다 라운드, 귀국일은 없음): 2박 = 40+40+20 · 3박 · 4박
+  assert.equal(q('2026-11-09', '2026-11-11').guide, 100);
+  assert.equal(q('2026-11-09', '2026-11-12').guide, 140);
+  assert.equal(q('2026-11-09', '2026-11-13').guide, 180);
+  // 입국일에 라운드가 없으면 그날은 「라운딩 없는 날」 값
+  assert.equal(q('2026-11-09', '2026-11-11', ['2026-11-10']).guide, 20 + 40 + 20);
+  // 귀국일에 라운드가 있으면 그날은 일반일 값
+  assert.equal(q('2026-11-09', '2026-11-11', ['2026-11-09', '2026-11-10', '2026-11-11']).guide, 40 + 40 + 40);
+  // 입국일·귀국일 칸을 따로 적으면 그 값이 먼저다(종전 규칙 그대로)
+  const ex = C.partnerQuote({ from: '2026-11-09', to: '2026-11-11', hotelId: 7, twin: 1, pax: 4, golfDates: ['2026-11-10', '2026-11-11'] }, base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 40, noround: 20, arr: 7, dep: 2 } }]));
+  assert.equal(ex.guide, 7 + 40 + 2);
+  // 「라운딩 없는 날」 값이 없는 상품은 종전과 같다: 입국일 = 일반일, 귀국일 = 0(라운드가 있어도)
+  const old = C.partnerQuote({ from: '2026-11-09', to: '2026-11-11', hotelId: 7, twin: 1, pax: 4, golfDates: ['2026-11-10', '2026-11-11'] }, base.concat([{ id: 3, kind: 'guide', ref_id: null, prices: { day: 30 } }]));
+  assert.equal(old.guide, 30 + 30 + 0);
+});
+
+test('partnerQuote — 인원 미달: 최소 출발 인원(min_pax) 칸이 있으면 「그 인원분 인솔비를 실제 인원이 나눠 냄」(100 단위 올림) — 가상 요금', () => {
+  const base = [{ id: 1, kind: 'hotel', ref_id: 7, prices: { twin: { mt: 100, fri: 100, sat: 100, sun: 100 } } }, { id: 2, kind: 'golf', ref_id: null, prices: { mt: 10, fri: 10, sat: 10, sun: 10 } }];
+  const G = [{ id: 3, kind: 'guide', ref_id: null, prices: { day: 700, noround: 300, min_pax: 4, short3: 9, short2: 9 } }];   // min_pax 가 있으면 short3·short2(1박당) 칸은 쓰지 않는다
+  const s = (to, pax) => C.partnerQuote({ from: '2026-11-09', to, hotelId: 7, twin: 1, pax }, base.concat(G));
+  // 인솔 합계: 2박 700+700+300 = 1700 · 3박 2400 · 4박 3100. 3명 = 합계÷3 올림 · 2명 = 합계 그대로
+  assert.equal(s('2026-11-11', 3).short, 600); assert.equal(s('2026-11-12', 3).short, 800); assert.equal(s('2026-11-13', 3).short, 1100);
+  assert.equal(s('2026-11-11', 2).short, 1700); assert.equal(s('2026-11-12', 2).short, 2400); assert.equal(s('2026-11-13', 2).short, 3100);
+  assert.equal(s('2026-11-11', 4).short, 0); assert.equal(s('2026-11-11', 6).short, 0);
+  const q = s('2026-11-11', 3); assert.equal(q.twin, 200 + 20 + 1700 + 600);   // 1인 요금에 들어간다
+  const one = s('2026-11-11', 1); assert.equal(one.short, 0); assert.equal(one.shortUnknown, true);   // 1명 = 건별 견적
+  // 묶음이면 묶음 전체 인원(shortPax)으로
+  assert.equal(C.partnerQuote({ from: '2026-11-09', to: '2026-11-11', hotelId: 7, twin: 1, pax: 2, shortPax: 4 }, base.concat(G)).short, 0);
 });
 
 test('partnerQuote — 인원 미달 가산(3명·2명, 1인·1박) · 2인 1조 할증(2명 조만, 라운드마다 평일/토·일·공휴일) — 가상 요금', () => {

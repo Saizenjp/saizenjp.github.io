@@ -1301,7 +1301,14 @@
       var gd = parseLocalDate(from); gd.setDate(gd.getDate() + gi); var gds = fmtDate(gd);
       var gk = gi === 0 ? 'arr' : (gi === n ? 'dep' : (rdays[gds] ? 'day' : 'noround'));
       gdays[gk]++;
-      guide += num(partnerPrice(rows, 'guide', gref, gds, gk === 'dep' ? [['dep']] : (gk === 'day' ? [['day']] : [[gk], ['day']])));
+      //  라운드 유무로 가르는 상품(현지 회신 2026-12-14 「라운드 있는 날 / 없는 날」) = 「라운딩 없는 날」 값이 적힌 상품.
+      //    그 상품은 입국일·귀국일 칸이 비어 있으면: 라운드가 있는 날 = 일반일 값 · 없는 날 = 라운딩 없는 날 값. 칸을 따로 적으면 그 값이 먼저(종전 그대로).
+      //    「라운딩 없는 날」 값이 없는 상품은 종전과 같다(입국일 = 일반일 · 귀국일 = 0).
+      var gRound = partnerPrice(rows, 'guide', gref, gds, [['noround']]) != null;
+      var gPath = gk === 'day' ? [['day']] : (gk === 'noround' ? [['noround'], ['day']]
+        : (gk === 'arr' ? ((gRound && !rdays[gds]) ? [['arr'], ['noround'], ['day']] : [['arr'], ['day']])
+        : (gRound ? (rdays[gds] ? [['dep'], ['day']] : [['dep'], ['noround']]) : [['dep']])));
+      guide += num(partnerPrice(rows, 'guide', gref, gds, gPath));
     }
     //  후쿠오카 송영(입국·귀국 각각 fukLegs 0~2): 1대 요금(van_fuk) × 대수 ÷ 인원을 1인 요금에 더한다. 입국 쪽은 도착일, 귀국 쪽은 귀국일의 줄.
     var fukDays = (o.fukIn != null || o.fukOut != null) ? [o.fukIn ? from : '', o.fukOut ? to : ''].filter(Boolean) : [from, to].slice(0, Math.max(0, Math.min(2, Math.floor(num(o.fukLegs)))));
@@ -1312,14 +1319,18 @@
     //    인원 미달: 출발 인원(shortPax — 묶음이면 묶음 전체, 없으면 pax)이 3명 short3 · 2명 short2 를 **1인·1박마다**. 4명 이상 0. 1명은 규칙이 없어 더하지 않고 shortUnknown 만.
     //    2인 1조: 2명인 조에 든 사람 수(twoSome)만큼, **라운드마다** 평일(금 포함) two_wk · 토·일·공휴일 two_hi. 사람마다 달라 1인 요금에 섞지 않고 팀 합계에 따로 더한다(twoTotal).
     var spx = (o.shortPax == null || o.shortPax === '') ? pax : num(o.shortPax), skey = spx === 3 ? 'short3' : (spx === 2 ? 'short2' : ''), short = 0;
-    if (skey) nights.forEach(function (ds) { short += num(partnerPrice(rows, 'guide', gref, ds, [[skey]])); });
+    //    최소 출발 인원(min_pax) 칸이 있으면 그쪽이 먼저(현지 회신 2026-12-14 — 박수별 금액이 「최소 인원분 인솔비를 실제 인원이 나눠 낸 차액」과 같다):
+    //      1인 가산 = 인솔 합계 × (최소 인원 − 출발 인원) ÷ 출발 인원, 100 단위 올림. 2명 이상 · 최소 인원 미만일 때만. short3·short2(1박당) 칸은 이때 쓰지 않는다.
+    var minPax = Math.floor(num(partnerPrice(rows, 'guide', gref, from, [['min_pax']])));
+    if (minPax > 0) { if (spx >= 2 && spx < minPax) short = Math.ceil(guide * (minPax - spx) / spx / 100) * 100; }
+    else if (skey) nights.forEach(function (ds) { short += num(partnerPrice(rows, 'guide', gref, ds, [[skey]])); });
     var twoN = Math.max(0, Math.floor(num(o.twoSome))), twoPer = 0;
     if (twoN) golfs.forEach(function (g) { twoPer += num(partnerPrice(rows, 'guide', gref, g.date, [[partnerGolfType(g.date) === 'wk' ? 'two_wk' : 'two_hi']])); });
     var twoTotal = twoPer * twoN;
     var pp = { twin: hotelOf('twin') + golf + guide + adj + short + fuk, single: hotelOf('single') + golf + guide + adj + short + fuk, triple: hotelOf('triple') + golf + guide + adj + short + fuk, dbl: hotelOf('dbl') + golf + guide + adj + short + fuk };
     var persons = tw * 2 + sg + tr * 3 + db * 2;
     return { ok: true, complete: missing.length === 0, missing: missing, nights: n, rounds: golfs.length, twin: pp.twin, single: pp.single, triple: pp.triple, dbl: pp.dbl, golf: golf, guide: guide,
-      guideDays: gdays, short: short, shortPax: spx, shortUnknown: spx === 1 && nights.some(function (ds) { return partnerPrice(rows, 'guide', gref, ds, [['short2'], ['short3']]) != null; }), twoPer: twoPer, twoPersons: twoPer ? twoN : 0, twoTotal: twoTotal, fuk: fuk, fukLegs: fuk ? fukLegs : 0, vans: vpax > 0 ? vansOn() : 0,
+      guideDays: gdays, short: short, shortPax: spx, shortUnknown: spx === 1 && (minPax > 1 || nights.some(function (ds) { return partnerPrice(rows, 'guide', gref, ds, [['short2'], ['short3']]) != null; })), twoPer: twoPer, twoPersons: twoPer ? twoN : 0, twoTotal: twoTotal, fuk: fuk, fukLegs: fuk ? fukLegs : 0, vans: vpax > 0 ? vansOn() : 0,
       persons: persons, pax: pax, total: pp.twin * tw * 2 + pp.single * sg + pp.triple * tr * 3 + pp.dbl * db * 2 + twoTotal, roomsMatch: !pax || persons === pax };
   }
 
