@@ -52,10 +52,16 @@ test('SQL seed(최신 area_tree 재시드 = 195) 와 AREA_TREE 가 같다', () =
   const blk = sql.slice(sql.indexOf('insert into public.area_tree'), sql.indexOf('on conflict (child)'));
   const seed = {};
   for (const m of blk.matchAll(/\('([a-z_]+)','([a-z_]+)'\)/g)) seed[m[1]] = m[2];
+  //  226: ganji_sheet → ganji (재시드가 아니라 한 줄 추가)
+  const sql226 = readFileSync(new URL('../ops/hub/sql/226_lodge_ganji.sql', import.meta.url), 'utf8');
+  const blk226 = sql226.slice(sql226.indexOf('insert into public.area_tree'), sql226.indexOf('on conflict (child)'));
+  for (const m of blk226.matchAll(/\('([a-z_]+)','([a-z_]+)'\)/g)) seed[m[1]] = m[2];
   const mine = {};
   Object.keys(C.AREA_TREE).forEach(p => C.AREA_TREE[p].forEach(c => { mine[c] = p; }));
   assert.deepEqual(seed, mine);
-  assert.equal(Object.keys(mine).length, 41);   // 195: sales_proshop(골프샵 매출)   // 159: partner_kumamoto·partner_trial(자회사 상품) · 192: sales_fnb·sales_front·sales_golf(부서별 매출) · 194: inv_proshop(골프샵 재고)
+  assert.equal(Object.keys(mine).length, 42);   // 226: ganji_sheet(간지호텔 예약표)
+  assert.equal(C.areaAllowed({ role: 'staff', areas: ['ganji_sheet'], read_areas: [] }, ['shizu_sheet']), null);   // 간지 권한으로 시즈 예약표는 못 연다
+  assert.equal(C.areaAllowed({ role: 'staff', areas: ['shizu'], read_areas: [] }, ['ganji_sheet']), null);   // 195: sales_proshop(골프샵 매출)   // 159: partner_kumamoto·partner_trial(자회사 상품) · 192: sales_fnb·sales_front·sales_golf(부서별 매출) · 194: inv_proshop(골프샵 재고)
   // 골프샵은 골프 묶음과 별개(Min 2026-11-26): golf 권한으로는 골프샵 재고를 못 열고, proshop 권한으로는 코스·카트를 못 연다
   assert.equal(C.areaAllowed({ role: 'staff', areas: ['golf'], read_areas: [] }, ['inv_proshop']), null);
   assert.equal(C.areaAllowed({ role: 'staff', areas: ['proshop'], read_areas: [] }, ['inv_proshop']), 'write');

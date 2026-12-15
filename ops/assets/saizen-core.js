@@ -2752,6 +2752,7 @@
     settle:  ['settle_onsite', 'settle_merit', 'settle_report'],   // settle_report=정산 보고서(일보·주보·월보·연보 + 일 마감, SQL 156, Min 2026-10-27)
     stats:   ['stats_mgmt', 'staycal'],
     shizu:   ['shizu_sheet', 'inv_shizu'],
+    ganji:   ['ganji_sheet'],   // 간지호텔 예약표(SQL 226, Min 2026-12-15 「간지호텔에도 담당자 · 방배정까지」) — 시즈노야도와 따로: 한쪽 권한으로 다른 숙소 방은 못 쓴다
     partner: ['partner_kumamoto', 'partner_trial'],   // 자회사 상품(SQL 159, Min 2026-10-30): 상품별로 담당자를 따로 지정 — 카드·페이지 노출 + partner_* 표 RLS 읽기
     proshop: ['inv_proshop'],   // 골프샵(SQL 194, Min 2026-11-26 「골프샵은 골프 코스 관리 등과는 완전 별개」): golf 묶음과 따로 — 골프샵 재고
     sales:   ['sales_fnb', 'sales_front', 'sales_golf', 'sales_proshop']   // sales_proshop = 골프샵 매출(SQL 195, Min 2026-11-26) · 부서별 매출(SQL 192, Min 2026-11-25 「부서장이 보게 · 별도 체크」): 부서장에게만 따로 체크 — dept_sales RPC 가 자식 키를 직접 본다(정산·관리자는 전 부서)
