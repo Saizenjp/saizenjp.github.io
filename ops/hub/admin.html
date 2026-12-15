@@ -189,7 +189,7 @@ const L={
     reqTitle:'登録申請',
     reqDesc:'初回アクセスの方から届いた<b>アカウント発行申請</b>です。確認後、<b>Supabase Dashboard → Authentication → Invite</b> でアカウントを発行し、'
       +'下の<b>[処理済]</b>で記録してください。(自己登録はOFF — 申請はアカウントではありません)',
-    reqLoading:'読み込み中…', reqWaiting:'待機', reqNone:'まだ申請はありません。',
+    reqLoading:'読み込み中…', reqWaiting:'待機', reqShowDone:n=>`済んだ申請 ${n}件を見る`, reqHideDone:n=>`済んだ申請 ${n}件を隠す`, reqNone:'対応が必要な申請はありません。',
     reqRequester:'申請者', reqEmail:'メール', reqDeptMemo:'部署・メモ', reqTime:'申請時刻', reqStatus:'状態',
     stPending:'待機', stApproved:'処理済', stRejected:'却下',
     btnDone:'処理済', btnReject:'却下', btnDelete:'削除',
@@ -251,7 +251,7 @@ const L={
     reqTitle:'가입 요청',
     reqDesc:'처음 접속자가 보낸 <b>계정 발급 요청</b>입니다. 확인 후 <b>Supabase Dashboard → Authentication → Invite</b> 로 계정을 발급하고, '
       +'아래에서 <b>[처리완료]</b>로 표시하세요. (자가 회원가입은 OFF — 요청은 계정이 아닙니다)',
-    reqLoading:'불러오는 중…', reqWaiting:'대기', reqNone:'아직 요청이 없습니다.',
+    reqLoading:'불러오는 중…', reqWaiting:'대기', reqShowDone:n=>`끝난 요청 ${n}건 보기`, reqHideDone:n=>`끝난 요청 ${n}건 숨기기`, reqNone:'처리할 요청이 없습니다.',
     reqRequester:'요청자', reqEmail:'이메일', reqDeptMemo:'부서·메모', reqTime:'요청시각', reqStatus:'상태',
     stPending:'대기', stApproved:'처리완료', stRejected:'거절',
     btnDone:'처리완료', btnReject:'거절', btnDelete:'삭제',
@@ -307,7 +307,7 @@ const L={
     reqTitle:'Access request',
     reqDesc:'<b>Account requests</b> sent by first-time visitors. After review, issue the account via <b>Supabase Dashboard → Authentication → Invite</b>, '
       +'then mark it <b>[Done]</b> below. (Self sign-up is OFF — a request is not an account.)',
-    reqLoading:'Loading…', reqWaiting:'Pending', reqNone:'No requests yet.',
+    reqLoading:'Loading…', reqWaiting:'Pending', reqShowDone:n=>`Show ${n} finished`, reqHideDone:n=>`Hide ${n} finished`, reqNone:'No requests to handle.',
     reqRequester:'Requester', reqEmail:'Email', reqDeptMemo:'Dept · memo', reqTime:'Requested at', reqStatus:'Status',
     stPending:'Pending', stApproved:'Done', stRejected:'Rejected',
     btnDone:'Done', btnReject:'Reject', btnDelete:'Delete',
@@ -597,12 +597,20 @@ async function loadRequests(){
   if(error){ panel.style.display='none'; return; }   // 권한 없음/테이블 없음 → 패널 숨김
   panel.style.display=''; renderRequests(data||[]);
 }
-function renderRequests(list){
-  const pend=list.filter(r=>r.status==='pending');
+//  가입이 끝난 요청은 목록에서 뺀다(Min 2026-12-15 「가입 완료되었으면 가입 요청에서 자동으로 사라지게」):
+//   「처리완료」로 표시한 줄 + 같은 이메일의 계정이 이미 있는 줄. 지우지는 않는다 — [끝난 요청 N건 보기]로 다시 볼 수 있다.
+let REQ_ALL=false, REQ_LIST=[];
+function reqDone(r){ const em=String(r.email||'').trim().toLowerCase(); return r.status==='approved' || (!!em && rows.some(u=>String(u.email||'').trim().toLowerCase()===em)); }
+function renderRequests(all){
+  REQ_LIST=all;
+  const hid=all.filter(reqDone), list=REQ_ALL?all:all.filter(r=>!reqDone(r));
+  const pend=all.filter(r=>r.status==='pending'&&!reqDone(r));
   const badge=$('#req-badge');
   if(badge){ badge.style.display=''; badge.className='pill'+(pend.length?' err':' ok'); badge.textContent=tx('reqWaiting')+' '+pend.length; }
   const box=$('#req-list');
-  if(!list.length){ box.innerHTML='<div class="deny" style="color:var(--muted)">'+esc(tx('reqNone'))+'</div>'; return; }
+  const more=hid.length?`<div style="margin-top:8px"><button type="button" class="btn sm" id="req-more" style="background:transparent;color:var(--text2);border-color:var(--border2)">${esc(tx(REQ_ALL?'reqHideDone':'reqShowDone')(hid.length))}</button></div>`:'';
+  const bindMore=()=>{ const m=$('#req-more'); if(m) m.addEventListener('click',()=>{ REQ_ALL=!REQ_ALL; renderRequests(REQ_LIST); }); };
+  if(!list.length){ box.innerHTML='<div class="deny" style="color:var(--muted)">'+esc(tx('reqNone'))+'</div>'+more; bindMore(); return; }
   const STAT={pending:[tx('stPending'),'rb-staff'],approved:[tx('stApproved'),'rb-manager'],rejected:[tx('stRejected'),'rb-admin']};
   let html='<table class="users"><thead><tr><th>'+esc(tx('reqRequester'))+'</th><th>'+esc(tx('reqEmail'))+'</th><th>'+esc(tx('reqDeptMemo'))+'</th><th>'+esc(tx('reqTime'))+'</th><th>'+esc(tx('reqStatus'))+'</th><th></th></tr></thead><tbody>';
   list.forEach(r=>{
@@ -620,8 +628,8 @@ function renderRequests(list){
       </td>
     </tr>`;
   });
-  html+='</tbody></table>';
-  box.innerHTML=html;
+  html+='</tbody></table>'+more;
+  box.innerHTML=html; bindMore();
   box.querySelectorAll('button[data-act]').forEach(b=>b.addEventListener('click',()=>handleReq(b.closest('tr').dataset.id,b.dataset.act)));
 }
 async function handleReq(id,act){
