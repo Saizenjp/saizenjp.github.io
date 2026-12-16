@@ -203,6 +203,7 @@
   .grow .auto{font-size:10px;font-weight:800;color:var(--accent2);border:1px solid var(--accent2);border-radius:4px;padding:0 4px;justify-self:center}
   /* 2026-11-11 개편 — 월간 가동 현황(띠, 옛 이름 「이달 한눈에」) · 필수 확인 강조 · 목록 배차 줄 · 견적 수정 */
   .savebar:not(.on){display:none}
+  .bmo{font-size:13px;font-weight:800;margin:12px 0 6px;padding-top:8px;border-top:1px solid var(--border)} .bmo:first-child{margin-top:0;padding-top:0;border-top:0}
   .bsec{margin-bottom:10px} .bsec:last-child{margin-bottom:2px}
   .bsec h4{font-size:12.5px;font-weight:800;color:var(--accentDeep);margin:0 0 4px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap} .bsec h4 small{font-weight:600;color:var(--muted);font-size:11px}
   .blk{margin-bottom:3px} .blk .dc{padding:2px 0;min-height:19px;line-height:1.35}
@@ -264,7 +265,7 @@
   @media (min-width:1400px) and (max-width:1799px){ .cols:not(.nosel) .lt .cdp{display:none} }
   .detail textarea.inp{width:100%;min-height:64px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=52.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=52.9">
 </head>
 <body data-so-area="partner_kumamoto partner_trial">
 <div class="topbar so-bar">
@@ -295,6 +296,8 @@
     <div class="grp">
       <button class="btn ghost nav" id="m-prev" type="button">◀</button>
       <input class="inp" type="month" id="m">
+      <span class="hint">~</span>
+      <input class="inp" type="month" id="m2">
       <button class="btn ghost nav" id="m-next" type="button">▶</button>
     </div>
     <div class="chips" id="brand-chips"></div>
@@ -351,10 +354,19 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=52.8"></script>
+<script src="../assets/saizen-ops.js?v=52.9"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+//  여러 달 기간(Min 2026-12-16 「일정 확인을 월 기간으로」) — YM = 시작 달, YM2 = 끝 달(같으면 한 달). 한 번에 12달까지.
+let YM2=''; const RANGE_MAX=12;
+function ymSpan(a,b){ return (Number(b.slice(0,4))-Number(a.slice(0,4)))*12+Number(b.slice(5,7))-Number(a.slice(5,7)); }
+function ym2Of(){ return (YM2&&YM2>YM)?YM2:YM; }
+function monthsOf(){ const out=[]; for(let i=0;i<=ymSpan(YM,ym2Of())&&i<RANGE_MAX;i++) out.push(shiftMonth(YM,i)); return out; }
+function ymKey(){ return YM+'~'+ym2Of(); }
+function ymLabel(){ return ym2Of()>YM?YM+'~'+ym2Of():YM; }
+function ymFile(){ return ym2Of()>YM?YM+'_'+ym2Of():YM; }
+function ymTitle(ym){ const y=Number(ym.slice(0,4)), m=Number(ym.slice(5,7)); return lang()==='ko'?`${y}년 ${m}월`:(lang()==='en'?ym:`${y}年${m}月`); }
 let supa=null, YM='', VIEW='list', BR=new Set(), SEL=null, HAS_OPS=true, LOADING=false;
 let TEAMS=[], OPS={}, GOLF={}, DISP={}, HOTELS=[], COURSES=[], VEHICLES=[], STAFF=[], RATES={}, RATEROWS=[], HAS_RATES=false, PENDP=[], HAS_PASSPORT=null;
 let PLAN={}, EFF={}, RUNS={}, ISS={}, DR=null, REGDIRTY={}, DD={}, TMP=-1, ISSF='', MOPEN=!(window.__so_view&&__so_view.get('partner:mfold')==='closed'), GRPC={};   // 비고 플랜/실효 배차/편/점검 캐시 · 초안(상세/등록표) · 필수 확인 필터
@@ -368,7 +380,7 @@ const L={
     tabList:'手配リスト', tabDef:'基本設定', q:'検索（代表者・旅行会社・ホテル・ゴルフ場）', cnt:n=>n+'件', print:'印刷 月リスト', noWrite:'保存されませんでした — 編集権限がない（閲覧専用）か、すでに変更された行です',
     noSql:'手配の保存はまだ使えません(一覧は見えますが入力は保存できません) — 管理者にお問い合わせください (コード 160)',
     loading:'読み込み中…', loadFail:'読み込み失敗', retry:'再読み込み', saveFail:'保存失敗', dupName:'同じ名前がすでに登録されています — 別の名前で入力してください（例：末尾に番号）', saved:'保存しました', sum:(t,p)=>`${t}チーム · ${p}名`,
-    brandAll:'全部', blocks:'月間 稼働状況', blocksHint:'マスにカーソルを置くとその日のチームが出ます。薄い数字・文字 = 保存していない自動配車(航空時刻・ゴルフ日程から計算)。',
+    ym2T:'終わりの月 — 始まりの月より後にすると、その期間をまとめて表示します', rangeMax:'一度に見られるのは12か月までです', brandAll:'全部', blocks:'月間 稼働状況', blocksHint:'マスにカーソルを置くとその日のチームが出ます。薄い数字・文字 = 保存していない自動配車(航空時刻・ゴルフ日程から計算)。',
     rmkOpen:'備考を見る', rmkClose:'備考を閉じる', rmkNone:'備考なし', hDate:'期間', hPax:'人数', hRep:'代表者', hHotel:'ホテル・部屋', hGolf:'ゴルフ', hStaff:'担当', hYen:'見積(チーム)', hIss:'必須確認・確認', 
     nights:n=>n+'泊', combo:'コンボ', unsure:'確認', unsureT:'商品名から宿泊区間を読めず、予約期間全体を表示しています',
     
@@ -413,7 +425,7 @@ const L={
     tabList:'수배 목록', tabDef:'기본 설정', q:'검색(대표·여행사·호텔·골프장)', cnt:n=>n+'건', print:'인쇄 월 목록', noWrite:'저장되지 않았습니다 — 수정 권한이 없거나(읽기 전용) 이미 바뀐 줄입니다',
     noSql:'수배 저장은 아직 쓸 수 없습니다(목록은 보이지만 입력은 저장되지 않습니다) — 관리자에게 문의해 주세요 (코드 160)',
     loading:'불러오는 중…', loadFail:'불러오기 실패', retry:'다시 불러오기', saveFail:'저장 실패', dupName:'같은 이름이 이미 등록되어 있습니다 — 다른 이름으로 넣어 주세요(예: 뒤에 번호)', saved:'저장했습니다', sum:(t,p)=>`${t}팀 · ${p}명`,
-    brandAll:'전체', blocks:'월간 가동 현황', blocksHint:'칸에 마우스를 올리면 그날의 팀이 보입니다. 옅은 숫자·글씨 = 저장하지 않은 자동 배차(항공 시각·골프 일정에서 계산).',
+    ym2T:'끝 달 — 시작 달보다 뒤로 고르면 그 기간을 한 번에 보여 줍니다', rangeMax:'한 번에 12달까지 볼 수 있습니다', brandAll:'전체', blocks:'월간 가동 현황', blocksHint:'칸에 마우스를 올리면 그날의 팀이 보입니다. 옅은 숫자·글씨 = 저장하지 않은 자동 배차(항공 시각·골프 일정에서 계산).',
     rmkOpen:'비고 보기', rmkClose:'비고 닫기', rmkNone:'비고 없음', hDate:'기간', hPax:'인원', hRep:'대표자', hHotel:'호텔·객실', hGolf:'골프', hStaff:'담당', hYen:'견적(팀)', hIss:'필수 확인 · 확인', 
     nights:n=>n+'박', combo:'콤보', unsure:'확인', unsureT:'상품명에서 숙박 구간을 못 읽어 예약 기간 전체를 표시합니다',
     
@@ -458,7 +470,7 @@ const L={
     tabList:'Arrangement list', tabDef:'Defaults', q:'Search (rep · agency · hotel · course)', cnt:n=>n+' rows', print:'Print month list', noWrite:'Not saved — no edit permission (read-only) or the row has already changed',
     noSql:'Saving arrangements is not available yet (the list is visible but edits cannot be saved) — please contact the administrator (code 160)',
     loading:'Loading…', loadFail:'Load failed', retry:'Reload', saveFail:'Save failed', dupName:'That name is already registered — use a different name (e.g. add a number)', saved:'Saved', sum:(t,p)=>`${t} teams · ${p} pax`,
-    brandAll:'All', blocks:'Monthly utilization', blocksHint:'Hover a cell to see that day’s teams. Faint numbers and text = automatic dispatch that has not been saved (computed from flight times and the golf schedule).',
+    ym2T:'End month — pick a later month to show the whole period at once', rangeMax:'Up to 12 months at a time', brandAll:'All', blocks:'Monthly utilization', blocksHint:'Hover a cell to see that day’s teams. Faint numbers and text = automatic dispatch that has not been saved (computed from flight times and the golf schedule).',
     rmkOpen:'Show remarks', rmkClose:'Hide remarks', rmkNone:'No remarks', hDate:'Dates', hPax:'Pax', hRep:'Representative', hHotel:'Hotel · rooms', hGolf:'Golf', hStaff:'Staff', hYen:'Quote (team)', hIss:'Must check · Check', 
     nights:n=>n+'N', combo:'combo', unsure:'check', unsureT:'Stay segment could not be read from the product name — full booking span shown',
     
@@ -501,7 +513,7 @@ let PRINT_JA=false;   // 인쇄물(월 목록·名簿·配車表)을 조립하�
 function lang(){ if(PRINT_JA) return 'ja'; return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
 function inJa(fn){ PRINT_JA=true; try{ return fn(); } finally{ PRINT_JA=false; } }   // 토스트·팝업 버튼은 화면 언어로 남게, 조립이 끝나면 바로 내린다
 function tx(k,...a){ const d=L[lang()]||L.ja; let v=(d[k]!==undefined)?d[k]:L.ja[k]; if(typeof v==='function') return a.length?v(...a):v; return v===undefined?k:v; }
-function applyStatic(){
+function applyStatic(){ { const m2=$('#m2'); if(m2) m2.title=tx('ym2T'); }
   [['t-step','step'],['t-connHint','connHint'],['t-desc','desc'],['t-tabList','tabList'],['t-tabDef','tabDef'],['btn-print','print'],['btn-form','formBtn'],['btn-tpl','tplBtn'],['btn-tag','tagBtn'],['btn-bulk','bulkBtn'],['btn-chart','chartBtn'],['t-tabTee','tabTee'],['t-blocks','blocks'],['t-blocksHint','blocksHint'],['nosql','noSql']]
     .forEach(([id,k])=>{ const e=document.getElementById(id); if(e) e.textContent=tx(k); });
   $('#q').placeholder=tx('q');
@@ -757,8 +769,8 @@ async function loadRates(){   // 기간별 요금표(SQL 161). 표가 없거나 
 }
 async function load(){
   if(!supa||!YM) return; if(LOADING){ LOAD_AGAIN=true; return; }   // 조회 중에 달이 또 바뀌면 버리지 않는다 — 끝난 뒤 최신 달로 한 번 더 조회
-  LOADING=true; LOAD_TOK++; const ymQ=YM; LOADERR='';
-  const m1=dstr(YM,1), mEnd=dstr(YM,daysIn(YM));
+  LOADING=true; LOAD_TOK++; const ymQ=ymKey(); LOADERR='';
+  const m1=dstr(YM,1), mEnd=dstr(ym2Of(),daysIn(ym2Of()));
   $('#sum').textContent=tx('loading');
   try{
     if(HAS_212==null){ const cp=await supa.from('partner_bookings').select('cancelled_at',{count:'exact',head:true}); HAS_212=!cp.error; }   // SQL 212(취소 표시·등록자·네임택 코드·더블 체크) 적용 여부
@@ -786,7 +798,7 @@ async function load(){
     //  현장 운영 비고(SQL 227) — 표가 아직 없으면 비고 칸만 쓰지 못한다(나머지는 그대로)
     NOTES={}; if(HAS_NOTES){ try{ const ns=await fetchIn('partner_notes','*','event_seq',seqs); ns.forEach(r=>{ (NOTES[r.event_seq]=NOTES[r.event_seq]||[]).push(r); }); }catch(e){ if(/partner_notes|schema cache|does not exist/i.test(String(e&&e.message||e))) HAS_NOTES=false; } }
     if(!ME.id){ try{ const ss=await supa.auth.getSession(); const u=ss&&ss.data&&ss.data.session&&ss.data.session.user; ME.id=(u&&u.id)||null; const a=window.__so_meAccess?await __so_meAccess():null; ME.admin=!!(a&&a.role==='admin'); }catch(e){} }
-    if(ymQ!==YM) return;   // 조회 중에 달이 바뀌었다 → 낡은 달은 그리지 않는다(finally 가 최신 달로 다시 조회)
+    if(ymQ!==ymKey()) return;   // 조회 중에 달이 바뀌었다 → 낡은 달은 그리지 않는다(finally 가 최신 달로 다시 조회)
     if(PENDSEL&&TEAMS.some(t=>t.seq===PENDSEL)){ SEL=PENDSEL; }   // 스케줄(월간 숙박 현황표)에서 넘어온 팀
     PENDSEL=null;
     if(SEL&&!TEAMS.some(t=>t.seq===SEL)) SEL=null;
@@ -795,9 +807,9 @@ async function load(){
     { const sr=document.querySelector('#list tr.tm.sel'); if(sr&&sr.scrollIntoView) sr.scrollIntoView({block:'nearest'}); }
     autoSync();   // 비고 자동 반영(기다리지 않는다 — 목록은 먼저 보이고, 끝나면 다시 그린다)
   }catch(e){ const msg=String(e&&e.message||e); toast(tx('loadFail')+': '+msg,'err');
-    if(ymQ===YM){ TEAMS=[]; CANC=[]; OPS={}; GOLF={}; DISP={}; PLAN={}; DR=null; SEL=null; LOADERR=msg; renderAll(); }   // 실패한 달에 앞 달 팀·띠·합계를 남기지 않는다
+    if(ymQ===ymKey()){ TEAMS=[]; CANC=[]; OPS={}; GOLF={}; DISP={}; PLAN={}; DR=null; SEL=null; LOADERR=msg; renderAll(); }   // 실패한 달에 앞 달 팀·띠·합계를 남기지 않는다
     $('#sum').textContent=''; }
-  finally{ LOADING=false; if(LOAD_AGAIN||ymQ!==YM){ LOAD_AGAIN=false; load(); } }
+  finally{ LOADING=false; if(LOAD_AGAIN||ymQ!==ymKey()){ LOAD_AGAIN=false; load(); } }
 }
 
 // ── 저장 ──
@@ -896,7 +908,10 @@ function groupCount(ts){ const set=new Set(); ts.forEach(t=>{ const ms=t.members
   const g=savedGrouping(t), pk=(g.teams.length>1)?('p'+g.teams[0].seq):t.seq; ms.forEach(m=>set.add(pk+'#'+g.of[m.id])); }); return set.size; }   // 조 수 = 실제 조 편성(묶음 팀은 묶음 전체로 한 번) · 명단이 없으면 올림(인원÷4)
 function renderBoard(){
   const box=$('#blocks'), pn=$('#blocks-panel'); if(!TEAMS.length||!YM){ pn.style.display='none'; return; } pn.style.display='';
-  const N=daysIn(YM), days=[]; for(let d=1;d<=N;d++) days.push(dstr(YM,d)); const td=today();
+  const months=monthsOf(); box.innerHTML=months.map(ym=>(months.length>1?`<h4 class="bmo">${esc(ymTitle(ym))}</h4>`:'')+boardHTML(ym)).join('');   /* 여러 달이면 달마다 띠 한 벌 */
+}
+function boardHTML(ym){
+  const N=daysIn(ym), days=[]; for(let d=1;d<=N;d++) days.push(dstr(ym,d)); const td=today();
   const hd=`<div class="blk hd"><div class="nm"></div><div class="days" style="--n:${N}">${days.map((ds,i)=>{ const w=new Date(ds+'T00:00:00').getDay(); return `<div class="dc${w===0?' sun':(w===6?' sat':'')}${ds===td?' td':''}">${i+1}</div>`; }).join('')}</div></div>`;
   const row=(name,sub,cells)=>`<div class="blk"><div class="nm">${esc(name)}${sub?`<small>${esc(sub)}</small>`:''}</div><div class="days" style="--n:${N}">${cells.join('')}</div></div>`;
   const cell=(txt,cls,title,attr)=>`<div class="dc ${cls||''}"${title?` title="${esc(title)}"`:''}${attr||''}>${txt}</div>`;
@@ -919,7 +934,7 @@ function renderBoard(){
   const vRow=(id,name,sub)=>row(name,sub,days.map((ds,i)=>{ const rs=info[i].list.filter(r=>(r.veh||0)===(id||0)), bad=rs.some(r=>r.over||r.clash);
     return cell(rs.length?String(rs.length):'', bad?'over':(rs.length?(rs.every(r=>r.auto)?'use auto':'use'):''), rs.length?mmdd(ds)+' · '+rs.map(r=>`${r.time||'—'} ${r.route} ${r.teams.map(t=>t.rep).join('+')}(${r.pax})`).join(' / '):'', rs.length?` data-pd="${ds}"`:''); }));
   const vRows=VEHICLES.filter(v=>v.active).map(v=>vRow(v.id,v.name,tx('capN',v.capacity))).concat(info.some(x=>x.list.some(r=>!r.veh))?[vRow(null,tx('bNone'),'')]:[]);
-  box.innerHTML=sec('bHotel','bHotelH',hRows)+sec('bGolf','bGolfH',gRows)+sec('bVeh','bVehH',vRows);   /* 담당자 줄은 없앴다(Min 2026-12-15 「담당자 지정하는 기능은 없애줘」) */
+  return sec('bHotel','bHotelH',hRows)+sec('bGolf','bGolfH',gRows)+sec('bVeh','bVehH',vRows);   /* 담당자 줄은 없앴다(Min 2026-12-15 「담당자 지정하는 기능은 없애줘」) */
 }
 $('#blocks').addEventListener('click',e=>{ const c=e.target.closest('[data-pd]'); if(c){ printDispatch(c.dataset.pd); return; }
   const g=e.target.closest('[data-pg]'); if(g){ e.stopPropagation(); const [k,ds]=g.dataset.pg.split('|'); dayMenu(g,[[tx('dmGolf'),()=>printGolfDay(k,ds,false)],[tx('dmGolfOwn'),()=>printGolfDay(k,ds,true)]]); return; }
@@ -1348,8 +1363,8 @@ function printList(){
       <td>IN ${esc(fl.in||'—')}<br>OUT ${esc(fl.out||'—')}</td><td>${esc(hotelName(h)||o.hotel_note||'')}<small>${esc(roomsText(o))}${o.hotel_note&&h?' · '+esc(o.hotel_note):''}</small></td>
       <td>${g.map(r=>`${esc(mmdd(r.play_date))} ${esc(courseName(courseById(r.course_id),true)||r.course_note||'')}${r.tee_time?' '+esc(r.tee_time):''}${r.holes?' '+esc(r.holes):''}${r.note?' <small>'+esc(r.note)+'</small>':''}`).join('<br>')}</td>
       <td class="r mono">${q&&q.ok&&(q.fixed||ratesReady())&&q.complete?esc(yen(q.total)):''}</td><td>${esc([...new Set([t.remark_local,t.remark,(noteLive(t.seq)[0]||{}).body,o.price_note].filter(Boolean))].join(' / '))}</td></tr>`; }).join(''));
-  return popup(`partner_ops_${YM}`, `@page{size:A4 landscape;margin:9mm} td{font-size:8.5pt}`,
-    `<h1>${esc(P.title)} <small>${esc(YM)} · ${vis.length}チーム · ${vis.reduce((a,t)=>a+t.pax,0)}名 · ${esc(P.printed)} ${new Date().toLocaleString('ja-JP')}</small></h1>
+  return popup(`partner_ops_${ymFile()}`, `@page{size:A4 landscape;margin:9mm} td{font-size:8.5pt}`,
+    `<h1>${esc(P.title)} <small>${esc(ymLabel())} · ${vis.length}チーム · ${vis.reduce((a,t)=>a+t.pax,0)}名 · ${esc(P.printed)} ${new Date().toLocaleString('ja-JP')}</small></h1>
      <table><thead><tr><th>${esc(P.period)}</th><th>${esc(P.nights)}</th><th>${esc(P.pax)}</th><th>${esc(P.rep)}</th><th>${esc(P.agency)}</th><th>${esc(P.air)}</th><th>${esc(P.hotel)}</th><th>${esc(P.golf)}</th><th>見積</th><th>${esc(P.note)}</th></tr></thead><tbody>${rows}</tbody></table>`);
 }
 // ── 호텔 제출용 숙박자 명단(宿泊者名簿) xlsx — Min 2026-11-04 「여권 제출 없이 처리되게」. 표 내용은 SZCore.partnerHotelList(순수 함수), 여기서는 ExcelJS 로 쓰기만 ──
@@ -1622,7 +1637,7 @@ async function commitForms(bg){
   if(fail){ toast(tx('fFail')+': '+fail,'err'); }
   if(a+b+c){ toast(tx('fDone',a,b,c),'ok'); }
   if(!fail) bg.remove(); else showFormsAfterFail();
-  if(firstYm && firstYm!==YM && !dirty()){ YM=firstYm; $('#m').value=YM; }
+  if(firstYm && (firstYm<YM||firstYm>ym2Of()) && !dirty()){ YM=YM2=firstYm; $('#m').value=YM; $('#m2').value=YM2; }   /* 올린 팀의 달이 보고 있는 기간 밖일 때만 그 달로 옮긴다 */
   if(a+b+c) load();
 }
 function showFormsAfterFail(){ FORMS=FORMS.filter(x=>x.kind==='err'); FORMS.forEach(x=>{ if(x.rpcMsg){ x.notes=[]; } }); const bg=$('#fbg'); if(bg) bg.remove(); if(FORMS.length){ showForms(); const b=$('#fbg'); if(b) b.querySelectorAll('tbody tr').forEach((tr,i)=>{ const x=FORMS[i]; if(x&&x.rpcMsg){ tr.lastElementChild.innerHTML=`<div class="e">${esc(tx('fFail'))}: ${esc(x.rpcMsg)}</div>`; } }); } }
@@ -1659,7 +1674,7 @@ $('#detail').addEventListener('change',async e=>{ const el=e.target.closest('[da
 function teeRows(ds){ const rows=[]; visible().forEach(t=>{ golf(t.seq).filter(r=>r.play_date===ds).forEach(r=>rows.push({t,r})); }); return rows; }
 function renderTee(){
   const box=$('#tee-body'); if(!box) return;
-  const m1=dstr(YM,1), mEnd=dstr(YM,daysIn(YM)), inp=$('#tee-date');
+  const m1=dstr(YM,1), mEnd=dstr(ym2Of(),daysIn(ym2Of())), inp=$('#tee-date');
   if(!TEE_D||TEE_D<m1||TEE_D>mEnd){ const td=today(); TEE_D=(td>=m1&&td<=mEnd)?td:m1; }
   inp.min=m1; inp.max=mEnd; inp.value=TEE_D;
   const rows=teeRows(TEE_D), cname=x=>courseName(courseById(x.r.course_id))||x.r.course_note||'—';
@@ -1687,7 +1702,7 @@ $('#tee-body').addEventListener('change',e=>{ const el=e.target.closest('[data-t
 $('#tee-body').addEventListener('click',e=>{ const a=e.target.closest('[data-go]'); if(!a) return; if(!canLeave()) return; DR=null; SEL=Number(a.dataset.go); setView('list'); renderList(); renderDetail(); });
 $('#tee-date').addEventListener('change',e=>{ if(e.target.value){ TEE_D=e.target.value; renderTee(); } });
 $('#tee-prev').addEventListener('click',()=>{ const d=addDays(TEE_D,-1); if(d>=dstr(YM,1)){ TEE_D=d; renderTee(); } });
-$('#tee-next').addEventListener('click',()=>{ const d=addDays(TEE_D,1); if(d<=dstr(YM,daysIn(YM))){ TEE_D=d; renderTee(); } });
+$('#tee-next').addEventListener('click',()=>{ const d=addDays(TEE_D,1); if(d<=dstr(ym2Of(),daysIn(ym2Of()))){ TEE_D=d; renderTee(); } });
 
 // 네임택 — 야마나미 네임택(nametag.html)과 같은 라벨(Askul 70×33.9mm 24면 · 1인 2장). 그룹코드 대신 수배 코드(K0307-2 꼴, SQL 212 partner_tag_ensure)를 크게,
 //  아래에 이름(한글·영문)과 IN/OUT. 코드는 처음 뽑을 때 한 번 붙고 그 뒤로 바뀌지 않는다.
@@ -1720,7 +1735,7 @@ async function printTags(ts,start){
   const PER=24, pages=[], slots=[...Array(Math.max(0,start-1)).fill(null), ...cells];
   for(let i=0;i<slots.length;i+=PER){ const pg=slots.slice(i,i+PER); while(pg.length<PER) pg.push(null); pages.push(pg); }
   const cell=c=>c?`<div class="lp-cell"><div class="lp-hole"></div><div class="lp-body"><div class="lp-r1" style="color:${c.color}">${esc(c.tag)}</div><div class="lp-r2"><span class="lp-kor">${esc(c.kor||c.eng)}</span> <span class="lp-r2-eng">${c.kor&&c.eng?'('+esc(c.eng)+')':''}</span></div><div class="lp-r3">IN&nbsp; ${esc(c.inL)}</div><div class="lp-r4">OUT ${esc(c.outL)}</div></div></div>`:'<div class="lp-cell lp-cell-empty"></div>';
-  const lg=lang(), html=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>nametag_${YM}</title><style>${window.__SO_JP_FONT||''}
+  const lg=lang(), html=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>nametag_${ymFile()}</title><style>${window.__SO_JP_FONT||''}
   @page{size:A4 portrait;margin:0} *{box-sizing:border-box;margin:0;padding:0} html,body{font-family:'Meiryo','Malgun Gothic',sans-serif;background:#f5f5f5;color:#1a2540}
   .lp-toolbar{position:sticky;top:0;background:#fff;padding:14px 20px;box-shadow:0 2px 8px rgba(0,0,0,.1);display:flex;align-items:center;gap:16px;z-index:100} .lp-toolbar h1{font-size:16px;font-weight:700} .lp-toolbar .meta{font-size:11px;color:#666}
   .lp-toolbar button{padding:8px 20px;background:#15803D;color:#fff;border:none;border-radius:5px;font-size:13px;font-weight:600;cursor:pointer} .lp-toolbar .lp-close{background:#999} .lp-container{padding:20px}
@@ -1755,7 +1770,7 @@ const CHART_BRANDS=['kumamoto','trial'];
 //  권한을 아직 못 읽었으면(null) 예전처럼 다 보인다 — 실제 차단은 그 화면의 가드가 한다.
 let CHART_OK=null;
 if(window.__so_meAccess&&window.SZCore&&SZCore.areaAllowed) window.__so_meAccess().then(acc=>{ if(acc&&!acc._err) CHART_OK=CHART_BRANDS.filter(b=>SZCore.areaAllowed(acc,'partner_'+b)); },()=>{});
-function chartHref(b){ return 'staychart.html?brand='+encodeURIComponent(b)+'&ym='+encodeURIComponent(YM); }
+function chartHref(b){ return 'staychart.html?brand='+encodeURIComponent(b)+'&ym='+encodeURIComponent(YM)+(ym2Of()>YM?'&ym2='+encodeURIComponent(ym2Of()):''); }
 $('#btn-chart').addEventListener('click',e=>{ e.stopPropagation(); const m=$('#chart-menu'); if(!m.hidden){ m.hidden=true; return; } $('#form-menu').hidden=true; const bs=[...new Set(CHART_BRANDS.concat(TEAMS.map(t=>t.brand)))].filter(b=>!CHART_OK||CHART_OK.indexOf(b)>=0); m.innerHTML=bs.map(b=>`<a href="${esc(chartHref(b))}">${esc(brandShort(b))}</a>`).join(''); m.hidden=false; });
 document.addEventListener('click',e=>{ const m=$('#chart-menu'); if(m&&!m.hidden&&!e.target.closest('#chart-menu')) m.hidden=true; });
 /* 올리기 = 두 갈래(Min 2026-12-11): 기본 양식 / LGC 양식. 고른 쪽과 다른 파일이면 읽지 않고 알려 준다 */
@@ -1770,7 +1785,11 @@ window.addEventListener('beforeunload',e=>{ if(dirty()||defDirty()){ e.preventDe
 // ── 뷰·월·검색 ──
 function setView(v){ VIEW=v; $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); $('#v-list').hidden=v!=='list'; $('#v-def').hidden=v!=='def'; $('#v-tee').hidden=v!=='tee'; $('#btn-tag').style.display=v==='list'?'':'none'; $('#btn-bulk').style.display=v==='list'?'':'none'; if(v==='tee') renderTee(); $('#btn-form').style.display=v==='list'?'':'none'; $('#btn-print').style.display=v==='list'?'':'none'; if(v==='def') renderDefs(); }
 $('#tabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(b) setView(b.dataset.v); });
-function setMonth(ym){ if(!canLeave()){ $('#m').value=YM; return; } DR=null; ISSF=''; YM=ym; $('#m').value=YM; load(); }
+function setMonth(ym,ym2){ if(!canLeave()){ $('#m').value=YM; $('#m2').value=ym2Of(); return; } DR=null; ISSF='';
+  if(ym2==null) ym2=shiftMonth(ym,ymSpan(YM,ym2Of()));   /* 시작 달을 바꾸면 기간 폭을 그대로 두고 통째로 옮긴다 */
+  if(ym2<ym) ym2=ym; if(ymSpan(ym,ym2)>=RANGE_MAX){ ym2=shiftMonth(ym,RANGE_MAX-1); toast(tx('rangeMax'),'warn'); }
+  YM=ym; YM2=ym2; $('#m').value=YM; $('#m2').value=YM2; load(); }
+$('#m2').addEventListener('change',()=>setMonth(YM,$('#m2').value||YM));
 $('#m').addEventListener('change',()=>setMonth($('#m').value||today().slice(0,7))); $('#m-prev').addEventListener('click',()=>setMonth(shiftMonth(YM,-1))); $('#m-next').addEventListener('click',()=>setMonth(shiftMonth(YM,1)));
 if(window.__so_rowSearch) __so_rowSearch('#q','#list tbody','tr.tm',{count:'#qcnt',label:n=>tx('cnt',n),onFilter:()=>{ $$('#list tbody tr.rmkrow').forEach(r=>{ const p=r.previousElementSibling; r.style.display=(p&&p.style.display==='none')?'none':''; }); }});   // 비고 줄은 주인 팀 줄과 함께 숨긴다
 
@@ -1791,7 +1810,7 @@ async function connect(){
 $('#btn-connect').addEventListener('click',connect);
 (function init(){
   const q=new URLSearchParams(location.search);
-  YM=(q.get('ym')&&/^\d{4}-\d{2}$/.test(q.get('ym')))?q.get('ym'):today().slice(0,7); $('#m').value=YM;
+  YM=(q.get('ym')&&/^\d{4}-\d{2}$/.test(q.get('ym')))?q.get('ym'):today().slice(0,7); { const b=q.get('ym2'); YM2=(b&&/^\d{4}-\d{2}$/.test(b)&&b>YM&&ymSpan(YM,b)<RANGE_MAX)?b:YM; } $('#m').value=YM; $('#m2').value=YM2;
   if(/^\d{1,12}$/.test(q.get('seq')||'')) PENDSEL=Number(q.get('seq'));   // ?seq= — 스케줄에서 팀을 눌러 넘어온 경우 그 팀의 수배서를 연다
   if(q.get('view')==='def') setView('def');   // 옛 ?view=disp(배차 날짜별)는 목록으로 — 배차는 목록·띠에서 본다
   applyStatic(); loadCreds(); renderAll();
