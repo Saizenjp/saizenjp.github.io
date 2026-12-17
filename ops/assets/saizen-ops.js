@@ -64,7 +64,7 @@
       sp_doneH: 'パスワードを設定しました', sp_doneP: 'これからはメールアドレスとパスワードでログインしてください。', sp_toLogin: 'ログイン画面へ',
       ie_hExpired: 'リンクの有効期限が切れています', ie_hInvalid: 'リンクが無効です',
       ie_p: 'メールのリンクは<b>1回だけ</b>使え、時間が過ぎると無効になります。<br>パスワード再設定のリンクだった場合は、ログイン画面の<b>「パスワードをお忘れですか？」</b>からメールをもう一度受け取ってください。<br>初めて受け取った招待リンクだった場合は、管理者に<b>再招待</b>を依頼してください。',
-      so_dept_front: 'フロント・客室', so_dept_fnb: '飲食', so_dept_golf: 'ゴルフ', so_dept_acct: '会計', so_dept_merit: 'メリットツアー',
+      so_dept_front: 'フロント・客室', so_dept_fnb: '飲食', so_dept_golf: 'ゴルフ', so_dept_acct: '会計', so_dept_merit: 'メリットツアー', so_dept_lgc: 'LGC',
       so_authOut: '別のタブでログアウトしました — この画面の保存はできません。再読み込みしてログインしてください', so_authSwap: '別のタブでログインが別のアカウントに変わりました — 再読み込みしてから作業してください', so_reload: '再読み込み',
       so_connPillT: 'クリック: 接続情報を表示(読み取り専用)', so_toTop: 'ページの先頭へ', so_toastClose: '閉じる',
       lb_loadFail: '読み込めませんでした', lb_retry: '再読み込み', lb_notDeleted: '削除されませんでした(権限がないか、すでに削除されています)',
@@ -489,7 +489,7 @@
       sp_doneH: '비밀번호 설정 완료', sp_doneP: '이제 이메일과 비밀번호로 로그인하세요.', sp_toLogin: '로그인 화면으로',
       ie_hExpired: '링크가 만료되었습니다', ie_hInvalid: '링크가 유효하지 않습니다',
       ie_p: '메일의 링크는 <b>한 번만</b> 쓸 수 있고 시간이 지나면 만료됩니다.<br>비밀번호 재설정 링크였다면 로그인 화면의 <b>「비밀번호를 잊으셨나요?」</b>에서 메일을 다시 받으세요.<br>처음 받은 초대 링크였다면 관리자에게 <b>재초대</b>를 요청하세요.',
-      so_dept_front: '프론트·객실', so_dept_fnb: '식음', so_dept_golf: '골프', so_dept_acct: '회계', so_dept_merit: '메리트투어',
+      so_dept_front: '프론트·객실', so_dept_fnb: '식음', so_dept_golf: '골프', so_dept_acct: '회계', so_dept_merit: '메리트투어', so_dept_lgc: 'LGC',
       so_authOut: '다른 탭에서 로그아웃했습니다 — 이 화면은 저장되지 않습니다. 새로 고침 뒤 로그인하세요', so_authSwap: '다른 탭에서 로그인이 다른 계정으로 바뀌었습니다 — 새로 고침 뒤 작업하세요', so_reload: '새로 고침',
       so_connPillT: '클릭: 연결 정보 보기(읽기전용)', so_toTop: '맨 위로', so_toastClose: '닫기',
       lb_loadFail: '불러오지 못했습니다', lb_retry: '다시 불러오기', lb_notDeleted: '삭제되지 않았습니다(권한이 없거나 이미 삭제되었습니다)',
@@ -910,7 +910,7 @@
       sp_doneH: 'Password set', sp_doneP: 'You can now log in with your email and password.', sp_toLogin: 'Go to login',
       ie_hExpired: 'This link has expired', ie_hInvalid: 'This link is not valid',
       ie_p: 'Email links work <b>only once</b> and expire after a while.<br>If this was a password-reset link, request a new email from <b>“Forgot your password?”</b> on the login screen.<br>If it was your first invitation link, ask the admin to <b>invite you again</b>.',
-      so_dept_front: 'Front · Rooms', so_dept_fnb: 'F&B', so_dept_golf: 'Golf', so_dept_acct: 'Accounting', so_dept_merit: 'Merit Tour',
+      so_dept_front: 'Front · Rooms', so_dept_fnb: 'F&B', so_dept_golf: 'Golf', so_dept_acct: 'Accounting', so_dept_merit: 'Merit Tour', so_dept_lgc: 'LGC',
       so_authOut: 'Signed out in another tab — this screen cannot save. Reload and sign in', so_authSwap: 'Another tab signed in with a different account — reload before you continue', so_reload: 'Reload',
       so_connPillT: 'Click: show connection info (read only)', so_toTop: 'Back to top', so_toastClose: 'Close',
       lb_loadFail: 'Could not load', lb_retry: 'Reload', lb_notDeleted: 'Not deleted (no permission, or it was already deleted)',
@@ -1474,7 +1474,8 @@
     ['fnb',   '식음'],
     ['golf',  '골프'],
     ['acct',  '회계'],
-    ['merit', '메리트투어']
+    ['merit', '메리트투어'],
+    ['lgc',   'LGC']    /* 구마모토 시내·트라이얼 현지 수배(Min 2026-12-17 「부서에 LGC 추가」) */
   ];
   var _deptMap = {}; SO_DEPTS.forEach(function (d) { _deptMap[d[0]] = d[1]; });
   //  표시 라벨은 화면 언어로(사전 so_dept_*) — 사전에 없는 부서 키는 위 한국어 라벨. 텍스트 자리에 쓰이므로 평문으로 돌려준다.
@@ -2501,6 +2502,27 @@
   global.__so_seenMark = function(scope){ var sb = authClient(); if (!sb) return Promise.resolve(null); return sb.rpc('seen_mark', { p_scope: scope }).then(function(r){ return r.error ? null : r.data; }, function(){ return null; }); };
   global.__so_whoHTML = function(r){ if (!r) return ''; return '<span class="so-who">' + (r.fresh ? '<i class="so-dot" title="' + escU(t('so_auditFresh')) + '"></i>' : '') + escU(r.by_name || '?') + ' · ' + escU(global.__so_ts(r.changed_at, 'short')) + '</span>'; };
   global.__so_auditTblLabel = soAuditTbl;
+  //  ── 줄마다 「마지막으로 고친 사람 · 시각」(메모·비고 칸 아래) ──
+  //   화면은 그 칸 옆에 <span data-who="표|줄번호"></span> 만 두고, 그린 뒤 __so_whoFill(뿌리 요소) 를 부른다.
+  //   audit_last(SQL 231)로 줄마다 가장 최근 변경을 읽어 「● 이름 · 시각」을 채운다(점 = 내가 이 화면을 마지막으로 본 뒤 남이 고친 것).
+  //   범위 = 파일#items — 채운 뒤 잠시 뒤 본 것으로 기록하므로 점은 이번에 보는 동안만 남는다. 기록이 없는 줄은 빈 채로 둔다.
+  //   저장 직후에는 __so_whoRefresh('표','줄번호') 로 그 줄만 다시 읽는다. 함수가 아직 없으면 아무것도 채우지 않는다.
+  var WHO = { cache: {}, pend: {}, timer: null, off: false, marked: false, roots: [] };
+  function whoScope(){ return ((location.pathname.split('/').pop() || '').toLowerCase() || 'home') + '#items'; }
+  function whoPaint(root){ var ns = (root || document).querySelectorAll('[data-who]'); Array.prototype.forEach.call(ns, function(el){ var r = WHO.cache[el.getAttribute('data-who')]; var h = r ? global.__so_whoHTML(r) : ''; if (el._whoH !== h) { el.innerHTML = h; el._whoH = h; } }); }
+  function whoFlush(){ WHO.timer = null; var sb = authClient(); if (!sb || WHO.off) return; var by = WHO.pend; WHO.pend = {}; var roots = WHO.roots; WHO.roots = [];
+    var jobs = Object.keys(by).map(function(tb){ var pks = Object.keys(by[tb]); if (!pks.length) return null;
+      return sb.rpc('audit_last', { p_table: tb, p_pks: pks, p_scope: whoScope() }).then(function(r){
+        if (r.error) { if (/audit_last|schema cache|PGRST202|does not exist/i.test(String(r.error.message || '') + String(r.error.code || ''))) WHO.off = true; return; }
+        pks.forEach(function(k){ if (!(tb + '|' + k in WHO.cache)) WHO.cache[tb + '|' + k] = null; });
+        (r.data || []).forEach(function(x){ WHO.cache[tb + '|' + x.row_pk] = x; }); }, function(){}); }).filter(Boolean);
+    Promise.all(jobs).then(function(){ roots.forEach(function(rt){ if (!rt || rt === document || document.contains(rt)) whoPaint(rt); }); whoPaint(document);
+      if (!WHO.marked && !WHO.off) { WHO.marked = true; setTimeout(function(){ sb.rpc('seen_mark', { p_scope: whoScope() }).then(function(){}, function(){}); }, 4000); } }); }
+  global.__so_whoFill = function(root){ if (WHO.off) return; root = root || document; whoPaint(root);
+    var ns = root.querySelectorAll('[data-who]'), need = false;
+    Array.prototype.forEach.call(ns, function(el){ var k = el.getAttribute('data-who') || '', i = k.indexOf('|'); if (i < 1 || k in WHO.cache) return; var tb = k.slice(0, i), pk = k.slice(i + 1); if (!pk) return; (WHO.pend[tb] = WHO.pend[tb] || {})[pk] = 1; need = true; });
+    if (need) { WHO.roots.push(root); if (!WHO.timer) WHO.timer = setTimeout(whoFlush, 60); } };
+  global.__so_whoRefresh = function(table, pk){ if (WHO.off || pk == null) return; delete WHO.cache[table + '|' + pk]; (WHO.pend[table] = WHO.pend[table] || {})[String(pk)] = 1; WHO.roots.push(document); if (!WHO.timer) WHO.timer = setTimeout(whoFlush, 400); };
 
   // ── 페이지 가드 — <body data-so-area="settle"> 선언 시, 권한 없으면 차단 오버레이. ──
   //  kind: login(미로그인) · blocked(차단된 계정) · error(권한 조회 실패 — 다시 시도) · 그 밖 = 권한 없음.
