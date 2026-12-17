@@ -2407,7 +2407,8 @@
       function row(r){
         var nm = escU(soAuditTbl(r.table_name));
         var op = String(r.op || '').replace(/[^A-Z]/g, '');   // 클래스 이름에 들어가므로 영문 대문자만
-        var fields = (r.changed_fields && r.changed_fields.length) ? '<span class="so-audit-fields">'+escU(r.changed_fields.join(', '))+'</span>' : '';
+        var fl = (r.changed_fields || []).filter(function(x){ return x !== 'updated_at' && x !== 'updated_by'; });   /* 저장할 때마다 따라 바뀌는 칸은 빼고 보인다 */
+        var fields = fl.length ? '<span class="so-audit-fields">'+escU(fl.join(', '))+'</span>' : '';
         return '<div class="so-audit-row"><span class="so-audit-op op-'+op+'">'+escU(SO_AUDIT_OP[op] ? t(SO_AUDIT_OP[op]) : (r.op||''))+'</span> <b>'+nm+'</b> <span class="so-audit-pk">'+escU(r.label ? r.label : ('#'+(r.row_pk||'')))+'</span> '+fields+'<span class="so-audit-meta">'+(r.fresh?'<i class="so-dot" title="'+escU(t('so_auditFresh'))+'"></i>':'')+escU(r.by_name||r.changed_by||'?')+' · '+escU(soAuditFmt(r.changed_at))+'</span></div>';
       }
       function load(reset){
