@@ -445,7 +445,7 @@
       me_nameKo: r('韓国語名','かんこくごめい'),
       so_auditH: '🕘 変更履歴 — 誰が·いつ·何を変えたか',
       so_auditLoad: '読み込み中…', so_auditEmpty: '変更履歴はありません。', so_auditMore: 'さらに表示', so_auditFail: '履歴を取得できませんでした: ', so_auditLogin: 'ログイン後に利用できます。',
-      so_auditIns: '登録', so_auditUpd: '修正', so_auditDel: '削除',
+      so_auditIns: '登録', so_auditUpd: '修正', so_auditDel: '削除', so_auditFresh: 'まだ見ていない変更(他の人が直したもの)',
       me_cat: r('区分','くぶん'),
       me_grp: r('大分類','だいぶんるい'),
       me_sub: r('小分類','しょうぶんるい'),
@@ -865,7 +865,7 @@
       me_nameKo: '한국어명',
       so_auditH: '🕘 변경 이력 — 누가·언제·무엇을 바꿨는지',
       so_auditLoad: '불러오는 중…', so_auditEmpty: '변경 이력이 없습니다.', so_auditMore: '더 보기', so_auditFail: '이력을 불러오지 못했습니다: ', so_auditLogin: '로그인 후 이용 가능합니다.',
-      so_auditIns: '등록', so_auditUpd: '수정', so_auditDel: '삭제',
+      so_auditIns: '등록', so_auditUpd: '수정', so_auditDel: '삭제', so_auditFresh: '아직 안 본 수정(다른 사람이 고친 것)',
       me_cat: '정산 구분',
       me_grp: '큰 구분',
       me_sub: '소분류',
@@ -1289,7 +1289,7 @@
       me_nameKo: 'Name (KO)',
       so_auditH: '🕘 Change history — who changed what, when',
       so_auditLoad: 'Loading…', so_auditEmpty: 'No change history.', so_auditMore: 'Show more', so_auditFail: 'Could not load the history: ', so_auditLogin: 'Available after sign-in.',
-      so_auditIns: 'Added', so_auditUpd: 'Edited', so_auditDel: 'Deleted',
+      so_auditIns: 'Added', so_auditUpd: 'Edited', so_auditDel: 'Deleted', so_auditFresh: 'Not seen yet (changed by someone else)',
       me_cat: 'Billing category',
       me_grp: 'Group',
       me_sub: 'Sub',
@@ -2373,15 +2373,24 @@
     ko: { rooms:'방배정', room_inventory:'객실', room_closures:'객실 폐쇄', print_overrides:'태그/제외/묶기',
       dinner_addons:'별도 주문/알레르기', folios:'계산서', charges:'청구', payments:'결제', transactions:'거래',
       dining:'식음', rounds:'라운딩', settle_remarks:'정산 비고', settle_deductions:'정산 차감', announcements:'공지',
-      inv_items:'재고', kitchen_tickets:'주방 티켓', user_access:'권한', member_codes:'회원 코드' },
+      inv_items:'재고', kitchen_tickets:'주방 티켓', user_access:'권한', member_codes:'회원 코드',
+      partner_hotels:'호텔 설정', partner_courses:'골프장 설정', partner_vehicles:'차량 설정', partner_rates:'요금표', partner_settings:'수배 기본값', partner_staff:'담당자 설정', partner_notes:'현장 운영 비고',
+      event_notes:'팀 비고', shizu_team_memo:'시즈노야도 팀 메모', lodge_team_memo:'숙소 팀 메모', dinner_venue:'석식 장소·시간', dinner_skip:'석식 제외', room_notes:'객실 쪽지', cart_bookings:'전기카트',
+      transfer_dispatch:'배차', outings:'외출 일정', signage_texts:'안내 모니터 문구', menu_items:'메뉴', followups:'확인 항목', golf_skips:'라운딩 제외' },
     ja: { rooms:'部屋割り', room_inventory:'客室', room_closures:'客室閉鎖', print_overrides:'タグ/除外/まとめ',
       dinner_addons:'別注/アレルギー', folios:'伝票', charges:'請求', payments:'入金', transactions:'取引',
       dining:'飲食', rounds:'ラウンド', settle_remarks:'精算備考', settle_deductions:'精算控除', announcements:'お知らせ',
-      inv_items:'在庫', kitchen_tickets:'厨房チケット', user_access:'権限', member_codes:'会員コード' },
+      inv_items:'在庫', kitchen_tickets:'厨房チケット', user_access:'権限', member_codes:'会員コード',
+      partner_hotels:'ホテル設定', partner_courses:'ゴルフ場設定', partner_vehicles:'車両設定', partner_rates:'料金表', partner_settings:'手配の基本値', partner_staff:'担当者設定', partner_notes:'現場運営備考',
+      event_notes:'チーム備考', shizu_team_memo:'志津の宿 チームメモ', lodge_team_memo:'宿泊先 チームメモ', dinner_venue:'夕食会場·時間', dinner_skip:'夕食除外', room_notes:'客室メモ', cart_bookings:'電動カート',
+      transfer_dispatch:'配車', outings:'外出予定', signage_texts:'案内モニター文言', menu_items:'メニュー', followups:'確認事項', golf_skips:'ラウンド除外' },
     en: { rooms:'Room assignment', room_inventory:'Rooms', room_closures:'Room closures', print_overrides:'Tags / exclusions / groups',
       dinner_addons:'Extra orders / allergies', folios:'Folios', charges:'Charges', payments:'Payments', transactions:'Transactions',
       dining:'F&B', rounds:'Rounds', settle_remarks:'Settlement remarks', settle_deductions:'Settlement deductions', announcements:'Notices',
-      inv_items:'Inventory', kitchen_tickets:'Kitchen tickets', user_access:'Permissions', member_codes:'Member codes' }
+      inv_items:'Inventory', kitchen_tickets:'Kitchen tickets', user_access:'Permissions', member_codes:'Member codes',
+      partner_hotels:'Hotel settings', partner_courses:'Course settings', partner_vehicles:'Vehicle settings', partner_rates:'Rate card', partner_settings:'Arrangement defaults', partner_staff:'Staff settings', partner_notes:'On-site notes',
+      event_notes:'Team remarks', shizu_team_memo:'Shizu team memo', lodge_team_memo:'Lodging team memo', dinner_venue:'Dinner venue / time', dinner_skip:'Dinner exclusion', room_notes:'Room notes', cart_bookings:'Carts',
+      transfer_dispatch:'Dispatch', outings:'Outings', signage_texts:'Signage text', menu_items:'Menu', followups:'Follow-ups', golf_skips:'Round exclusion' }
   };
   function soAuditTbl(name){ var m = SO_AUDIT_TBL[LANG] || SO_AUDIT_TBL.ja; return m[name] || name; }
   function soAuditFmt(ts){ return global.__so_ts(ts, 'short'); }   // 변경 기록이라 초까지
@@ -2399,13 +2408,19 @@
         var nm = escU(soAuditTbl(r.table_name));
         var op = String(r.op || '').replace(/[^A-Z]/g, '');   // 클래스 이름에 들어가므로 영문 대문자만
         var fields = (r.changed_fields && r.changed_fields.length) ? '<span class="so-audit-fields">'+escU(r.changed_fields.join(', '))+'</span>' : '';
-        return '<div class="so-audit-row"><span class="so-audit-op op-'+op+'">'+escU(SO_AUDIT_OP[op] ? t(SO_AUDIT_OP[op]) : (r.op||''))+'</span> <b>'+nm+'</b> <span class="so-audit-pk">#'+escU(r.row_pk||'')+'</span> '+fields+'<span class="so-audit-meta">'+escU(r.changed_by||'?')+' · '+escU(soAuditFmt(r.changed_at))+'</span></div>';
+        return '<div class="so-audit-row"><span class="so-audit-op op-'+op+'">'+escU(SO_AUDIT_OP[op] ? t(SO_AUDIT_OP[op]) : (r.op||''))+'</span> <b>'+nm+'</b> <span class="so-audit-pk">'+escU(r.label ? r.label : ('#'+(r.row_pk||'')))+'</span> '+fields+'<span class="so-audit-meta">'+(r.fresh?'<i class="so-dot" title="'+escU(t('so_auditFresh'))+'"></i>':'')+escU(r.by_name||r.changed_by||'?')+' · '+escU(soAuditFmt(r.changed_at))+'</span></div>';
       }
       function load(reset){
         var sb = supa || authClient();
         if(!sb){ body.innerHTML='<div class="so-audit-empty">'+escU(t('so_auditLogin'))+'</div>'; d._loaded=false; return; }
         if(reset){ offset=0; body.innerHTML='<div class="so-audit-empty">'+escU(t('so_auditLoad'))+'</div>'; }
-        sb.rpc('audit_feed',{ p_table: tables, p_row_pk: pk, p_limit: 40, p_offset: offset }).then(function(res){
+        var scope = d.getAttribute('data-audit-scope') || null;
+        //  audit_feed_named(SQL 230) = 이름·어느 줄·내가 안 본 수정 표시. 함수가 아직 없으면 예전 함수로 읽는다.
+        (d._noNamed ? Promise.resolve({ error: { message: 'audit_feed_named' } }) : sb.rpc('audit_feed_named',{ p_table: tables, p_row_pk: pk, p_limit: 40, p_offset: offset, p_scope: scope })).then(function(res){
+          if(res.error && /audit_feed_named|schema cache|PGRST202|does not exist/i.test(String(res.error.message||'')+String(res.error.code||''))){ d._noNamed = true; return sb.rpc('audit_feed',{ p_table: tables, p_row_pk: pk, p_limit: 40, p_offset: offset }); }
+          return res;
+        }).then(function(res){
+          if(!res.error && scope && offset===0 && !d._noNamed){ sb.rpc('seen_mark',{ p_scope: scope }).then(function(){ var dt=d.querySelector('summary .so-dot'); if(dt) dt.remove(); }, function(){}); }   /* 펼쳐 본 순간 = 내 계정에서 본 것 */
           if(res.error){ body.innerHTML='<div class="so-audit-empty">'+escU(t('so_auditFail')+(res.error.message||''))+'</div>'; d._loaded=false; return; }   // 다시 열면 재시도
           var rows = res.data || [];
           if(reset) body.innerHTML='';
@@ -2422,34 +2437,47 @@
   }
   global.__so_bindAudit = bindAudit;
 
-  // 영역(또는 파일명)별 감사 대상 테이블 — 자동 변경이력 패널
-  var SO_AREA_AUDIT = {
-    room:   'rooms,room_inventory,room_closures,print_overrides,inv_items',
-    print:  'print_overrides,dinner_addons',
-    settle: 'folios,charges,payments,transactions,dining,rounds,settle_remarks,settle_deductions',
-    pos:    'charges,payments,folios,kitchen_tickets',
-    kitchen:'kitchen_tickets,inv_items',
-    front:  'rooms,print_overrides,folios,payments',
-    admin:  'user_access,member_codes,announcements'
+  // 화면(파일)별 변경 이력 대상 표 — 그 화면에서 직원이 직접 고치는 것(Min 2026-12-17 「누가 어디 수정했는지 · 모든 곳에 동일하게」).
+  //  예전에는 body 의 영역 이름으로 골랐는데 영역 이름이 바뀌어 권한 관리·검수 화면에만 붙고 있었다 → 파일 이름으로 고른다.
+  //  room.html 은 전용 「방배정 변경 이력」이 있어 뺀다. 자동으로 채워지는 표·엑셀 등록 표는 넣지 않는다(SQL 230 머리말).
+  var SO_PAGE_AUDIT = {
+    'partner_ops.html': 'partner_hotels,partner_courses,partner_vehicles,partner_rates,partner_settings,partner_staff,partner_notes',
+    'frontdesk.html': 'event_notes,followups,folios,payments', 'housekeeping.html': 'room_notes,room_closures',
+    'shizu.html': 'shizu_team_memo,lodge_team_memo,room_closures', 'dinner.html': 'dinner_venue,dinner_skip,dinner_addons,print_overrides',
+    'dispatch.html': 'event_notes,print_overrides', 'nametag.html': 'print_overrides', 'aircover.html': 'print_overrides',
+    'menu.html': 'menu_items', 'inventory.html': 'inv_items', 'kitchen.html': 'kitchen_tickets', 'pos.html': 'charges,payments,folios',
+    'course.html': 'golf_skips', 'cart.html': 'cart_bookings', 'transfer.html': 'transfer_dispatch', 'outings.html': 'outings',
+    'settle.html': 'folios,charges,payments,transactions,dining,rounds', 'settle_merit.html': 'settle_remarks,settle_deductions',
+    'board.html': 'announcements,signage_texts', 'groupcodes.html': 'member_codes', 'admin.html': 'user_access'
   };
-  var SO_PATH_AUDIT = { 'board.html':'announcements', 'groupcodes.html':'member_codes', 'inventory.html':'inv_items' };
-  // 페이지에 변경 이력 패널 자동 주입(카드별 코드 수정 불필요). menu/notes/step1은 전용 이력 보유 → 제외.
+  //  빨간 점(내가 안 본 남의 수정)을 세는 표 — 판매·결제처럼 하루 종일 쌓이는 표는 세지 않는다(점이 꺼질 날이 없다).
+  var SO_DOT_SKIP = { charges:1, payments:1, folios:1, transactions:1, kitchen_tickets:1, dining:1, rounds:1 };
+  function soDotTables(file){ return String(SO_PAGE_AUDIT[file] || '').split(',').filter(function(x){ return x && !SO_DOT_SKIP[x]; }).join(','); }
+  global.__so_dotGroups = function(){ var o = {}; Object.keys(SO_PAGE_AUDIT).forEach(function(f){ var v = soDotTables(f); if (v) o[f] = v; }); return o; };
+  function soDot(){ var i = document.createElement('i'); i.className = 'so-dot'; i.title = t('so_auditFresh'); return i; }
+  global.__so_dotEl = soDot;
+  // 페이지에 변경 이력 패널 자동 주입(카드별 코드 수정 불필요).
   function mountAudit() {
     if (!document.body) return;
     if (document.querySelector('details.so-audit[data-audit-auto]')) return;
-    var area = document.body.getAttribute('data-so-area') || '';
     var file = (location.pathname.split('/').pop() || '').toLowerCase();
-    if (file === 'room.html') return;   // room은 전용 '방배정 변경 이력'(change_log) 보유 → 범용 패널 중복 제외
-    var tables = SO_AREA_AUDIT[area] || SO_PATH_AUDIT[file];
+    var tables = SO_PAGE_AUDIT[file];
     if (!tables) return;
-    var host = document.querySelector('.wrap') || document.getElementById('content') || document.body;
+    var host = document.querySelector('.wrap') || document.getElementById('content') || document.querySelector('main') || document.body;
     var det = document.createElement('details');
     det.className = 'so-audit';
     det.setAttribute('data-audit-tables', tables);
+    det.setAttribute('data-audit-scope', file);
     det.setAttribute('data-audit-auto', '1');
-    det.innerHTML = '<summary data-i18n="so_auditH">' + t('so_auditH') + '</summary><div class="so-audit-body"></div>';
+    det.innerHTML = '<summary><span data-i18n="so_auditH">' + t('so_auditH') + '</span></summary><div class="so-audit-body"></div>';
     host.appendChild(det);
     bindAudit(null);
+    //  접힌 제목에 빨간 점 — 내가 아직 안 본 남의 수정이 있을 때. 펼치면 사라진다(내 계정에서만).
+    var dots = soDotTables(file), tries = 0;
+    (function ask(){ var sb = authClient(); if (!sb) { if (++tries < 8) setTimeout(ask, 1500); return; }
+      var g = {}; g[file] = dots; if (!dots) return;
+      sb.rpc('audit_unseen', { p_groups: g }).then(function(r){ if (r.error || !r.data || !(Number(r.data[file]) > 0) || det.open) return; var sm = det.querySelector('summary'); if (sm && !sm.querySelector('.so-dot')) sm.appendChild(soDot()); }, function(){});
+    })();
   }
   global.__so_mountAudit = mountAudit;
 
