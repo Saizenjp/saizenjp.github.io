@@ -246,7 +246,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.7">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.8">
 </head>
 <body data-so-area="shizu_sheet">
 <div class="topbar so-bar">
@@ -286,7 +286,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=120"></script>
-<script src="../assets/saizen-ops.js?v=53.7"></script>
+<script src="../assets/saizen-ops.js?v=53.8"></script>
 <script>
 const $=s=>document.querySelector(s);
 // ── 숙소(Min 2026-12-15 「간지호텔에도 담당자 · 방배정까지」) — 이 화면 하나를 두 숙소가 쓴다. shizu.html = 시즈노야도 · shizu.html?lodge=ganji = 간지호텔.
@@ -436,6 +436,7 @@ function nightsOf(g){ const a=parseISO(g.ci), b=parseISO(g.co); if(!a)return [];
 //  배정·해제·팀 메모 — 시즈는 종전 함수·표 그대로, 간지호텔은 숙소를 인자로 받는 함수(SQL 226)와 숙소별 메모 표.
 const lgPlace=rows=>LODGE==='ganji'?supa.rpc('lodge_place',{p_fac:FACILITY,p_rows:rows}):supa.rpc('shizu_place',{p_rows:rows});
 const lgUnassign=ids=>LODGE==='ganji'?supa.rpc('lodge_unassign',{p_fac:FACILITY,p_member_ids:ids}):supa.rpc('shizu_unassign',{p_member_ids:ids});
+const TM_TABLE=LODGE==='ganji'?'lodge_team_memo':'shizu_team_memo';   /* 마지막 수정자 표시(풍선말·점)용 표 이름 */
 const tmSel=seqs=>LODGE==='ganji'?supa.from('lodge_team_memo').select('event_seq,note,ref_note').eq('facility',FACILITY).in('event_seq',seqs):supa.from('shizu_team_memo').select('event_seq,note,ref_note').in('event_seq',seqs);
 const tmUp=(seq,patch)=>{ const row=Object.assign({event_seq:seq,updated_by:curUser(),updated_at:new Date().toISOString()},patch); return LODGE==='ganji'?supa.from('lodge_team_memo').upsert(Object.assign({facility:FACILITY},row),{onConflict:'facility,event_seq'}):supa.from('shizu_team_memo').upsert(row,{onConflict:'event_seq'}); };
 function nightsBetween(dep,arr){ return nightsOf({ci:dep,co:arr}); }   // 입~출(체크아웃 전날까지)
@@ -1169,7 +1170,7 @@ async function saveTeamMemo(seq, text){
   TMEMO[seq]=val; shzSyncTeamCells('saveTeamMemo',seq,val);
   if(!supa) return;
   try{
-    const {error}=await tmUp(seq,{note:val}); if(error) TMEMO[seq]=prev;   // 저장 실패 → 다음 blur 에서 다시 저장되게 되돌림
+    const {error}=await tmUp(seq,{note:val}); if(error) TMEMO[seq]=prev; else if(window.__so_whoRefresh) __so_whoRefresh(TM_TABLE, seq);   // 저장 실패 → 다음 blur 에서 다시 저장되게 되돌림
     if(error)throw error;
   }catch(e){ toast(tx('tmemoFail')+(e.message||e),'warn'); }
 }
@@ -1182,7 +1183,7 @@ async function saveTeamRef(seq, text){
   TREF[seq]=val; shzSyncTeamCells('saveTeamRef',seq,val);
   if(!supa) return;
   try{
-    const {error}=await tmUp(seq,{ref_note:val}); if(error) TREF[seq]=prev;   // 저장 실패 → 다음 blur 에서 다시 저장되게 되돌림
+    const {error}=await tmUp(seq,{ref_note:val}); if(error) TREF[seq]=prev; else if(window.__so_whoRefresh) __so_whoRefresh(TM_TABLE, seq);   // 저장 실패 → 다음 blur 에서 다시 저장되게 되돌림
     if(error)throw error;
   }catch(e){ toast(tx('tmemoFail')+(e.message||e),'warn'); }
 }
@@ -1437,12 +1438,13 @@ function renderPreview(){
       <tr><td class="shz-pv-lb">大人</td>${cells.map(c=>`<td>${c.mf}</td>`).join('')}<td class="shz-pv-k">大 ${zen(tot)} 名</td></tr>
       <tr><td class="shz-pv-lb">合計人数</td>${cells.map(c=>`<td>${c.cnt}</td>`).join('')}<td class="shz-pv-k">計 ${zen(tot)} 名</td></tr>
       <tr><td class="shz-pv-lb">連泊</td>${cells.map(c=>`<td>${c.stay}</td>`).join('')}<td class="shz-pv-k">男${zen(tm)} 女${zen(tf)}</td></tr>
-      <tr><td class="shz-pv-lb">現地メモ</td>${cells.map(c=>{const ed=c.seq!=null&&!_tmemoFail; return `<td class="shz-pv-tmemo"${ed?` contenteditable="true" spellcheck="false" data-seq="${c.seq}" onblur="saveTeamMemo(${c.seq},this.textContent)"`:''}>${esc(c.memo||'')}</td>`;}).join('')}<td class="shz-pv-k"></td></tr>
-      <tr><td class="shz-pv-lb">参考事項</td>${SHZ_ROOMS.map((room,ri)=>{const c=cells[ri]; const ed=c.seq!=null&&!_tmemoFail; return `<td class="shz-pv-tmemo"${ed?` contenteditable="true" spellcheck="false" data-seq="${c.seq}" onblur="saveTeamRef(${c.seq},this.textContent)"`:''}>${esc(c.ref||'')}</td>`;}).join('')}<td class="shz-pv-k"></td></tr>
+      <tr><td class="shz-pv-lb">現地メモ</td>${cells.map(c=>{const ed=c.seq!=null&&!_tmemoFail; return `<td class="shz-pv-tmemo"${ed?` contenteditable="true" spellcheck="false" data-seq="${c.seq}" data-who="${TM_TABLE}|${c.seq}" data-who-attr="1" onblur="saveTeamMemo(${c.seq},this.textContent)"`:''}>${esc(c.memo||'')}</td>`;}).join('')}<td class="shz-pv-k"></td></tr>
+      <tr><td class="shz-pv-lb">参考事項</td>${SHZ_ROOMS.map((room,ri)=>{const c=cells[ri]; const ed=c.seq!=null&&!_tmemoFail; return `<td class="shz-pv-tmemo"${ed?` contenteditable="true" spellcheck="false" data-seq="${c.seq}" data-who="${TM_TABLE}|${c.seq}" data-who-attr="1" onblur="saveTeamRef(${c.seq},this.textContent)"`:''}>${esc(c.ref||'')}</td>`;}).join('')}<td class="shz-pv-k"></td></tr>
       ${(()=>{ const un=UNBYDATE[date]||0; return un?`<tr class="shz-pv-unrow"><td class="shz-pv-lb">未配置</td><td colspan="${SHZ_ROOMS.length+1}" class="shz-pv-un">⚠ ${tx('unassignedN')(un)}</td></tr>`:''; })()}
     </table>`;
   });
   wrap.innerHTML=html;
+  if(window.__so_whoFill) __so_whoFill(wrap);   /* 팀 메모 칸: 마지막으로 고친 사람·시각(풍선말) · 안 본 남의 수정은 모서리 점 */
 }
 
 // ── 印刷(별창 A4 가로 · 4일/페이지 · 큰 글씨/진하게 — 담당자 가독성 우선, Min 2026-07) ──
@@ -1450,7 +1452,7 @@ function renderPreview(){
 function printChart(){
   const ax=axis(); if(!ax.length){ toast(tx('noOut'),'err'); return; }
   // 인쇄 미리보기 팝업 = 읽기전용(화면 편집칸 contenteditable·입력 비활성화). 실제 편집은 본 화면에서만.
-  const inner=$('#preview').innerHTML.replace(/contenteditable="true"/g,'contenteditable="false"');
+  const inner=$('#preview').innerHTML.replace(/contenteditable="true"/g,'contenteditable="false"').replace(/ title="[^"]*"(?= onblur)/g,'');
   const css=`<style>${window.__SO_JP_FONT||''}
     @page{size:A4 landscape;margin:7mm}
     *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}

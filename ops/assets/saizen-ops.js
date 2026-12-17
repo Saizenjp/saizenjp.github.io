@@ -2511,7 +2511,10 @@
   //   저장 직후에는 __so_whoRefresh('표','줄번호') 로 그 줄만 다시 읽는다. 함수가 아직 없으면 아무것도 채우지 않는다.
   var WHO = { cache: {}, pend: {}, timer: null, off: false, marked: false, roots: [] };
   function whoScope(){ return ((location.pathname.split('/').pop() || '').toLowerCase() || 'home') + '#items'; }
-  function whoPaint(root){ var ns = (root || document).querySelectorAll('[data-who]'); Array.prototype.forEach.call(ns, function(el){ var r = WHO.cache[el.getAttribute('data-who')]; var h = r ? global.__so_whoHTML(r) : ''; if (el._whoH !== h) { el.innerHTML = h; el._whoH = h; } }); }
+  function whoPaint(root){ var ns = (root || document).querySelectorAll('[data-who]'); Array.prototype.forEach.call(ns, function(el){ var r = WHO.cache[el.getAttribute('data-who')];
+      if (el.hasAttribute('data-who-attr')) {   /* 글을 바로 고치는 칸 — 안에 글자를 넣으면 본문으로 저장되므로 풍선말과 점(모서리)만 */
+        if (r) el.title = (r.by_name || '?') + ' · ' + global.__so_ts(r.changed_at, 'short'); else el.removeAttribute('title'); el.classList.toggle('so-who-fresh', !!(r && r.fresh)); el.classList.toggle('so-who-has', !!r); return; }
+      var h = r ? global.__so_whoHTML(r) : ''; if (el._whoH !== h) { el.innerHTML = h; el._whoH = h; } }); }
   function whoFlush(){ WHO.timer = null; var sb = authClient(); if (!sb || WHO.off) return; var by = WHO.pend; WHO.pend = {}; var roots = WHO.roots; WHO.roots = [];
     var jobs = Object.keys(by).map(function(tb){ var pks = Object.keys(by[tb]); if (!pks.length) return null;
       return sb.rpc('audit_last', { p_table: tb, p_pks: pks, p_scope: whoScope() }).then(function(r){
