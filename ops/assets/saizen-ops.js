@@ -64,7 +64,7 @@
       sp_doneH: 'パスワードを設定しました', sp_doneP: 'これからはメールアドレスとパスワードでログインしてください。', sp_toLogin: 'ログイン画面へ',
       ie_hExpired: 'リンクの有効期限が切れています', ie_hInvalid: 'リンクが無効です',
       ie_p: 'メールのリンクは<b>1回だけ</b>使え、時間が過ぎると無効になります。<br>パスワード再設定のリンクだった場合は、ログイン画面の<b>「パスワードをお忘れですか？」</b>からメールをもう一度受け取ってください。<br>初めて受け取った招待リンクだった場合は、管理者に<b>再招待</b>を依頼してください。',
-      so_dept_front: 'フロント・客室', so_dept_fnb: '飲食', so_dept_golf: 'ゴルフ', so_dept_acct: '会計', so_dept_merit: 'メリットツアー', so_dept_lgc: 'LGC',
+      so_dept_front: 'フロント・客室', so_dept_fnb: '飲食', so_dept_golf: 'ゴルフ', so_dept_acct: '会計', so_dept_merit: 'メリットツアー', so_dept_lgc: 'LGC', so_dept_shizu: '志津の宿', so_dept_ganji: 'ガンジーホテル',
       so_authOut: '別のタブでログアウトしました — この画面の保存はできません。再読み込みしてログインしてください', so_authSwap: '別のタブでログインが別のアカウントに変わりました — 再読み込みしてから作業してください', so_reload: '再読み込み',
       so_connPillT: 'クリック: 接続情報を表示(読み取り専用)', so_toTop: 'ページの先頭へ', so_toastClose: '閉じる',
       lb_loadFail: '読み込めませんでした', lb_retry: '再読み込み', lb_notDeleted: '削除されませんでした(権限がないか、すでに削除されています)',
@@ -489,7 +489,7 @@
       sp_doneH: '비밀번호 설정 완료', sp_doneP: '이제 이메일과 비밀번호로 로그인하세요.', sp_toLogin: '로그인 화면으로',
       ie_hExpired: '링크가 만료되었습니다', ie_hInvalid: '링크가 유효하지 않습니다',
       ie_p: '메일의 링크는 <b>한 번만</b> 쓸 수 있고 시간이 지나면 만료됩니다.<br>비밀번호 재설정 링크였다면 로그인 화면의 <b>「비밀번호를 잊으셨나요?」</b>에서 메일을 다시 받으세요.<br>처음 받은 초대 링크였다면 관리자에게 <b>재초대</b>를 요청하세요.',
-      so_dept_front: '프론트·객실', so_dept_fnb: '식음', so_dept_golf: '골프', so_dept_acct: '회계', so_dept_merit: '메리트투어', so_dept_lgc: 'LGC',
+      so_dept_front: '프론트·객실', so_dept_fnb: '식음', so_dept_golf: '골프', so_dept_acct: '회계', so_dept_merit: '메리트투어', so_dept_lgc: 'LGC', so_dept_shizu: '시즈노야도', so_dept_ganji: '간지호텔',
       so_authOut: '다른 탭에서 로그아웃했습니다 — 이 화면은 저장되지 않습니다. 새로 고침 뒤 로그인하세요', so_authSwap: '다른 탭에서 로그인이 다른 계정으로 바뀌었습니다 — 새로 고침 뒤 작업하세요', so_reload: '새로 고침',
       so_connPillT: '클릭: 연결 정보 보기(읽기전용)', so_toTop: '맨 위로', so_toastClose: '닫기',
       lb_loadFail: '불러오지 못했습니다', lb_retry: '다시 불러오기', lb_notDeleted: '삭제되지 않았습니다(권한이 없거나 이미 삭제되었습니다)',
@@ -910,7 +910,7 @@
       sp_doneH: 'Password set', sp_doneP: 'You can now log in with your email and password.', sp_toLogin: 'Go to login',
       ie_hExpired: 'This link has expired', ie_hInvalid: 'This link is not valid',
       ie_p: 'Email links work <b>only once</b> and expire after a while.<br>If this was a password-reset link, request a new email from <b>“Forgot your password?”</b> on the login screen.<br>If it was your first invitation link, ask the admin to <b>invite you again</b>.',
-      so_dept_front: 'Front · Rooms', so_dept_fnb: 'F&B', so_dept_golf: 'Golf', so_dept_acct: 'Accounting', so_dept_merit: 'Merit Tour', so_dept_lgc: 'LGC',
+      so_dept_front: 'Front · Rooms', so_dept_fnb: 'F&B', so_dept_golf: 'Golf', so_dept_acct: 'Accounting', so_dept_merit: 'Merit Tour', so_dept_lgc: 'LGC', so_dept_shizu: 'Shizunoyado', so_dept_ganji: 'Guernsey Hotel',
       so_authOut: 'Signed out in another tab — this screen cannot save. Reload and sign in', so_authSwap: 'Another tab signed in with a different account — reload before you continue', so_reload: 'Reload',
       so_connPillT: 'Click: show connection info (read only)', so_toTop: 'Back to top', so_toastClose: 'Close',
       lb_loadFail: 'Could not load', lb_retry: 'Reload', lb_notDeleted: 'Not deleted (no permission, or it was already deleted)',
@@ -1475,7 +1475,9 @@
     ['golf',  '골프'],
     ['acct',  '회계'],
     ['merit', '메리트투어'],
-    ['lgc',   'LGC']    /* 구마모토 시내·트라이얼 현지 수배(Min 2026-12-17 「부서에 LGC 추가」) */
+    ['lgc',   'LGC'],
+    ['shizu', '시즈노야도'],
+    ['ganji', '간지호텔']    /* LGC = 구마모토 시내·트라이얼 현지 수배 · 시즈노야도·간지호텔 = 숙소 담당(Min 2026-12-17) — 구마모토 시내·트라이얼 현지 수배(Min 2026-12-17 「부서에 LGC 추가」) */
   ];
   var _deptMap = {}; SO_DEPTS.forEach(function (d) { _deptMap[d[0]] = d[1]; });
   //  표시 라벨은 화면 언어로(사전 so_dept_*) — 사전에 없는 부서 키는 위 한국어 라벨. 텍스트 자리에 쓰이므로 평문으로 돌려준다.
