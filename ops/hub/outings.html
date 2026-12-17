@@ -109,7 +109,7 @@
   .golfnote{font-size:12px;color:var(--text2);background:var(--accentSoft);border-left:4px solid var(--accent);border-radius:8px;padding:8px 12px;margin-bottom:10px;word-break:keep-all}
   .rsum{font-size:12.5px;color:var(--text2);font-weight:700;margin-bottom:8px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.6">
 </head>
 <body data-so-area="frontdesk">
 <div class="topbar so-bar">
@@ -182,7 +182,7 @@
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="../assets/saizen-ops.js?v=53.5"></script>
+<script src="../assets/saizen-ops.js?v=53.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -299,8 +299,8 @@ function render(){
       ${(o.note_ko||o.note_ja)?`<div class="note">${esc(o.note_ko||'')}${(o.note_ko&&o.note_ja)?' / ':''}${esc(o.note_ja||'')}</div>`:''}
       <div class="acts"><div class="st">${['open','closed','cancelled'].map(st=>`<button type="button" data-st="${st}" class="${o.status===st?'on':''}">${esc(tx('st_'+st))}</button>`).join('')}</div>
         <button type="button" class="btn xs ghost b-edit">${esc(tx('edit'))}</button><button type="button" class="btn xs ghost b-print">${esc(tx('print'))}</button><button type="button" class="btn xs ghost b-del">${esc(tx('del'))}</button>
-        <span class="hint">${o.updated_at?esc(tx('updBy',fmtDT(o.updated_at),o.created_by||'')):''}</span></div>
-    </div>`; }).join(''):`<div class="empty">${esc(tx('none'))}</div>`;
+        <span class="hint">${o.updated_at?esc(tx('updBy',fmtDT(o.updated_at),o.created_by||'')):''}</span><span class="so-whoat" data-who="outings|${o.id}"></span></div>
+    </div>`; }).join(''):`<div class="empty">${esc(tx('none'))}</div>`; if(window.__so_whoFill) __so_whoFill($('#olist'));
   renderSign(sel);
 }
 function renderSign(sel){
@@ -347,16 +347,16 @@ async function saveEdit(){
   try{
     if(EDIT&&EDIT.id){ const {error}=await supa.from('outings').update(row).eq('id',EDIT.id); if(error) throw error;
       const diff={}; Object.keys(row).forEach(k=>{ if(String(EDIT[k]==null?'':EDIT[k])!==String(row[k]==null?'':row[k])) diff[k]={from:EDIT[k],to:row[k]}; });
-      logChange(EDIT.id,'update',row.title_ko||row.title_ja,diff); }
+      logChange(EDIT.id,'update',row.title_ko||row.title_ja,diff); if(window.__so_whoRefresh) __so_whoRefresh('outings', EDIT.id); }
     else { const {data,error}=await supa.from('outings').insert({...row,status:'open',created_by:who()}).select('id').single(); if(error) throw error;
-      logChange(data&&data.id,'insert',row.title_ko||row.title_ja,{date:row.outing_date}); SEL=data?data.id:SEL; }
+      logChange(data&&data.id,'insert',row.title_ko||row.title_ja,{date:row.outing_date}); SEL=data?data.id:SEL; if(data&&window.__so_whoRefresh) __so_whoRefresh('outings', data.id); }
     $('#edit').hidden=true; EDIT=null; toast(tx('saved'),'ok');
     if(row.outing_date!==D){ D=row.outing_date; $('#d').value=D; STAY_D=''; }
     await load();
   }catch(e){ toast(tx('fail')+': '+(e&&e.message||e),'err'); }
   btn.disabled=false;
 }
-async function setStatus(o,st){ if(o.status===st) return; try{ const {error}=await supa.from('outings').update({status:st}).eq('id',o.id); if(error) throw error; logChange(o.id,'status',titleOf(o),{status:{from:o.status,to:st}}); o.status=st; render(); toast(tx('saved'),'ok'); }catch(e){ toast(tx('fail')+': '+(e&&e.message||e),'err'); } }
+async function setStatus(o,st){ if(o.status===st) return; try{ const {error}=await supa.from('outings').update({status:st}).eq('id',o.id); if(error) throw error; logChange(o.id,'status',titleOf(o),{status:{from:o.status,to:st}}); o.status=st; if(window.__so_whoRefresh) __so_whoRefresh('outings', o.id); render(); toast(tx('saved'),'ok'); }catch(e){ toast(tx('fail')+': '+(e&&e.message||e),'err'); } }
 async function delOuting(o){ const n=SIGN.filter(s=>s.outing_id===o.id).length; if(!confirm(tx('delConfirm',titleOf(o)+(n?' · '+n:'')))) return;
   try{ const {error}=await supa.from('outings').delete().eq('id',o.id); if(error) throw error; logChange(o.id,'delete',titleOf(o),{signups:n}); if(SEL===o.id) SEL=null; toast(tx('deleted'),'ok'); await load(); }catch(e){ toast(tx('fail')+': '+(e&&e.message||e),'err'); } }
 

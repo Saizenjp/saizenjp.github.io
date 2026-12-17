@@ -73,7 +73,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.6">
 </head>
 <body data-so-area="board">
 <div class="topbar so-bar">
@@ -149,7 +149,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=120"></script>
-<script src="../assets/saizen-ops.js?v=53.5"></script>
+<script src="../assets/saizen-ops.js?v=53.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -506,14 +506,18 @@ function renderTexts(keep){
   box.innerHTML=TEXT_KEYS.map(([k,lbl])=>{ const s=TEXTS[k]||{ko:'',ja:''}; const v={ko:((k+'|ko') in draft)?draft[k+'|ko']:s.ko, ja:((k+'|ja') in draft)?draft[k+'|ja']:s.ja};
     const f=(l,val)=> MULTI_KEYS.has(k) ? `<textarea class="inp" data-tk="${k}" data-tl="${l}" placeholder="${esc(tx(l==='ko'?'txKo':'txJa'))}" rows="${k==='bath'?4:6}" maxlength="${k==='bath'?400:700}" style="resize:vertical">${esc(val)}</textarea>`
                                  : `<input class="inp" data-tk="${k}" data-tl="${l}" placeholder="${esc(tx(l==='ko'?'txKo':'txJa'))}" value="${esc(val)}" maxlength="${k==='avail_qr'?300:80}">`;
-    return `<div class="tx-row" style="display:grid;grid-template-columns:5em 1fr 1fr;gap:8px;align-items:start"><b style="font-size:13px;padding-top:6px">${esc(tx(lbl))}</b>${f('ko',v.ko)}${f('ja',v.ja)}</div>`; }).join('');
+    return `<div class="tx-row" style="display:grid;grid-template-columns:5em 1fr 1fr;gap:8px;align-items:start"><b style="font-size:13px;padding-top:6px">${esc(tx(lbl))}</b>${f('ko',v.ko)}${f('ja',v.ja)}<span class="so-whoat" data-who="signage_texts|${k}" style="grid-column:2/-1;margin-top:-8px"></span></div>`; }).join('');
+  if(window.__so_whoFill) __so_whoFill(box);
 }
 async function saveTexts(){
   if(!supa||!TEXTS) return;
-  const rows=TEXT_KEYS.map(([k])=>({ key:k, ko:($(`[data-tk="${k}"][data-tl="ko"]`)||{}).value||'', ja:($(`[data-tk="${k}"][data-tl="ja"]`)||{}).value||'', updated_by:authorName(), updated_at:new Date().toISOString() }));
+  const rows=TEXT_KEYS.map(([k])=>({ key:k, ko:($(`[data-tk="${k}"][data-tl="ko"]`)||{}).value||'', ja:($(`[data-tk="${k}"][data-tl="ja"]`)||{}).value||'', updated_by:authorName(), updated_at:new Date().toISOString() }))
+    .filter(r=>{ const o=TEXTS[r.key]||{ko:'',ja:''}; return r.ko!==(o.ko||'')||r.ja!==(o.ja||''); });   /* 실제로 바뀐 문구만 저장한다 — 안 고친 문구까지 「방금 고친 사람」으로 남지 않게 */
+  if(!rows.length){ toast(tx('txSaved'),'ok'); return; }
   const {error}=await supa.from('signage_texts').upsert(rows,{onConflict:'key'});
   if(error){ toast(tx('txFail')+': '+error.message,'err'); return; }
   rows.forEach(r=>{ TEXTS[r.key]={ko:r.ko,ja:r.ja}; }); toast(tx('txSaved'),'ok');
+  if(window.__so_whoRefresh) rows.forEach(r=>__so_whoRefresh('signage_texts', r.key));
 }
 applyStatic();
 loadCreds();

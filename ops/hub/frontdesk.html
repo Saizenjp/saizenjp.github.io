@@ -219,7 +219,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.6">
 </head>
 <body data-so-area="frontdesk">
 <div class="topbar so-bar">
@@ -270,7 +270,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=120"></script>
-<script src="../assets/saizen-ops.js?v=53.5"></script>
+<script src="../assets/saizen-ops.js?v=53.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null;
@@ -672,11 +672,12 @@ function renderFollowups(){
       <span class="fu-area">${esc(areaLabel(f.area))}</span>
       <span class="fu-title">${esc(f.title||'')}</span>
       ${f.detail?`<span class="fu-detail">${esc(f.detail)}</span>`:''}
-      <span class="fu-act">${link}<button class="btn ghost sm" type="button" data-fu-done="${f.id}">${tx('fuDone')}</button></span>
+      <span class="so-whoat" data-who="followups|${f.id}"></span><span class="fu-act">${link}<button class="btn ghost sm" type="button" data-fu-done="${f.id}">${tx('fuDone')}</button></span>
     </div>`;
   }).join('');
   box.innerHTML=`<div class="fu-panel"><div class="fu-h">🔔 ${tx('fuH')}<span class="fu-cnt">${list.length}</span></div>${rows}</div>`;
   box.querySelectorAll('[data-fu-done]').forEach(b=>b.addEventListener('click',()=>doneFollowup(b.dataset.fuDone)));
+  if(window.__so_whoFill) __so_whoFill(box);
 }
 function areaLabel(a){ return tx('area_'+a)||a; }
 async function doneFollowup(id){
@@ -686,6 +687,7 @@ async function doneFollowup(id){
     const {error}=await supa.from('followups').update({status:'done',done_by:u,done_at:new Date().toISOString()}).eq('id',id);
     if(error)throw error;
     state.followups=(state.followups||[]).filter(f=>String(f.id)!==String(id));
+    if(window.__so_whoRefresh) __so_whoRefresh('followups', id);
     renderFollowups(); toast(tx('fuDoneToast'),'ok');
   }catch(e){ toast(tx('fuFail')+': '+e.message,'err'); }
 }
@@ -935,7 +937,7 @@ function renderDetail(t){
       <div class="big ${balCls}">${yen(t.bal)}</div>
     </div>
     ${payBoxHtml(t)}
-    <div class="ntlab">${tx('ntRemarks')} <span class="hh">${tx('ntRemarksHint')}</span></div>
+    <div class="ntlab">${tx('ntRemarks')} <span class="hh">${tx('ntRemarksHint')}</span><span class="so-whoat" data-who="event_notes|${t.seq}"></span></div>
     <textarea class="ntf" data-nf="remarks" data-seq="${t.seq}" rows="2" placeholder="${tx('ntRemarksPh')}">${esc(t.remarks||'')}</textarea>
     <div class="ntlab">${tx('ntMemo')} <span class="hh">${tx('ntMemoHint')}</span></div>
     <textarea class="ntf" data-nf="memo" data-seq="${t.seq}" rows="2" placeholder="${tx('ntMemoPh')}">${esc(t.noteMemo||'')}</textarea>
@@ -952,6 +954,7 @@ function renderDetail(t){
         <button class="btn${t.co?' ghost':''}" id="btn-co-one" type="button" title="${tx('coHint')}">${t.co?tx('btnCoUndo'):tx('btnCo')}</button>
       </div>
     </div>`;
+  if(window.__so_whoFill) __so_whoFill($('#detail'));
   $('#detail').querySelectorAll('.ntf').forEach(el=>el.addEventListener('blur',()=>saveNote(el.dataset.seq,el.dataset.nf,el.value)));
   const bOne=document.getElementById('btn-co-one');
   if(bOne) bOne.addEventListener('click',()=>doCheckout([t.seq], t.co?'체크인':'체크아웃', t.co));
@@ -1370,6 +1373,7 @@ async function saveNote(seq, field, val){
     else if(field==='team_label') t.teamLabel=String(val).trim();
     else t.noteMemo=String(val).trim();
     t.memo=[t.remarks,t.noteMemo].filter(Boolean).join(' / ');
+    if(window.__so_whoRefresh) __so_whoRefresh('event_notes', Number(seq));
     t.search=[t.tag,t.rep,t.accom,t.memo,t.teamLabel,...(t.members||[]),...(t.rooms||[])].filter(Boolean).join(' ').toLowerCase();
     toast(tx('noteSaved'),'ok');
   }catch(e){ toast(tx('noteSaveFail')+e.message,'err'); }

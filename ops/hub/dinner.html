@@ -110,7 +110,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.6">
 </head>
 <body data-so-area="dinner">
 <div class="topbar so-bar">
@@ -141,7 +141,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=120"></script>
-<script src="../assets/saizen-ops.js?v=53.5"></script>
+<script src="../assets/saizen-ops.js?v=53.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 // ── i18n: 화면 chrome 전용(印刷 산출물·도메인 데이터는 미번역) ──
@@ -451,7 +451,7 @@ async function addAddon(o){
     try{
       const {data,error}=await supa.from('dinner_addons').insert(todo.map(d=>Object.assign({},row,{order_date:d}))).select('id,order_date,event_seq,kind,item,price,qty,unit,note');
       if(error) throw error;
-      (data||[]).forEach(r=>{ r.order_date=fmtDate(r.order_date); ADDONS.push(r); });
+      (data||[]).forEach(r=>{ r.order_date=fmtDate(r.order_date); ADDONS.push(r); if(window.__so_whoRefresh) __so_whoRefresh('dinner_addons', r.id); });
       renderAddonList(); renderPreview();
       toast(tx('adStayOk')((data||[]).length),'ok');
     }catch(e){ toast(tx('tAddFail')+': '+e.message,'err'); }
@@ -464,7 +464,7 @@ async function addAddon(o){
   try{
     const {data,error}=await supa.from('dinner_addons').insert(row).select('id,order_date,event_seq,kind,item,price,qty,unit,note').single();
     if(error)throw error;
-    data.order_date=fmtDate(data.order_date); ADDONS.push(data);
+    data.order_date=fmtDate(data.order_date); ADDONS.push(data); if(window.__so_whoRefresh) __so_whoRefresh('dinner_addons', data.id);
     renderAddonList(); renderPreview();
     toast(kind==='allergy'?tx('tAllergyOk'):tx('tAddonOk'),'ok');
     if(kind!=='allergy') tblAutoFrom(data.order_date);   // 특식 팀은 좋은 자리로(테이블 자동 배정)
@@ -481,7 +481,7 @@ async function addonQty(id,delta){
   try{
     const {data,error}=await supa.from('dinner_addons').update({qty:next}).eq('id',id).eq('qty',cur).select('id,qty');
     if(error) throw error;
-    if(data&&data.length){ a.qty=data[0].qty; }
+    if(data&&data.length){ a.qty=data[0].qty; if(window.__so_whoRefresh) __so_whoRefresh('dinner_addons', id); }
     else { const {data:now}=await supa.from('dinner_addons').select('id,qty').eq('id',id); if(now&&now.length) a.qty=now[0].qty; else ADDONS=ADDONS.filter(x=>x.id!==id); toast(tx('adQtyStale'),'warn'); }
     renderAddonList(); renderPreview();
   }catch(e){ toast(tx('tAddFail')+': '+e.message,'err'); }
@@ -532,7 +532,7 @@ function renderTeamPop(){
   } else venue=`<h4>${esc(tx('tpVenue'))}</h4><div class="tp-sec"><div class="tp-row cnt">${esc(tx('tpNoDinner'))}</div></div>`;
   const KB={add:'＋ '+tx('bAdd'),upgrade:'⬆ '+tx('bUp'),allergy:'⚠ '+tx('bAllergy')};
   const ads=ADDONS.filter(a=>a.order_date===d&&u.seqs.includes(String(a.event_seq))).sort((x,y)=>(x.kind==='allergy'?1:0)-(y.kind==='allergy'?1:0)||x.id-y.id);
-  const adRows=ads.length?ads.map(a=>`<div class="tp-row" style="border-bottom:1px dashed var(--border)"><span class="tb-tag${a.kind==='allergy'?' sp':''}">${esc(KB[a.kind]||a.kind)}</span><b>${esc(a.item)}</b>${a.price?`<span class="mono">¥${(parseInt(a.price,10)||0).toLocaleString()}</span>`:''}${a.qty?`<span class="mono">×${a.qty}${esc(a.unit||'')}</span>`:''}<span style="flex:1"></span>${a.kind!=='allergy'&&a.qty?`<button class="btn ghost sm" type="button" onclick="addonQty(${a.id},-1)" ${a.qty<=1?'disabled':''}>−</button><button class="btn ghost sm" type="button" onclick="addonQty(${a.id},1)">＋</button>`:''}<button class="btn ghost sm" type="button" onclick="delAddon(${a.id})" style="color:var(--err)">✕</button></div>`).join(''):`<div class="tp-row cnt" style="color:var(--muted)">${esc(tx('tpAddonNone'))}</div>`;
+  const adRows=ads.length?ads.map(a=>`<div class="tp-row" style="border-bottom:1px dashed var(--border)"><span class="tb-tag${a.kind==='allergy'?' sp':''}">${esc(KB[a.kind]||a.kind)}</span><b>${esc(a.item)}</b>${a.price?`<span class="mono">¥${(parseInt(a.price,10)||0).toLocaleString()}</span>`:''}${a.qty?`<span class="mono">×${a.qty}${esc(a.unit||'')}</span>`:''}<span class="so-whoat" data-who="dinner_addons|${a.id}"></span><span style="flex:1"></span>${a.kind!=='allergy'&&a.qty?`<button class="btn ghost sm" type="button" onclick="addonQty(${a.id},-1)" ${a.qty<=1?'disabled':''}>−</button><button class="btn ghost sm" type="button" onclick="addonQty(${a.id},1)">＋</button>`:''}<button class="btn ghost sm" type="button" onclick="delAddon(${a.id})" style="color:var(--err)">✕</button></div>`).join(''):`<div class="tp-row cnt" style="color:var(--muted)">${esc(tx('tpAddonNone'))}</div>`;
   const kind=keep.kind||'add', isAl=kind==='allergy', list=(kind==='upgrade'?MENU_ADDON.upgrade:MENU_ADDON.add)||[];
   const selTeam=keep.team&&u.seqs.includes(keep.team)?keep.team:(u.seqs.includes(TP.seq)?TP.seq:u.seqs[0]);
   const form=`<div class="tp-row">${u.teams.length>1?`<select id="tp-team">${u.teams.map(t=>`<option value="${t.seq}"${t.seq===selTeam?' selected':''}>${esc(teamDisplayTag(t)||tx('noTag'))} · ${esc(t.repName||'')}</option>`).join('')}</select>`:''}
@@ -544,12 +544,13 @@ function renderTeamPop(){
   const loaded=new Set(allDatesAll());
   const exRows=u.teams.map(t=>{ const days=[]; for(let x=parseLocalDate(t.dep); fmtDate(x)<t.arr; x.setDate(x.getDate()+1)) days.push(fmtDate(x));
     const chips=days.map(x=>{ const on=(x+'|'+t.seq) in SKIP, ok=loaded.has(x); return `<button type="button" class="vb tpd${on?' ex':''}${x===d?' cur':''}" data-tpskip="${t.seq}|${x}" ${ok?'':'disabled'} title="${esc(on?(SKIP[x+'|'+t.seq]||tx('exBtn')):(ok?'':tx('tpOtherMonth')))}">${esc(SZCore.mdWd(x,lang()))}${on?' ✕':''}</button>`; }).join('');
-    return `<div class="tp-row"><span class="mono">${esc(teamDisplayTag(t))}</span><b>${esc(t.repName||'')}</b><span class="cnt">${esc([(t.engName&&t.engName!=='(미등록)')?t.engName:'', (parseInt(t.pax,10)||0)+'名'].filter(Boolean).join(' · '))}</span>${t.excluded?`<span class="exr">${esc(tx('tpExAll'))}${t.excludeReason?': '+esc(t.excludeReason):''}</span><button type="button" class="vb on" data-tpex="${t.seq}" data-ex="1">${tx('exReleaseBtn')}</button>`:''}</div><div class="tp-row" style="padding-left:8px">${chips}</div>`; }).join('');
+    return `<div class="tp-row"><span class="mono">${esc(teamDisplayTag(t))}</span><b>${esc(t.repName||'')}</b><span class="cnt">${esc([(t.engName&&t.engName!=='(미등록)')?t.engName:'', (parseInt(t.pax,10)||0)+'名'].filter(Boolean).join(' · '))}</span><span class="so-whoat" data-who="dinner_skip|${t.seq}"></span>${t.excluded?`<span class="exr">${esc(tx('tpExAll'))}${t.excludeReason?': '+esc(t.excludeReason):''}</span><button type="button" class="vb on" data-tpex="${t.seq}" data-ex="1">${tx('exReleaseBtn')}</button>`:''}</div><div class="tp-row" style="padding-left:8px">${chips}</div>`; }).join('');
   const hintT=u.teams.filter(t=>hintTeams().includes(t));
   const hintRows=hintT.map(t=>`<div class="tp-row" style="border-bottom:1px dashed var(--border)"><span class="tb-tag sp">${esc(tx('tvHintMk'))}</span><span style="flex:1;min-width:0;color:var(--text2)">${esc(t.hints.join(' / '))}</span><button type="button" class="btn ghost sm" data-tphint="${t.seq}">${esc(tx('hintUse'))}</button></div>`).join('');
   const ref=`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:12px;color:var(--accent)">${tx('menuRefSum')}</summary><div style="font-size:12px;color:var(--text2);line-height:1.7;margin-top:6px">${tx('menuRefBody')}</div></details>`;
   ov.innerHTML=`<div class="tp">${hd}${venue}<h4>${esc(tx('tpAddon'))}</h4><div class="tp-sec">${hintRows}${adRows}${form}${ref}</div><h4>${esc(tx('tpEx'))}</h4><div class="tp-sec">${exRows}</div><div class="cnt" style="margin-top:8px">${tx('tpExNote')}</div></div>`;
   ov.classList.add('on');
+  if(window.__so_whoFill) __so_whoFill(ov);
   ov.querySelector('#tp-x').addEventListener('click',closeTeamPop);
   ov.querySelectorAll('[data-tpv]').forEach(b=>b.addEventListener('click',()=>saveTeamVenue(d, au.seqs, b.dataset.tpv||null)));
   const tg=ov.querySelector('#tp-tbl'); if(tg) tg.addEventListener('click',()=>{ TBL_DATE=d; TBL_VIEW='assign'; TBL_SEL=au.seqs.join(','); TBL_Q=''; closeTeamPop(); renderTables(); const pn=$('#tbl-panel'); if(pn&&pn.scrollIntoView) pn.scrollIntoView({behavior:'smooth',block:'start'}); });
@@ -568,7 +569,7 @@ async function toggleSkip(seq,date){
     else { const r=prompt(tx('promptReason'),''); if(r===null) return; const reason=String(r).trim();
       const {error}=await supa.from('dinner_skip').upsert({dinner_date:date,event_seq:Number(seq),reason:reason||null,updated_by:curUser()||null},{onConflict:'dinner_date,event_seq'}); if(error) throw error;
       SKIP[k]=reason; toast(reason?tx('tExReason')+reason:tx('tExOnly'),'ok'); }
-    renderVenue(); renderPreview(); renderTables(); tblAutoFrom(date);
+    if(window.__so_whoRefresh) __so_whoRefresh('dinner_skip', seq); renderVenue(); renderPreview(); renderTables(); tblAutoFrom(date);
   }catch(e){ if(/dinner_skip|schema cache/i.test(e.message||'')){ HAS_SKIP=false; toast(tx('needSql224'),'warn'); } else toast(tx('tSaveFail')+': '+e.message,'err'); }
 }
 async function tpAdd(){
@@ -1152,7 +1153,7 @@ function renderVenue(){
     const main=`<tr data-d="${d}" class="${d===td?'today':''}"><td><b>${SZCore.mdWd(d,lang())}</b>${d===td?` <span class="cnt">${tx('venueToday')}</span>`:''}</td>
       ${cur==='convention'?`<td><span class="tveff convention">${esc(tx('tvDayConv'))}</span> <button type="button" class="vb" data-dayrest="${d}">${esc(tx('tvDayRest'))}</button></td>`:''}
       <td>${tx('venueFrom')} <input class="t" data-f="start_time" value="${esc(v.start_time||'')}" placeholder="18:00"> ${tx('venueTo')} <input class="t" data-f="end_time" value="${esc(v.end_time||'')}" placeholder="20:00"></td>
-      <td><input class="n" data-f="note" value="${esc(v.note||'')}" placeholder="${tx('venueNote')}"></td>
+      <td><input class="n" data-f="note" value="${esc(v.note||'')}" placeholder="${tx('venueNote')}"><span class="so-whoat" data-who="dinner_venue|${esc(d)}"></span></td>
       <td><button type="button" class="vb tvt${open?' on':''}" data-tv="${d}">${tx('tvH')}${vs.split?` · ${tx('tvSplit')}`:''}</button>${sum?` <span class="cnt tvsum">${esc(sum)}</span>`:''}</td>
       <td class="relc">${relCellHTML(d)}</td></tr>`;
     if(!open) return main;
@@ -1173,6 +1174,7 @@ function renderVenue(){
     const anyMan=units.some(u=>{ const m=unitVenueOvMan(u,d); return m&&m!==venueRule(u,d); });
     return main+`<tr class="vteams" data-d="${d}"><td colspan="6"><div class="tvwrap"><div class="tvhd"><span class="cnt">${tx('tvHint')}</span><span style="flex:1"></span>${anyMan?`<button type="button" class="vb" data-tvreset="${d}">${tx('tvReset')}</button>`:''}</div>${rows}</div></td></tr>`;
   }).join('');
+  if(window.__so_whoFill) __so_whoFill(tb);
   tb.querySelectorAll('[data-dayrest]').forEach(b=>b.addEventListener('click',()=>saveVenue(b.dataset.dayrest,{venue:'restaurant'})));
   tb.querySelectorAll('input[data-f]').forEach(i=>i.addEventListener('change',()=>{ const d=i.closest('tr').dataset.d; saveVenue(d,{[i.dataset.f]:i.value.trim()||null},true); }));
   tb.querySelectorAll('.tvt').forEach(b=>b.addEventListener('click',()=>{ const d=b.dataset.tv; if(VOPEN.has(d)) VOPEN.delete(d); else VOPEN.add(d); renderVenue(); }));
@@ -1205,7 +1207,7 @@ function venueFill(){ _venueQ=_venueQ.then(async()=>{
   try{
     const rows=todo.map(d=>{ const c=VENUE[d]||{}; return {dinner_date:d, venue:c.venue||'restaurant', start_time:st, end_time:en||c.end_time||null, note:c.note||null, updated_by:curUser()||null}; });
     const {error}=await supa.from('dinner_venue').upsert(rows,{onConflict:'dinner_date'}); if(error) throw error;
-    rows.forEach(r=>{ VENUE[r.dinner_date]=r; });
+    rows.forEach(r=>{ VENUE[r.dinner_date]=r; if(window.__so_whoRefresh) __so_whoRefresh('dinner_venue', r.dinner_date); });
     try{ localStorage.setItem('saizen_dinner_venue_def',JSON.stringify({start:st||'',end:en||''})); }catch(e){}
     toast(tx('vfDone')(rows.length),'ok');
     renderVenue(); renderPreview();
@@ -1222,7 +1224,7 @@ async function saveVenueNow(date,patch,keep){
   try{
     { const row={dinner_date:date, venue:next.venue||'restaurant', start_time:next.start_time||null, end_time:next.end_time||null, note:next.note||null, updated_by:curUser()||null};   /* 줄이 없던 날에 시간·안내를 넣으면 레스토랑으로 줄이 생긴다 */
       const {error}=await supa.from('dinner_venue').upsert(row,{onConflict:'dinner_date'}); if(error)throw error;
-      VENUE[date]=row;
+      VENUE[date]=row; if(window.__so_whoRefresh) __so_whoRefresh('dinner_venue', date);
     }
     ok=true;
     toast(tx('venueSaved'),'ok');

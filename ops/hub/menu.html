@@ -95,7 +95,7 @@
   .notax .taxcol{display:none}
   select[data-f="tax"]{min-width:92px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.6">
 </head>
 <body data-so-area="menu">
 <div class="topbar so-bar">
@@ -188,7 +188,7 @@
 <div id="toast"></div>
 
 <script src="../assets/saizen-core.js?v=120"></script>
-<script src="../assets/saizen-ops.js?v=53.5"></script>
+<script src="../assets/saizen-ops.js?v=53.6"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 메뉴 관리(menu_items CRUD)  · POS/KDS 단가·station 마스터
@@ -496,7 +496,7 @@ function render(){
         <button class="btn ghost sm xtog" type="button" data-xtog="${m.id}" title="${esc(tx('xTip'))}"></button>
         <button class="btn sm" data-save="${m.id}" data-i18n="me_save"></button>
         <button class="btn sm danger" data-del="${m.id}" data-i18n="me_del"></button>
-      </div></td>`;
+      </div><span class="so-whoat" data-who="menu_items|${m.id}"></span></td>`;
     body.appendChild(tr);
     // 줄 펼침(접이식 줄) — 대분류·소분류·station·세율. 접혀 있어도 DOM 에 있어 rowPatch(저장·초안)·검색이 그대로 읽는다
     const xr=document.createElement('tr');
@@ -514,6 +514,7 @@ function render(){
   body.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',()=>saveRow(b.dataset.save)));
   body.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>delRow(b.dataset.del)));
   body.querySelectorAll('[data-xtog]').forEach(b=>b.addEventListener('click',()=>toggleX(b.dataset.xtog)));
+  if(window.__so_whoFill) __so_whoFill(body);
   if(window.SaizenOps) window.SaizenOps.apply();
 }
 
@@ -613,7 +614,7 @@ async function saveRow(id){
   if(error){toast(tx('saveFail')+error.message,'err');return;}
   if(!upd||!upd.length){toast(tx('noPerm'),'err');return;}   // RLS 로 막히면 오류 없이 0행(보기 전용 계정) — 저장됨 표시·이력을 남기지 않는다
   await logChange('update',{id,label:patch.code||patch.name_ja,changes:ch});
-  delete drafts[id]; toast(tx('saved'),'ok'); await load();
+  delete drafts[id]; if(window.__so_whoRefresh) __so_whoRefresh('menu_items', id); toast(tx('saved'),'ok'); await load();
 }
 // ── 일괄 저장: 여러 행을 한 번의 upsert 로 묶어 저장 + 변경분만 이력 기록 ──
 async function saveMany(items){
@@ -632,7 +633,7 @@ async function saveMany(items){
   const {error}=await supa.from('menu_items').upsert(rows);
   if(error){toast(tx('bulkSaveFail')+error.message,'err');return;}
   await logMany(logs);
-  rows.forEach(r=>{ delete drafts[r.id]; }); toast(tx('bulkSaved')(rows.length,logs.length),'ok'); await load();
+  rows.forEach(r=>{ delete drafts[r.id]; if(window.__so_whoRefresh) __so_whoRefresh('menu_items', r.id); }); toast(tx('bulkSaved')(rows.length,logs.length),'ok'); await load();
 }
 function saveVenue(venue){ saveMany(state.items.filter(m=>(m.venue||'etc')===venue)); }
 function saveAll(){ saveMany(state.items); }
@@ -783,7 +784,7 @@ async function xlApply(plan){
     const {data,error}=await supa.from('menu_items').update(u.patch).eq('id',u.id).select('id');
     if(error){ toast(tx('bulkSaveFail')+error.message,'err'); await logMany(logs); await load(); return false; }
     if(!data||!data.length){ toast(tx('noPerm'),'err'); await logMany(logs); await load(); return false; }
-    nUpd++; logs.push({action:'update',id:u.id,label:u.code,changes:u.diff});
+    nUpd++; logs.push({action:'update',id:u.id,label:u.code,changes:u.diff}); if(window.__so_whoRefresh) __so_whoRefresh('menu_items', u.id);
   }
   await logMany(logs); toast(tx('xlDone')(nAdd,nUpd),'ok'); await load(); return true;
 }

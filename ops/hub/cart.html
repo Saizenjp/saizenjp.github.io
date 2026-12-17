@@ -189,7 +189,7 @@
   .cxbox .row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #f0d8d2;font-size:12.5px}
   .cxbox .row:first-of-type{border-top:0}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.6">
 </head>
 <body data-so-area="cart">
 <div class="topbar so-bar">
@@ -220,7 +220,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=120"></script><!-- 라운딩 일정·출발지 판정 단일 진실원 -->
-<script src="../assets/saizen-ops.js?v=53.5"></script>
+<script src="../assets/saizen-ops.js?v=53.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -673,10 +673,10 @@ async function load(){
                  why:(!b.dep_date||!b.arr_date)?'nodate':(DATE===b.dep_date?'inPus':(DATE===b.arr_date?'outIcn':'none'))});
                 return; }                                // 그날 라운딩 없음 — 아래 진단 줄에 남긴다
       const grp=GG[b.event_seq]||{}; const bk=CB[b.event_seq]||{};
-      const qty={}, src={}; let memo='', cx=0, nos='';
+      const qty={}, src={}; let memo='', cx=0, nos=''; const bids=[];   /* cart_bookings 줄 id(마지막 수정자 표시용) */
       let autoQty=true;   // 대수 출처(SQL 122) — 규칙이 넣은 값이면 인원 변경 시 자동으로 맞춘다
       TYPES.forEach(t=>{ const r=bk[t.code]; qty[t.code]=r?r.qty:0;
-        if(r){ src[t.code]=r.source; memo=memo||r.note||''; cx+=(+r.cancelled||0); nos=nos||r.cart_nos||'';
+        if(r){ if(r.id) bids.push(r.id); src[t.code]=r.source; memo=memo||r.note||''; cx+=(+r.cancelled||0); nos=nos||r.cart_nos||'';
                if(r.auto_qty===false) autoQty=false; } });
       let srcOne=Object.values(src)[0]||'pre';
       // 저장된 배정이 없으면 규칙(SZCore)으로 자동 채운다 — 화면은 클릭 없이 바로 정답.
@@ -721,7 +721,7 @@ async function load(){
         holes:row.holes, note:row.note,
         holesLabel:(/\+9H/.test(row.note||'') ? '27H(18+9)' : row.holes+'H'),   // 평일은 18홀+9홀 서비스
         grpCourse:grp.course_code||'', tee:grp.tee_time||'', cartNo:grp.cart_no||'',
-        qty, cx, cxScope:'day', src:srcOne, memo, nos, auto, earlyN:EARLYN[b.event_seq]||0, mismatch, autoFix, autoQty,
+        qty, bids, cx, cxScope:'day', src:srcOne, memo, nos, auto, earlyN:EARLYN[b.event_seq]||0, mismatch, autoFix, autoQty,
         mainCode:(TYPES.find(t=>(+qty[t.code]||0)>0)||TYPES.find(t=>t.code==='electric')||TYPES[0]||{}).code,
         base:(function(){ const c=(TYPES.find(t=>(+qty[t.code]||0)>0)||TYPES.find(t=>t.code==='electric')||TYPES[0]||{}).code;
                           return (+qty[c]||0)+(+cx||0); })(),   // 원래 신청 대수(취소 전) — 취소 칸 상한
@@ -1155,7 +1155,7 @@ function renderTable(){
       <td class="tee">${esc(r.tee||'-')}</td>
       <td class="l wr">${cartCell(r)}</td>
       ${TYPES.map(t=>`<td><input class="inp qty" type="number" min="0" data-q="${t.code}" value="${+r.qty[t.code]||0}"></td>`).join('')}
-      <td><input class="inp memo" type="text" data-f="memo" value="${esc(r.memo)}"${(TYPES.some(t=>(+r.qty[t.code]||0)>0)||+r.cx>0||keepsZero(r))?'':` disabled title="${esc(tx('memoNeedQty'))}"`}></td>
+      <td><input class="inp memo" type="text" data-f="memo" value="${esc(r.memo)}"${(TYPES.some(t=>(+r.qty[t.code]||0)>0)||+r.cx>0||keepsZero(r))?'':` disabled title="${esc(tx('memoNeedQty'))}"`}>${(r.bids||[]).map(id=>`<span class="so-whoat noprint" data-who="cart_bookings|${esc(id)}"></span>`).join('')}</td>
       <td class="tee">${freeDay?`<span class="bdg ok" title="${esc(tx('feeFreeT'))}">${esc(tx('feeFree'))}</span>`:(fee?('¥'+fee.toLocaleString()):'-')}</td>
     </tr>`;
   };
@@ -1182,6 +1182,7 @@ function renderTable(){
             <span style="margin-left:auto;font-weight:800;color:var(--err)">${esc(tx('thCx'))} ${r.cx}</span>
             <button class="btn xs ghost noprint" type="button" data-cxu2="${ROWS.indexOf(r)}" title="${esc(tx('cxUndoT'))}">${esc(tx('cxUndo'))}</button>
           </div>`).join('') + `</div>`:'');
+  if(window.__so_whoFill) __so_whoFill(box);
   box.querySelectorAll('[data-disp]').forEach(el=>el.addEventListener('click',e=>{ e.stopPropagation(); openDispatch(el.dataset.disp); }));
   box.querySelectorAll('tr[data-i]').forEach(tr=>{
     const r=ROWS[+tr.dataset.i];
@@ -1315,6 +1316,7 @@ async function persistRows(rows, okMsg){
     }
     rows.forEach(r=>DIRTY.delete(r.seq));
     toast(okMsg||tx('saveOk')(rows.length),'ok');
+    if(window.__so_whoRefresh) rows.forEach(r=>(r.bids||[]).forEach(id=>__so_whoRefresh('cart_bookings', id)));
     await load();
     loadMonth();   // 달력의 사용·잔여도 방금 저장한 값으로 맞춘다
   }catch(e){ const m=String(e&&e.message||e); toast(tx('saveFail')+': '+(/cart_bookings_qty_check/.test(m)?tx('sql172'):m),'err'); }   // SQL 172 미적용이면 0대 행이 옛 제약(qty > 0)에 걸린다 — 무엇을 적용해야 하는지 알린다

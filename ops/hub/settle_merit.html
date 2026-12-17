@@ -67,6 +67,8 @@
   table.list .rem-p{display:none}   /* 인쇄 전용 비고 글자(화면에서는 입력칸) */
   .ded-grid{display:grid;grid-template-columns:150px 130px 1fr 170px 34px;gap:6px;align-items:center;margin-bottom:6px}
   .ded-grid .hd{font-size:10px;color:var(--muted)}
+  .ded-grid .so-whoat{grid-column:1/-1;margin-top:-3px}
+  .ded-grid .so-whoat:empty{display:none}
   .ded-grid input,.ded-grid select{border:1px solid var(--border2);border-radius:5px;padding:5px 7px;font-size:12px}
   .ex-grid{display:grid;grid-template-columns:180px 130px 104px 110px 1fr 34px;gap:6px;align-items:center;margin-bottom:6px}
   .ex-grid .hd{font-size:10px;color:var(--muted)}
@@ -97,7 +99,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=53.6">
 </head>
 <body data-so-area="settle_merit">
 <div class="topbar so-bar">
@@ -128,7 +130,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=120"></script>
-<script src="../assets/saizen-ops.js?v=53.5"></script>
+<script src="../assets/saizen-ops.js?v=53.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null, YM=null, ROWS=[], ACCOMSEL=new Set(), DEDS=[], EXTRAS={}, EXLIST=[];
@@ -537,17 +539,18 @@ function renderAll(){
       <td class="num">${r.segs?`<span style="font-size:10px;font-weight:700">${esc(segTxt(r.segs))}</span>`:(r.rate?yen(r.rate):(r.rateWarn?`<span style="font-size:9px;font-weight:800;color:var(--err)">⚠${esc(tx('rateWarn'))}</span>`:'-'))}${r.chk?`<br><span style="font-size:9px;font-weight:800;color:var(--err)" title="${esc(tx('chkT'))}">⚠${esc(tx(r.chk==='segSum'?'chkSum':'chkCombo'))}</span>`:''}${r.full?`<br><span style="font-size:9px;font-weight:800;color:var(--accent2)">${esc(tx('fullRemit'))}</span>`:''}</td><td class="num">${r.stay?yen(r.stay):'-'}</td><td class="num">${r.transport?yen(r.transport):'-'}</td>
       <td class="num" style="${r.extra<0?'color:var(--err)':(r.extra>0?'color:#2f7d4f':'')}">${r.extra?((r.extra<0?'- ':'+ ')+yen(Math.abs(r.extra))):'-'}</td>
       <td class="num" style="font-weight:700;color:var(--accent2)">${r.total?yen(r.total):'-'}</td>
-      <td><input class="rem" value="${esc(r.remark)}" data-seq="${r.seq}" placeholder="${esc(tx('remarkPh'))}"><span class="rem-p">${esc(r.remark)}</span></td>
+      <td><input class="rem" value="${esc(r.remark)}" data-seq="${r.seq}" placeholder="${esc(tx('remarkPh'))}"><span class="rem-p">${esc(r.remark)}</span><span class="so-whoat no-print" data-who="settle_remarks|${r.seq}"></span></td>
     </tr>`;
   });
   html+=`<tr class="tot"><td colspan="13" style="text-align:right">${esc(tx('totalTotal'))}</td><td class="num">${yen(stayT)}</td><td class="num">${yen(transT)}</td><td class="num">${extraT?((extraT<0?'- ':'+ ')+yen(Math.abs(extraT))):'-'}</td><td class="num">${yen(totalT)}</td><td></td></tr>`;
   tbody.innerHTML=html;
+  if(window.__so_whoFill) __so_whoFill(tbody);
   tbody.querySelectorAll('input.rem').forEach(inp=>inp.addEventListener('change',()=>{ const s=inp.nextElementSibling; if(s) s.textContent=inp.value; saveRemark(Number(inp.dataset.seq),inp.value); }));
 }
 
 async function saveRemark(seq,val){
   const r=ROWS.find(x=>x.seq===seq); if(r) r.remark=val;
-  try{ const {error}=await supa.from('settle_remarks').upsert({event_seq:seq,remark:val,updated_by:curUser()},{onConflict:'event_seq'}); if(error)throw error; toast(tx('remarkSaved'),'ok'); }
+  try{ const {error}=await supa.from('settle_remarks').upsert({event_seq:seq,remark:val,updated_by:curUser()},{onConflict:'event_seq'}); if(error)throw error; toast(tx('remarkSaved'),'ok'); if(window.__so_whoRefresh) __so_whoRefresh('settle_remarks', seq); }
   catch(e){ toast(tx('remarkFail')+': '+e.message,'err'); }
 }
 
@@ -562,7 +565,9 @@ function renderDeds(){
         <input data-f="label" value="${esc(d.label||'')}" placeholder="${esc(tx('dedLabelPh'))}">
         <input data-f="target" value="${esc(d.target||'')}" placeholder="${esc(tx('dedTargetPh'))}">
         <button class="ded-x" data-del="${d.id}">✕</button>
+        <span class="so-whoat no-print" data-who="settle_deductions|${d.id}"></span>
       </div>`).join('');
+  if(window.__so_whoFill) __so_whoFill(el);
   el.querySelectorAll('.ded-grid[data-id]').forEach(g=>{ const id=g.dataset.id;
     g.querySelectorAll('[data-f]').forEach(inp=>inp.addEventListener('change',()=>updateDed(id,inp.dataset.f,inp.value)));
   });
@@ -581,6 +586,7 @@ async function updateDed(id,field,val){
   const prev=d[field];
   d[field]=field==='amount'?(parseInt(String(val).replace(/[^0-9-]/g,''),10)||0):val;
   try{ const {data:hit,error}=await supa.from('settle_deductions').update({[field]:d[field],updated_by:curUser()}).eq('id',id).select('id'); if(error)throw error; if(!hit||!hit.length) throw new Error(tx('notSaved'));
+    if(window.__so_whoRefresh) __so_whoRefresh('settle_deductions', id);
     if(field==='amount') renderAll(); else renderDeds(); }
   catch(e){ d[field]=prev; toast(tx('editFail')+': '+e.message,'err'); renderAll(); }   // 저장 실패 → 화면 값·합계도 원래대로
 }
