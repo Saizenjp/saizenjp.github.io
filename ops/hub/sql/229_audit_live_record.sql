@@ -7,7 +7,7 @@
 --   검수 화면이 data_audit 대신 이것을 부른다 → 화면을 열거나 [재검수]를 누르면 홈 숫자도 그때 것으로 바뀐다.
 --   · 관리자 전용(data_audit 와 같은 선) · 세는 법은 밤 검수(audit_snapshot_take)와 같다(건수 > 0 인 항목 수, 참고 항목 charge_future 제외)
 --   · 표본(행사번호·이름)은 저장하지 않는다 — 건수만 · 60일 지난 줄은 밤 검수가 지운다
---  (228 은 다른 작업에서 쓴 번호라 229.)  멱등. 되돌리기: drop function data_audit_live() — 화면은 data_audit 로 돌아간다.
+--  (228 은 같은 날 보안 점검에서 쓴 번호 — 228_guard_live_rpc.sql.)  멱등. 되돌리기: drop function data_audit_live() — 화면은 data_audit 로 돌아간다.
 -- ============================================================================
 create or replace function public.data_audit_live()
 returns jsonb
