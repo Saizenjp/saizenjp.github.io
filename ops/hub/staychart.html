@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 월간 숙박 현황표</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=123"></script>
+<script src="../assets/saizen-core.js?v=124"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -151,7 +151,7 @@
     .sc td,.sc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=54.7">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=54.8">
 </head>
 <body data-so-area="staychart">
 <script>(function(){ var b=new URLSearchParams(location.search).get('brand')||''; if(/^(kumamoto|trial|malaysia)$/.test(b)) document.body.setAttribute('data-so-area','partner_'+b); })();</script>
@@ -204,7 +204,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=54.7"></script>
+<script src="../assets/saizen-ops.js?v=54.8"></script>
 <script>
 const $=s=>document.querySelector(s);
 const L={
@@ -326,7 +326,7 @@ async function loadPartner(){
       for(let i=0;i<seqs.length;i+=200){ const {data:os,error}=await supa.from('partner_ops').select('event_seq,agency,staff,hotel_id,hotel_note,twin,single,triple,flight_fix'+(HAS_DB?',dbl':'')).in('event_seq',seqs.slice(i,i+200)); if(error) throw error; (os||[]).forEach(o=>OPS[o.event_seq]=o); }
     }catch(e){ console.warn('partner_ops/partner_hotels 없음 — 수배 칸은 빈 칸:', e&&e.message||e); }
     //  골프장(LGC 2026-12-15 「列追加 — ゴルフ場の登録内容を見れるように」) — 수배 목록에 넣은 날짜별 골프장·티오프. 표가 없으면 그 칸만 빈 칸.
-    try{ const {data:cs,error:ce}=await supa.from('partner_courses').select('id,name_ja,name_ko'); if(ce) throw ce; (cs||[]).forEach(c=>CRS[c.id]=c);
+    try{ const {data:cs,error:ce}=await supa.from('partner_courses').select('*').order('sort').order('id'); if(ce) throw ce; (cs||[]).forEach(c=>CRS[c.id]=c); DEFC=BRAND==='malaysia'?((cs||[]).find(c=>c.grp==='my'&&c.active!==false)||null):null;   // 말레이시아 = 기본 골프장(맨 위 줄)을 늘 보인다
       for(let i=0;i<seqs.length;i+=200){ const {data:gs,error}=await supa.from('partner_golf').select('event_seq,play_date,course_id,course_note,tee_time,sort').in('event_seq',seqs.slice(i,i+200)); if(error) throw error; (gs||[]).forEach(g=>{ (GOLF[g.event_seq]=GOLF[g.event_seq]||[]).push(g); }); }
     }catch(e){ console.warn('partner_golf/partner_courses 없음 — 골프장 칸은 빈 칸:', e&&e.message||e); }
     for(let i=0;i<seqs.length;i+=200){ const ch=seqs.slice(i,i+200);
@@ -457,8 +457,10 @@ function teamRowHTML(t, ym){
     +`<td class="mono dt${dateCls(t.dep)}">${md(t.dep)}</td><td class="mono">${esc(t.arrT)}${t.port?`<small>${t.port}</small>`:''}</td><td class="mono dt${dateCls(t.arr)}">${md(t.arr)}</td><td class="mono">${esc(t.depT)}${t.retPort?`<small>${t.retPort}</small>`:''}</td><td>${t.nights}</td>`+cells+'</tr>';
 }
 //  골프장 칸 — 날짜마다 한 줄(「12/2 골프장 08:30」). 이름 끝의 ゴルフクラブ·CC 같은 꼬리는 떼어 좁게. 인쇄는 일본어, 화면은 고른 언어.
+let DEFC=null;
 function golfHTML(t){ const cut=n=>String(n||'').replace(/\s*(ゴルフクラブ|カントリークラブ|ゴルフ倶楽部|カントリー倶楽部|カントリー|ゴルフ場|골프클럽|컨트리클럽|골프장|CC|GC)\s*$/,'');
-  return (t.golf||[]).map(g=>{ const dd=g.d?(Number(g.d.slice(5,7))+'/'+Number(g.d.slice(8,10))):''; return `<div><span class="gd">${dd}</span> <span class="pj">${esc(cut(g.ja))}</span><span class="sl">${esc(cut(lang()==='ko'?g.ko:g.ja))}</span>${g.t?` <span class="gt">${esc(g.t)}</span>`:''}</div>`; }).join(''); }
+  const df=DEFC?`<div><span class="pj">${esc(cut(DEFC.name_ja))}</span><span class="sl">${esc(cut(lang()==='ko'?(DEFC.name_ko||DEFC.name_ja):DEFC.name_ja))}</span></div>`:'';
+  return df+(t.golf||[]).map(g=>{ const dd=g.d?(Number(g.d.slice(5,7))+'/'+Number(g.d.slice(8,10))):''; return `<div><span class="gd">${dd}</span> <span class="pj">${esc(cut(g.ja))}</span><span class="sl">${esc(cut(lang()==='ko'?g.ko:g.ja))}</span>${g.t?` <span class="gt">${esc(g.t)}</span>`:''}</div>`; }).join(''); }
 function totRowHTML(label, list, ym, cls){
   const N=daysIn(ym), tot=dayTotals(list,ym);
   const pax=list.reduce((s,t)=>s+t.pax,0), nights=list.reduce((s,t)=>s+nightSpan(t,ym).length*t.pax,0);

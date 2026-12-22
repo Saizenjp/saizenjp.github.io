@@ -535,7 +535,9 @@
     return (live || []).map(function (b) {
       var g = partnerGrp(b.brand), mine = function (l) { return (l || []).filter(function (x) { return (x.grp || 'jp') === g; }); };
       var p = partnerRemarkPlan([b.remark, b.remark_local], { pax: b.pax, hotels: mine(hotels), courses: mine(courses), segFrom: b.seg_from, segTo: b.seg_to, product: b.product_name });
-      return { event_seq: b.event_seq, hotel_id: p.hotelId || null, hr: !!p.hotelId, twin: p.twin, single: p.single, triple: p.triple, staff: null, auto_sig: p.sig,
+      //  말레이시아는 비고에 호텔이 없으면 기본 설정의 맨 위 호텔(목록은 정렬 순서로 온다) — 한 리조트 상품이라 비고에 적지 않는다(Min 2026-12-22)
+      var dh = g === 'my' ? mine(hotels)[0] : null, hid = p.hotelId || (dh && dh.id) || null;
+      return { event_seq: b.event_seq, hotel_id: hid, hr: !!hid, twin: p.twin, single: p.single, triple: p.triple, staff: null, auto_sig: p.sig,
         golf: p.golf.filter(function (x) { return x.date && x.courseId; }).map(function (x, i) { return { play_date: x.date, course_id: x.courseId, sort: i }; }) };
     });
   }

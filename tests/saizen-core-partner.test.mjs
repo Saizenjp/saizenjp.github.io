@@ -863,3 +863,9 @@ test('말레이시아 실제 상품명(2026-12-22) — 닐라이스프링스CC �
   assert.deepEqual(C.partnerSegment('[7박 9일] 닐라이스프링스CC 골프 투어 - 대한항공', '2027-01-05', '2027-01-13', 'malaysia'), { from: '2027-01-05', to: '2027-01-12', nights: 7, sure: true, pos: 'all' });
   assert.equal(C.partnerSegment('[10박 11일] 닐라이스프링스CC 골프 투어 - 말레이시아항공', '2027-01-05', '2027-01-15', 'malaysia').nights, 10);
 });
+
+test('말레이시아 — 비고에 호텔이 없으면 맨 위(기본) 호텔, 비고에 있으면 그 호텔 · 구마모토는 비워 둔다', () => {
+  const h = [{ id: 9, name_ko: '가나호텔', name_ja: 'ガナ', grp: 'my' }, { id: 10, name_ko: '다라호텔', name_ja: 'ダラ', grp: 'my' }, { id: 1, name_ko: '마바호텔', name_ja: 'マバ', grp: 'jp' }], b = (br, r) => ({ event_seq: 1, brand: br, pax: 2, remark_local: r, seg_from: '2027-03-02', seg_to: '2027-03-05', product_name: 'x' });
+  assert.equal(C.partnerPlanRows([b('malaysia', '')], h, [])[0].hotel_id, 9); assert.equal(C.partnerPlanRows([b('malaysia', '다라호텔 / 1룸')], h, [])[0].hotel_id, 10);
+  assert.equal(C.partnerPlanRows([b('kumamoto', '')], h, [])[0].hotel_id, null);
+});
