@@ -21,7 +21,7 @@ test('partnerBrand — 구마모토 시내(한/일/영) · 트라이얼(가정 �
   const combo = '[5박 6일] 구마모토 시내호텔 3박 + 야마나미리조트 2박';
   assert.equal(C.accomFromProduct(combo), '야마나미리조트');
   assert.equal(C.accomFromProduct('[7박 8일] 트라이얼 리조트 7박'), '');   // 단독 상품은 bookings 에 안 들어간다(종전과 같음)
-  assert.deepEqual(C.PARTNER_BRANDS.map(b => b.key), ['kumamoto', 'trial']);
+  assert.deepEqual(C.PARTNER_BRANDS.map(b => b.key), ['kumamoto', 'trial', 'malaysia']);
   assert.equal(C.partnerLabel('kumamoto', 'ko'), '구마모토 시내 상품');
   assert.equal(C.partnerLabel('trial', 'ja'), 'トライアルリゾート商品');
   assert.equal(C.partnerLabel('kumamoto', 'en', true), 'Kumamoto city');
@@ -221,7 +221,7 @@ test('partnerQuote v2 — 행 배열: 호텔별·코스별·좁은 기간 반영
 });
 test('인솔 요금 = 상품별(Min 2026-11-11 「시내투어와 트라이얼이 다르다 · 1박당 비용 · 상품도 정하게」) — ref_id 가 상품 번호, 없으면 공통', () => {
   assert.equal(C.partnerBrandRef('kumamoto'), 1); assert.equal(C.partnerBrandRef('trial'), 2); assert.equal(C.partnerBrandRef('x'), null); assert.equal(C.partnerBrandRef(''), null);
-  assert.deepEqual(C.PARTNER_BRANDS.map(b => b.ref), [1, 2]);                              // 번호는 DB(partner_rates.ref_id)에 저장되므로 바꾸지 않는다
+  assert.deepEqual(C.PARTNER_BRANDS.map(b => b.ref), [1, 2, 3]);                              // 번호는 DB(partner_rates.ref_id)에 저장되므로 바꾸지 않는다
   const base = [{ id: 1, kind: 'hotel', ref_id: null, prices: { twin: { wk: 100, hi: 100 } } }, { id: 2, kind: 'golf', ref_id: null, prices: { wk: 10, sat: 10, sun: 10 } }];
   const guide = [
     { id: 3, kind: 'guide', ref_id: null, prices: { day: 5, last: 2 } },                   // 전 상품 공통
@@ -826,4 +826,17 @@ test('partnerFlightFix — 변경이 있으면 변경값, 없으면 원본 · �
   r = C.partnerFlightFix(ms, { in: { time: '25:99' }, out: {} });                       // 읽을 수 없는 시각은 무시
   assert.deepEqual(r.changed, { in: false, out: false });
   assert.deepEqual(C.partnerFlightFix([], { in: { flight: 'KE1' } }).members, []);
+});
+
+test('말레이시아 상품 — 나라·대표 도시 이름으로 잡고, 묶음(grp)은 구마모토 쪽과 다르다', () => {
+  for (const n of ['[3박 5일] 말레이시아 코타키나발루 골프', '코타 키나발루 골프 4박 5일', '쿠알라룸푸르 골프', '조호바루 3색 골프', '조호르바루 골프', '페낭 골프', 'マレーシア ゴルフ 4泊', 'Malaysia golf']) assert.equal(C.partnerBrand(n), 'malaysia', n);
+  for (const n of ['[4박 5일] 구마모토 시내 호텔 + 3색 골프', '[7박 8일] 트라이얼 리조트 7박', '[7박 8일] 야마나미리조트 7박']) assert.notEqual(C.partnerBrand(n), 'malaysia', n);
+  assert.equal(C.partnerGrp('malaysia'), 'my'); assert.equal(C.partnerGrp('kumamoto'), 'jp'); assert.equal(C.partnerGrp('trial'), 'jp'); assert.equal(C.partnerGrp(''), 'jp');
+  assert.equal(C.partnerLabel('malaysia', 'ko'), '말레이시아 상품');
+});
+test('말레이시아 「3박 5일」(밤 비행기 귀국) = 상품명 박수까지만 숙박, 구마모토 쪽 판정은 그대로', () => {
+  assert.deepEqual(C.partnerSegment('[3박 5일] 코타키나발루 골프', '2027-03-01', '2027-03-05', 'malaysia'), { from: '2027-03-01', to: '2027-03-04', nights: 3, sure: true, pos: 'all' });
+  assert.deepEqual(C.partnerSegment('[4박 5일] 코타키나발루 골프', '2027-03-01', '2027-03-05', 'malaysia'), { from: '2027-03-01', to: '2027-03-05', nights: 4, sure: true, pos: 'all' });
+  assert.equal(C.partnerSegment('코타키나발루 골프', '2027-03-01', '2027-03-05', 'malaysia').nights, 4);
+  assert.equal(C.partnerSegment('[3박 5일] 구마모토 시내 호텔', '2027-03-01', '2027-03-05', 'kumamoto').nights, 4);
 });

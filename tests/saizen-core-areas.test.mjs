@@ -56,10 +56,14 @@ test('SQL seed(최신 area_tree 재시드 = 195) 와 AREA_TREE 가 같다', () =
   const sql226 = readFileSync(new URL('../ops/hub/sql/226_lodge_ganji.sql', import.meta.url), 'utf8');
   const blk226 = sql226.slice(sql226.indexOf('insert into public.area_tree'), sql226.indexOf('on conflict (child)'));
   for (const m of blk226.matchAll(/\('([a-z_]+)','([a-z_]+)'\)/g)) seed[m[1]] = m[2];
+  //  233: partner_malaysia → malaysia (한 줄 추가)
+  const sql233 = readFileSync(new URL('../ops/hub/sql/233_partner_malaysia.sql', import.meta.url), 'utf8');
+  const blk233 = sql233.slice(sql233.indexOf('insert into public.area_tree'), sql233.indexOf('on conflict (child)'));
+  for (const m of blk233.matchAll(/\('([a-z_]+)','([a-z_]+)'\)/g)) seed[m[1]] = m[2];
   const mine = {};
   Object.keys(C.AREA_TREE).forEach(p => C.AREA_TREE[p].forEach(c => { mine[c] = p; }));
   assert.deepEqual(seed, mine);
-  assert.equal(Object.keys(mine).length, 42);   // 226: ganji_sheet(간지호텔 예약표)
+  assert.equal(Object.keys(mine).length, 43);   // 226: ganji_sheet(간지호텔 예약표) · 233: partner_malaysia(말레이시아 상품)
   assert.equal(C.areaAllowed({ role: 'staff', areas: ['ganji_sheet'], read_areas: [] }, ['shizu_sheet']), null);   // 간지 권한으로 시즈 예약표는 못 연다
   assert.equal(C.areaAllowed({ role: 'staff', areas: ['shizu'], read_areas: [] }, ['ganji_sheet']), null);   // 195: sales_proshop(골프샵 매출)   // 159: partner_kumamoto·partner_trial(자회사 상품) · 192: sales_fnb·sales_front·sales_golf(부서별 매출) · 194: inv_proshop(골프샵 재고)
   // 골프샵은 골프 묶음과 별개(Min 2026-11-26): golf 권한으로는 골프샵 재고를 못 열고, proshop 권한으로는 코스·카트를 못 연다
@@ -75,6 +79,11 @@ test('SQL seed(최신 area_tree 재시드 = 195) 와 AREA_TREE 가 같다', () =
   assert.equal(C.areaAllowed({ role: 'staff', areas: ['golf', 'pos'], read_areas: [] }, ['sales_golf']), null);
   assert.equal(C.areaAllowed({ role: 'manager', areas: [], read_areas: ['sales'] }, ['sales_front']), 'read');
   assert.deepEqual(C.AREA_TREE.partner, ['partner_kumamoto', 'partner_trial']);
+  assert.deepEqual(C.AREA_TREE.malaysia, ['partner_malaysia']);
+  //  233: 구마모토 담당자는 말레이시아를, 말레이시아 담당자는 구마모토를 보지 못한다(부모가 다르다)
+  assert.equal(C.areaAllowed({ role: 'staff', areas: ['partner'], read_areas: [] }, ['partner_malaysia']), null);
+  assert.equal(C.areaAllowed({ role: 'staff', areas: ['partner_malaysia'], read_areas: [] }, ['partner_kumamoto', 'partner_trial']), null);
+  assert.equal(C.areaAllowed({ role: 'staff', areas: ['partner_malaysia'], read_areas: [] }, ['partner_malaysia']), 'write');
   // 자회사 계정: 상품 하나만 → 그 카드만 · 부모 partner → 둘 다 · 다른 그룹 카드는 못 연다
   const ku = { role: 'staff', areas: ['partner_kumamoto'], read_areas: [] };
   assert.equal(C.areaAllowed(ku, ['partner_kumamoto']), 'write');

@@ -409,8 +409,15 @@
       short: { ja: '熊本市内', ko: '구마모토 시내', en: 'Kumamoto city' } },
     { key: 'trial', ref: 2, re: /트라이얼|トライアル|\btrial\b/i,
       label: { ja: 'トライアルリゾート商品', ko: '트라이얼 리조트 상품', en: 'Trial Resort products' },
-      short: { ja: 'トライアル', ko: '트라이얼', en: 'Trial' } }
+      short: { ja: 'トライアル', ko: '트라이얼', en: 'Trial' } },
+    //  말레이시아 상품(Min 2026-12-22 「구마모토 시내 상품처럼」) — grp 'my' = 호텔·골프장·차량·요금·담당자를 구마모토 쪽(grp 없음 = 'jp')과 따로 둔다(SQL 233).
+    //   엠클릭의 실제 상품명은 아직 받지 못했다 — 나라 이름과 대표 도시 이름으로 잡는다. 다르면 re 한 줄만 고친다.
+    { key: 'malaysia', ref: 3, grp: 'my', re: /말레이시아|코타\s*키나발루|쿠알라\s*룸푸르|조호르?\s*바루|페낭|랑카위|말라카|マレーシア|コタキナバル|クアラルンプール|ジョホール|ペナン|ランカウイ|マラッカ|malaysia|kota\s*kinabalu|kuala\s*lumpur|johor|penang|langkawi|malacca|melaka/i,
+      label: { ja: 'マレーシア商品', ko: '말레이시아 상품', en: 'Malaysia products' },
+      short: { ja: 'マレーシア', ko: '말레이시아', en: 'Malaysia' } }
   ];
+  //  상품 묶음 — 'jp'(구마모토 시내·트라이얼) | 'my'(말레이시아). 기본 설정 표의 grp 열·권한 묶음과 같은 값(DB partner_brand_grp).
+  function partnerGrp(key) { var d = partnerBrandDef(key); return (d && d.grp) || 'jp'; }
   function partnerBrandDef(key) {
     for (var i = 0; i < PARTNER_BRANDS.length; i++) if (PARTNER_BRANDS[i].key === key) return PARTNER_BRANDS[i];
     return null;
@@ -455,8 +462,13 @@
     var lod = segs.filter(isLodging);
     var idx = -1; lod.forEach(function (sg, i) { if (idx < 0 && def.re.test(sg)) idx = i; });
     if (idx < 0) return full;
-    if (lod.length < 2) return { from: d, to: a, nights: total, sure: true, pos: 'all' };
     var nOf = function (sg) { var ms = sg.match(/(\d+)\s*박/g); if (!ms) return NaN; return Number(ms[ms.length - 1].match(/(\d+)/)[1]); };
+    if (lod.length < 2) {
+      //  말레이시아의 「3박 5일」 = 밤 비행기로 돌아와 숙박이 하루 짧다 → 상품명 박수가 예약 박수보다 꼭 1 적으면 그 박수까지만 묵는다.
+      var sn = def.grp === 'my' ? nOf(String(name)) : NaN;
+      if (sn > 0 && sn === total - 1) return { from: d, to: isoShift(d, sn), nights: sn, sure: true, pos: 'all' };
+      return { from: d, to: a, nights: total, sure: true, pos: 'all' };
+    }
     var ns = lod.map(nOf);
     var missing = []; ns.forEach(function (n, i) { if (!(n >= 0)) missing.push(i); });
     if (missing.length > 1) return full;
@@ -2754,6 +2766,7 @@
     shizu:   ['shizu_sheet', 'inv_shizu'],
     ganji:   ['ganji_sheet'],   // 간지호텔 예약표(SQL 226, Min 2026-12-15 「간지호텔에도 담당자 · 방배정까지」) — 시즈노야도와 따로: 한쪽 권한으로 다른 숙소 방은 못 쓴다
     partner: ['partner_kumamoto', 'partner_trial'],   // 자회사 상품(SQL 159, Min 2026-10-30): 상품별로 담당자를 따로 지정 — 카드·페이지 노출 + partner_* 표 RLS 읽기
+    malaysia: ['partner_malaysia'],   // 말레이시아 상품(SQL 233, Min 2026-12-22) — partner 와 부모가 다르다: 서로의 호텔·요금 설정을 보거나 고치지 못한다
     proshop: ['inv_proshop'],   // 골프샵(SQL 194, Min 2026-11-26 「골프샵은 골프 코스 관리 등과는 완전 별개」): golf 묶음과 따로 — 골프샵 재고
     sales:   ['sales_fnb', 'sales_front', 'sales_golf', 'sales_proshop']   // sales_proshop = 골프샵 매출(SQL 195, Min 2026-11-26) · 부서별 매출(SQL 192, Min 2026-11-25 「부서장이 보게 · 별도 체크」): 부서장에게만 따로 체크 — dept_sales RPC 가 자식 키를 직접 본다(정산·관리자는 전 부서)
   };
@@ -3238,6 +3251,7 @@
     saleTypeFromProduct: saleTypeFromProduct,
     roomTypeSingles: roomTypeSingles, roomTypeAnnex: roomTypeAnnex, ROOMTYPE_ANNEX_RE: ROOMTYPE_ANNEX_RE, ROOMTYPE_FROM: ROOMTYPE_FROM, roomTypeOn: roomTypeOn, compactRequest: compactRequest, compactSplit: compactSplit,
     PARTNER_BRANDS: PARTNER_BRANDS,
+    partnerGrp: partnerGrp,
     partnerBrand: partnerBrand,
     partnerBrandDef: partnerBrandDef, partnerBrandRef: partnerBrandRef,
     partnerFormParse: partnerFormParse, partnerLgcParse: partnerLgcParse, partnerLgcIsSheet: partnerLgcIsSheet, partnerFormMatch: partnerFormMatch,
