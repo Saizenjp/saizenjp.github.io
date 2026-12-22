@@ -1236,6 +1236,54 @@
   }
   function partnerRouteOf(leg) { return { in: ['airport', 'hotel'], golf_out: ['hotel', 'course'], golf_back: ['course', 'hotel'], out: ['hotel', 'airport'] }[leg] || ['', '']; }
   function partnerLegOf(from, to) { if (from === 'airport') return 'in'; if (to === 'airport') return 'out'; if (from === 'hotel' && to === 'course') return 'golf_out'; if (from === 'course' && to === 'hotel') return 'golf_back'; return 'other'; }
+  // ── 현장에서 바꾼 내용 표시(Min 2026-12-22 「호텔·골프장·송영을 바꾸고, 바뀐 건에는 빨간 원」) ──
+  //   스냅숏 snap = {hotel, rooms:[트윈,더블,싱글,트리플], golf:[{d 날짜, c 골프장, t 티오프}]}.
+  //   chg = {hotel|rooms|golf:{from 처음 값, by, at}, disp:{ch:['날짜|구간'], off:['날짜|구간'], by, at}} — partner_ops.chg(SQL 236).
+  //   「바뀜」 = 이미 있던 값이 달라진 것. 빈 칸을 처음 채운 것(호텔 미지정 → 지정, 빈 티오프 → 시각)은 바뀐 것이 아니다. 처음 값으로 돌아오면 표시도 사라진다.
+  //   def = 기본 골프장(말레이시아). 줄이 없는 날은 기본 골프장이므로, 기본과 다른 골프장을 적은 날도 바뀐 것이다.
+  function _chgRows(a) { return (a || []).map(function (r) { return { d: String(r.d || '').slice(0, 10), c: Number(r.c) || 0, t: _hm(r.t) || '' }; }).filter(function (r) { return r.d; }).sort(function (x, y) { return (x.d + x.t + x.c) < (y.d + y.t + y.c) ? -1 : 1; }); }
+  function partnerGolfChange(from, now, def) {
+    var F = _chgRows(from), src = now || [], used = {}, gone = [], flags = [], i;
+    var N = src.map(function (r) { return _chgRows([r])[0] || { d: '', c: 0, t: '' }; }); def = Number(def) || 0;
+    F.forEach(function (f) { var hit = -1, pass;
+      for (pass = 0; pass < 2 && hit < 0; pass++) for (i = 0; i < N.length; i++) { if (used[i] || N[i].d !== f.d) continue; if (f.c && N[i].c !== f.c) continue; if (f.t && N[i].t !== f.t) continue; if (!pass && (N[i].c !== f.c || N[i].t !== f.t)) continue; hit = i; break; }
+      if (hit >= 0) used[hit] = true; else if (f.c || f.t) gone.push(f); });
+    N.forEach(function (n, k) { flags[k] = !used[k] && !!n.d && (gone.some(function (f) { return f.d === n.d; }) || !!(def && n.c && n.c !== def)); });
+    return { changed: gone.length > 0 || flags.some(Boolean), gone: gone, rows: flags };
+  }
+  function _chgClean(c) { for (var k in c) if (c[k]) return c; return null; }
+  function _chgCopy(c) { var o = {}; ['hotel', 'rooms', 'golf', 'disp'].forEach(function (k) { if (c && c[k]) o[k] = c[k]; }); return o; }
+  function partnerChgNext(chg, before, after, meta) {
+    var out = _chgCopy(chg), m = meta || {}, same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+    var part = function (k, b, a, blank, changed) { if (same(b, a)) return; var from = out[k] ? out[k].from : b; if (!out[k] && blank) return;
+      if (changed(from, a)) out[k] = { from: from, by: m.by || '', at: m.at || '' }; else delete out[k]; };
+    var rm = function (r) { return [0, 1, 2, 3].map(function (i) { return Number((r || [])[i]) || 0; }); }, b = before || {}, a = after || {};
+    part('hotel', Number(b.hotel) || 0, Number(a.hotel) || 0, !(Number(b.hotel) || 0), function (x, y) { return !same(x, y); });
+    part('rooms', rm(b.rooms), rm(a.rooms), !rm(b.rooms).some(Boolean), function (x, y) { return !same(x, y); });
+    part('golf', _chgRows(b.golf), _chgRows(a.golf), false, function (x, y) { return partnerGolfChange(x, y, m.def).changed; });
+    return _chgClean(out);
+  }
+  //  수배서(원본)가 새 값을 말해서 화면이 따라간 항목은 「현장에서 바꾼 것」이 아니다 — 그 항목의 표시를 지운다. what = {hotel, rooms, golf:[날짜…]}
+  function partnerChgRebase(chg, what, now, def) {
+    var out = _chgCopy(chg), w = what || {}; if (w.hotel) delete out.hotel; if (w.rooms) delete out.rooms;
+    if (out.golf && w.golf && w.golf.length) { var N = _chgRows(now && now.golf), inD = function (r) { return w.golf.indexOf(r.d) >= 0; }, f = _chgRows(out.golf.from).filter(function (r) { return !inD(r); }).concat(N.filter(inD));
+      if (partnerGolfChange(f, N, def).changed) out.golf = { from: _chgRows(f), by: out.golf.by, at: out.golf.at }; else delete out.golf; }
+    return _chgClean(out);
+  }
+  //  송영 [저장] 계산 — 화면의 줄(저장 줄 id 있음 / 자동 줄 auto / 새 줄) → 무엇을 저장·삭제하고, 자동 계획 중 무엇을 내지 않을지(off).
+  //   저장 줄이 있는 날짜·구간에는 자동 줄이 나오지 않으므로, 같은 날짜·구간의 손대지 않은 자동 줄(차 2대)도 함께 저장한다.
+  //   지웠거나 다른 날짜·구간으로 옮긴 자동 줄은 off 에 적어 다시 나오지 않게 한다. rows=[{id,auto,del,dirty,key 원래 날짜|구간,trip_date,leg}]
+  function partnerDispDiff(rows, prev) {
+    prev = prev || {}; var K = function (r) { return String(r.trip_date || '').slice(0, 10) + '|' + r.leg; }, set = {}, off = {}, ch = {}, save = [], del = [];
+    (prev.off || []).forEach(function (k) { off[k] = 1; }); (prev.ch || []).forEach(function (k) { ch[k] = 1; });
+    var isNew = function (r) { return !r.id && !r.auto; }, live = (rows || []).filter(function (r) { return !r.del; });
+    (rows || []).forEach(function (r) { if (r.del) { if (r.id) del.push(r.id); if (r.id || r.auto) { off[r.key] = 1; ch[r.key] = 1; } return; }
+      if (r.dirty || isNew(r)) { save.push(r); set[K(r)] = 1; if (!r.fill) ch[K(r)] = 1; if (r.key && r.key !== K(r)) { off[r.key] = 1; ch[r.key] = 1; } } else if (r.id) set[K(r)] = 1; });
+    var touched = save.length > 0 || del.length > 0 || (rows || []).some(function (r) { return r.del && r.auto; });
+    if (touched) live.forEach(function (r) { if (r.auto && !r.dirty && (set[r.key] || off[r.key])) { save.push(r); set[r.key] = 1; } });
+    return { save: save, del: del, touched: touched, off: Object.keys(off).filter(function (k) { return !set[k]; }).sort(), ch: Object.keys(ch).sort() };
+  }
+
   //  송영 구간 계획 — team={dep(구간 시작),arr(구간 끝=체크아웃),fullDep,fullArr,arrTime(현지 도착),retTime(현지 출발)} · golf=[{play_date,tee_time}]
   //   도착일: 공항→호텔 / 그날 골프면 공항→골프장(도착+50+50+15분 안에 티오프면 호텔 경유) + 골프장→호텔
   //   중간일: 호텔→골프장(티 −60) · 골프장→호텔
@@ -3337,7 +3385,7 @@
     partnerRateRows: partnerRateRows, partnerRateCands: partnerRateCands, partnerPrice: partnerPrice,
     PARTNER_TRAVEL_MIN: PARTNER_TRAVEL_MIN, PARTNER_BUS_MIN: PARTNER_BUS_MIN, PARTNER_POINTS: PARTNER_POINTS,
     partnerAliasList: partnerAliasList, partnerFindNames: partnerFindNames, partnerRemarkPlan: partnerRemarkPlan,
-    partnerVehiclePlan: partnerVehiclePlan, partnerLegPlan: partnerLegPlan, partnerRouteOf: partnerRouteOf, partnerLegOf: partnerLegOf,
+    partnerVehiclePlan: partnerVehiclePlan, partnerLegPlan: partnerLegPlan, partnerGolfChange: partnerGolfChange, partnerChgNext: partnerChgNext, partnerChgRebase: partnerChgRebase, partnerDispDiff: partnerDispDiff, partnerRouteOf: partnerRouteOf, partnerLegOf: partnerLegOf,
     partnerHotelList: partnerHotelList, partnerGenderMF: partnerGenderMF, partnerCountryCode: partnerCountryCode,
     partnerRoomSlots: partnerRoomSlots, partnerRoomLabel: partnerRoomLabel, partnerRooming: partnerRooming, partnerGolfGroups: partnerGolfGroups, partnerFormPins: partnerFormPins, partnerFlightFix: partnerFlightFix,
     nmCodeConflict: nmCodeConflict,

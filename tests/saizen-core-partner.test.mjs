@@ -878,3 +878,51 @@ test('말레이시아 상품명의 「여행사」 = 메리트 연계 여행사,
   assert.notEqual(r('여행사 가나다투어 [4박 6일] 닐라이스프링스CC 골프 투어', 'malaysia'), '메리트 연계 여행사');
   assert.equal(r('여행사 [4박 6일] 구마모토 시내 호텔', 'kumamoto'), '여행사(미기재)');
 });
+
+test('partnerChgNext — 있던 값이 바뀌면 처음 값을 남기고, 처음 값으로 돌아오면 지운다 · 빈 칸을 채운 것은 변경 아님', () => {
+  const S = (hotel, rooms, golf) => ({ hotel, rooms, golf }), m = { by: '가', at: 't1' };
+  assert.equal(C.partnerChgNext(null, S(0, [0, 0, 0, 0], []), S(3, [2, 0, 0, 0], [{ d: '2027-03-03', c: 1, t: '' }]), m), null);        // 첫 배정
+  let c = C.partnerChgNext(null, S(3, [2, 0, 0, 0], []), S(4, [2, 0, 0, 0], []), m);
+  assert.deepEqual(c, { hotel: { from: 3, by: '가', at: 't1' } });
+  c = C.partnerChgNext(c, S(4, [2, 0, 0, 0], []), S(5, [1, 0, 2, 0], []), { by: '나', at: 't2' });
+  assert.equal(c.hotel.from, 3); assert.equal(c.hotel.by, '나'); assert.deepEqual(c.rooms.from, [2, 0, 0, 0]);                        // 처음 값이 남는다
+  c = C.partnerChgNext(c, S(5, [1, 0, 2, 0], []), S(3, [2, 0, 0, 0], []), m); assert.equal(c, null);                                  // 되돌림
+  const g = [{ d: '2027-03-03', c: 1, t: '07:50' }, { d: '2027-03-04', c: 2, t: '' }];
+  assert.equal(C.partnerChgNext(null, S(3, [], g), S(3, [], [g[0], { d: '2027-03-04', c: 2, t: '08:00' }]), m), null);                // 빈 티오프 채움
+  assert.equal(C.partnerChgNext(null, S(3, [], g), S(3, [], [...g, { d: '2027-03-05', c: 2, t: '' }]), m), null);                     // 새 날 추가
+  c = C.partnerChgNext(null, S(3, [], g), S(3, [], [{ d: '2027-03-03', c: 1, t: '08:10' }, g[1]]), m); assert.ok(c.golf);             // 티오프 변경
+  c = C.partnerChgNext(null, S(3, [], g), S(3, [], [g[0]]), m); assert.ok(c.golf);                                                    // 날 삭제
+});
+
+test('partnerGolfChange — 줄마다 표시 · 기본 골프장이 있으면 다른 골프장을 적은 날도 변경', () => {
+  const g = [{ d: '2027-03-03', c: 1, t: '' }, { d: '2027-03-04', c: 2, t: '' }];
+  const r = C.partnerGolfChange(g, [{ d: '2027-03-03', c: 9, t: '' }, { d: '2027-03-04', c: 2, t: '09:00' }]);
+  assert.deepEqual(r.rows, [true, false]); assert.equal(r.gone.length, 1);
+  assert.deepEqual(C.partnerGolfChange([], [{ d: '2027-03-03', c: 5, t: '' }], 7).rows, [true]);
+  assert.equal(C.partnerGolfChange([], [{ d: '2027-03-03', c: 7, t: '08:00' }], 7).changed, false);
+  assert.equal(C.partnerGolfChange([], [{ d: '2027-03-03', c: 5, t: '' }]).changed, false);
+  // 같은 날 두 줄(티오프 없음 1 · 있음 1) — 순서가 달라도 서로 잘못 짝지어지지 않는다
+  assert.equal(C.partnerGolfChange([{ d: 'x', c: 1, t: '' }, { d: 'x', c: 1, t: '08:00' }], [{ d: 'x', c: 1, t: '08:00' }, { d: 'x', c: 1, t: '' }]).changed, false);
+});
+
+test('partnerChgRebase — 수배서가 새 값을 말한 항목은 표시를 지운다(다른 날의 골프 변경은 남는다)', () => {
+  const chg = { hotel: { from: 3 }, rooms: { from: [1, 0, 0, 0] }, golf: { from: [{ d: '2027-03-03', c: 1, t: '' }, { d: '2027-03-04', c: 2, t: '' }], by: '가', at: 't' }, disp: { ch: ['a|in'], off: [] } };
+  const now = { golf: [{ d: '2027-03-03', c: 9, t: '' }, { d: '2027-03-04', c: 8, t: '' }] };
+  const r = C.partnerChgRebase(chg, { hotel: true, golf: ['2027-03-03'] }, now);
+  assert.equal(r.hotel, undefined); assert.ok(r.rooms); assert.ok(r.disp); assert.deepEqual(C.partnerGolfChange(r.golf.from, now.golf).rows, [false, true]);
+  assert.equal(C.partnerChgRebase({ golf: chg.golf }, { golf: ['2027-03-03', '2027-03-04'] }, now), null);
+  assert.equal(C.partnerChgRebase(null, { hotel: true }, now), null);
+});
+
+test('partnerDispDiff — 고친 줄만 저장, 같은 구간의 다른 차도 함께, 지운 자동 줄은 다시 나오지 않게', () => {
+  const A = (key, o) => Object.assign({ auto: true, key, trip_date: key.split('|')[0], leg: key.split('|')[1] }, o), D = '2027-03-03';
+  let r = C.partnerDispDiff([A(D + '|in'), A(D + '|golf_back')]); assert.equal(r.touched, false); assert.equal(r.save.length, 0);
+  r = C.partnerDispDiff([A(D + '|in', { dirty: true }), A(D + '|in'), A(D + '|golf_back')]);
+  assert.equal(r.save.length, 2); assert.deepEqual(r.ch, [D + '|in']); assert.deepEqual(r.off, []);                    // 차 2대 중 1대만 고침
+  r = C.partnerDispDiff([A(D + '|in', { del: true }), A(D + '|in')]); assert.equal(r.save.length, 1); assert.deepEqual(r.off, []);   // 2대 중 1대 삭제
+  r = C.partnerDispDiff([A(D + '|in', { del: true })]); assert.deepEqual(r.off, [D + '|in']); assert.equal(r.touched, true);
+  r = C.partnerDispDiff([A(D + '|in', { dirty: true, leg: 'other' })]); assert.deepEqual(r.off, [D + '|in']); assert.equal(r.save.length, 1);   // 구간 바꿈
+  r = C.partnerDispDiff([{ id: 5, key: D + '|in', trip_date: D, leg: 'in', del: true }]); assert.deepEqual(r.del, [5]); assert.deepEqual(r.off, [D + '|in']);
+  r = C.partnerDispDiff([{ trip_date: D, leg: 'in' }], { off: [D + '|in'], ch: [D + '|in'] }); assert.deepEqual(r.off, []); assert.equal(r.save.length, 1);   // 지운 구간을 새로 추가
+  r = C.partnerDispDiff([A(D + '|golf_back', { dirty: true, fill: true })]); assert.deepEqual(r.ch, []); assert.equal(r.save.length, 1);   // 빈 시각을 채운 것은 변경 아님
+});
