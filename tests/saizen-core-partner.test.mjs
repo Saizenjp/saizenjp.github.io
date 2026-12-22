@@ -857,3 +857,9 @@ test('비고 자동 채움 행 — 같은 묶음의 호텔만 견준다', () => 
   const h = [{ id: 1, name_ko: '다라호텔', name_ja: 'ダラ', grp: 'jp' }, { id: 9, name_ko: '다라호텔', name_ja: 'ダラ', grp: 'my' }], b = br => ({ event_seq: 1, brand: br, pax: 2, remark_local: '다라호텔 / 1룸', seg_from: '2027-03-02', seg_to: '2027-03-05', product_name: 'x' });
   assert.equal(C.partnerPlanRows([b('malaysia')], h, [])[0].hotel_id, 9); assert.equal(C.partnerPlanRows([b('kumamoto')], h, [])[0].hotel_id, 1);
 });
+
+test('말레이시아 실제 상품명(2026-12-22) — 닐라이스프링스CC 는 항공사와 상관없이 말레이시아, 박수는 상품명대로', () => {
+  for (const n of ['[7박 9일] 닐라이스프링스CC 골프 투어 - 바틱항공', '여행사 [13박 15일] 닐라이스프링스CC 골프 투어 - 대한항공', '[12박 14일] 닐라이스프링스CC 골프 투어']) assert.equal(C.partnerBrand(n), 'malaysia', n);
+  assert.deepEqual(C.partnerSegment('[7박 9일] 닐라이스프링스CC 골프 투어 - 대한항공', '2027-01-05', '2027-01-13', 'malaysia'), { from: '2027-01-05', to: '2027-01-12', nights: 7, sure: true, pos: 'all' });
+  assert.equal(C.partnerSegment('[10박 11일] 닐라이스프링스CC 골프 투어 - 말레이시아항공', '2027-01-05', '2027-01-15', 'malaysia').nights, 10);
+});

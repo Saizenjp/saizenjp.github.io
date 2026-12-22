@@ -411,8 +411,8 @@
       label: { ja: 'トライアルリゾート商品', ko: '트라이얼 리조트 상품', en: 'Trial Resort products' },
       short: { ja: 'トライアル', ko: '트라이얼', en: 'Trial' } },
     //  말레이시아 상품(Min 2026-12-22 「구마모토 시내 상품처럼」) — grp 'my' = 호텔·골프장·차량·요금·담당자를 구마모토 쪽(grp 없음 = 'jp')과 따로 둔다(SQL 233).
-    //   엠클릭의 실제 상품명은 아직 받지 못했다 — 나라 이름과 대표 도시 이름으로 잡는다. 다르면 re 한 줄만 고친다.
-    { key: 'malaysia', ref: 3, grp: 'my', re: /말레이시아|코타\s*키나발루|쿠알라\s*룸푸르|조호르?\s*바루|페낭|랑카위|말라카|マレーシア|コタキナバル|クアラルンプール|ジョホール|ペナン|ランカウイ|マラッカ|malaysia|kota\s*kinabalu|kuala\s*lumpur|johor|penang|langkawi|malacca|melaka/i,
+    //   실제 상품명(2026-12-22 첫 등록 140팀) = 「[N박 M일] 닐라이스프링스CC 골프 투어 - 항공사」. 나라·대표 도시 이름도 함께 잡는다. 새 상품이 생기면 re 한 줄만 고친다.
+    { key: 'malaysia', ref: 3, grp: 'my', re: /말레이시아|닐라이|코타\s*키나발루|쿠알라\s*룸푸르|조호르?\s*바루|페낭|랑카위|말라카|マレーシア|コタキナバル|クアラルンプール|ジョホール|ペナン|ランカウイ|マラッカ|ニライ|malaysia|\bnilai\b|kota\s*kinabalu|kuala\s*lumpur|johor|penang|langkawi|malacca|melaka/i,
       label: { ja: 'マレーシア商品', ko: '말레이시아 상품', en: 'Malaysia products' },
       short: { ja: 'マレーシア', ko: '말레이시아', en: 'Malaysia' } }
   ];
