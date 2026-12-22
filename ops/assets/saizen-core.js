@@ -504,12 +504,15 @@
       //  상품명에 상품 이름이 없어도 사람이 그 상품으로 고른 팀(말레이시아 등록 화면)은 예약 기간 전체로 두고 「확인」을 붙인다.
       if (!seg.sure) out.unsure++;
       var rl = pick(r, '현지 비고', '현지비고', '현지전달비고', '현지 전달비고');
+      var ag = partnerAgency({ explicit: pick(r, '여행사', '거래처', '판매처', '대리점'), remark: '', remark_local: rl, product_name: pname });
+      //  말레이시아 상품명의 「여행사」 = 메리트와 연계된 여행사라는 뜻(Min 2026-12-22) — 이름을 적어 달라는 「미기재」로 보지 않는다. 구마모토 쪽은 그대로.
+      if (ag === '여행사(미기재)' && partnerGrp(brand) === 'my') ag = '메리트 연계 여행사';
       out.bookings.push({ event_seq: seq, brand: brand, event_no: str(r['행사번호']) || null, status: status, rep_name: str(r['대표고객']) || null,
         member_type: str(r['회원권구분']) || null, pax: Number(r['예약'] || 0) || 0, dep_date: dep, arr_date: arr,
         seg_from: seg.from || dep, seg_to: seg.to || arr, seg_nights: seg.nights || null, seg_sure: !!seg.sure, combo: !!accomFromProduct(pname),
         product_name: pname || null, nights_label: str(r['기간']) || null, origin: str(r['출발지']) || null, airline: str(r['항공']) || null,
         remark: null, remark_local: rl || null,
-        agency: partnerAgency({ explicit: pick(r, '여행사', '거래처', '판매처', '대리점'), remark: '', remark_local: rl, product_name: pname }),
+        agency: ag,
         reserved_at: iso(r['예약일자'] || r['예약일']), session_ym: (dep || '').slice(0, 7) || opt.sessYm || null, synced_at: now });
       out.byBrand[brand] = (out.byBrand[brand] || 0) + 1; out.seqs.add(seq); repOf[seq] = str(r['대표고객']);
     });

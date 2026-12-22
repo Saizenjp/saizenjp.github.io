@@ -869,3 +869,12 @@ test('말레이시아 — 비고에 호텔이 없으면 맨 위(기본) 호텔, 
   assert.equal(C.partnerPlanRows([b('malaysia', '')], h, [])[0].hotel_id, 9); assert.equal(C.partnerPlanRows([b('malaysia', '다라호텔 / 1룸')], h, [])[0].hotel_id, 10);
   assert.equal(C.partnerPlanRows([b('kumamoto', '')], h, [])[0].hotel_id, null);
 });
+
+test('말레이시아 상품명의 「여행사」 = 메리트 연계 여행사, 이름이 있으면 그 이름 · 구마모토는 미기재 그대로', () => {
+  const r = (pn, br) => C.partnerImportRows([{ eventSeq: 1, '구분': '확정', '상품명': pn, '출발일자': '2027-01-05', '도착일자': '2027-01-11', '예약': 2, '대표고객': '홍길동' }], [], { brandOf: () => br }).bookings[0].agency;
+  assert.equal(r('여행사 [4박 6일] 닐라이스프링스CC 골프 투어 - 대한항공', 'malaysia'), '메리트 연계 여행사');
+  assert.equal(r('여행사[4박 6일] 닐라이스프링스CC 골프 투어 - 말레이시아항공', 'malaysia'), '메리트 연계 여행사');
+  assert.equal(r('[4박 6일] 닐라이스프링스CC 골프 투어 - 대한항공', 'malaysia'), '메리트투어');
+  assert.notEqual(r('여행사 가나다투어 [4박 6일] 닐라이스프링스CC 골프 투어', 'malaysia'), '메리트 연계 여행사');
+  assert.equal(r('여행사 [4박 6일] 구마모토 시내 호텔', 'kumamoto'), '여행사(미기재)');
+});
