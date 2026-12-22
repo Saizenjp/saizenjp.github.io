@@ -461,7 +461,7 @@
     var isLodging = function (sg) { return /\d+\s*박/.test(sg) || def.re.test(sg) || !!accomFromProduct(sg) || LODGING_RE.test(sg); };
     var lod = segs.filter(isLodging);
     var idx = -1; lod.forEach(function (sg, i) { if (idx < 0 && def.re.test(sg)) idx = i; });
-    if (idx < 0) return full;
+    if (idx < 0 && !(def.grp === 'my' && lod.length < 2)) return full;   // 말레이시아는 상품명에 나라·도시가 없어도 담당자가 골라 등록할 수 있다
     var nOf = function (sg) { var ms = sg.match(/(\d+)\s*박/g); if (!ms) return NaN; return Number(ms[ms.length - 1].match(/(\d+)/)[1]); };
     if (lod.length < 2) {
       //  말레이시아의 「3박 5일」 = 밤 비행기로 돌아와 숙박이 하루 짧다 → 상품명 박수가 예약 박수보다 꼭 1 적으면 그 박수까지만 묵는다.
@@ -483,6 +483,74 @@
     var offset = 0; for (var i = 0; i < idx; i++) offset += ns[i];
     var from = isoShift(d, offset), to = isoShift(from, n);
     return { from: from, to: to, nights: n, sure: true, pos: idx === 0 ? 'first' : (idx === lod.length - 1 ? 'last' : 'mid') };
+  }
+
+  //  엠클릭 두 파일(예약리스트·일행별예약) → 별도 원장 행(partner_bookings·partner_members). 데이터 등록(step1)과 말레이시아 데이터 등록이 같이 쓴다.
+  //   opt.brandOf(행) → 상품 열쇠('' = 이 등록에서 받지 않음) · opt.sessYm = 출발일을 못 읽은 팀의 달 · opt.now = 동기화 시각(테스트용).
+  //   전화는 읽지 않는다. 「비고」「항공비고」도 읽지 않는다(현지비고만 — Min 2026-12-09).
+  var PARTNER_STATUS = ['견적', '대기', '확정', '정산'];
+  function partnerImportRows(res, ilh, opt) {
+    opt = opt || {};
+    var out = { bookings: [], members: [], byBrand: {}, seqs: new Set(), unsure: 0 }, repOf = {}, byTeam = {}, now = opt.now || new Date().toISOString();
+    var str = function (v) { return String(v == null ? '' : v).trim(); }, iso = function (v) { return parseFlexDate(v) || null; };
+    var pick = function (r) { for (var i = 1; i < arguments.length; i++) { var v = str(r[arguments[i]]); if (v) return v; } return ''; };
+    (res || []).forEach(function (r) {
+      var status = str(r['구분']); if (PARTNER_STATUS.indexOf(status) < 0) return;
+      var seq = parseInt(str(r['eventSeq']), 10); if (!seq) return;
+      var pname = String(r['상품명'] || ''), brand = opt.brandOf ? opt.brandOf(r) : partnerBrand(pname); if (!brand) return;
+      var dep = iso(r['출발일자']), arr = iso(r['도착일자']);
+      //  말레이시아 상품명에 박수가 없으면 「기간」 열(「3박 5일」)의 박수를 쓴다
+      var seg = partnerSegment(partnerGrp(brand) === 'my' && !/\d+\s*박/.test(pname) ? pname + ' [' + str(r['기간']) + ']' : pname, dep, arr, brand);
+      //  상품명에 상품 이름이 없어도 사람이 그 상품으로 고른 팀(말레이시아 등록 화면)은 예약 기간 전체로 두고 「확인」을 붙인다.
+      if (!seg.sure) out.unsure++;
+      var rl = pick(r, '현지 비고', '현지비고', '현지전달비고', '현지 전달비고');
+      out.bookings.push({ event_seq: seq, brand: brand, event_no: str(r['행사번호']) || null, status: status, rep_name: str(r['대표고객']) || null,
+        member_type: str(r['회원권구분']) || null, pax: Number(r['예약'] || 0) || 0, dep_date: dep, arr_date: arr,
+        seg_from: seg.from || dep, seg_to: seg.to || arr, seg_nights: seg.nights || null, seg_sure: !!seg.sure, combo: !!accomFromProduct(pname),
+        product_name: pname || null, nights_label: str(r['기간']) || null, origin: str(r['출발지']) || null, airline: str(r['항공']) || null,
+        remark: null, remark_local: rl || null,
+        agency: partnerAgency({ explicit: pick(r, '여행사', '거래처', '판매처', '대리점'), remark: '', remark_local: rl, product_name: pname }),
+        reserved_at: iso(r['예약일자'] || r['예약일']), session_ym: (dep || '').slice(0, 7) || opt.sessYm || null, synced_at: now });
+      out.byBrand[brand] = (out.byBrand[brand] || 0) + 1; out.seqs.add(seq); repOf[seq] = str(r['대표고객']);
+    });
+    (ilh || []).forEach(function (r) {
+      var id = parseInt(str(r['pkgPsgrSeq']), 10), seq = parseInt(str(r['eventSeq']), 10);
+      if (!id || !seq || !out.seqs.has(seq)) return;
+      (byTeam[seq] = byTeam[seq] || []).push({ no: Number(r['No'] || 0) || 0, row: { id: id, name_kr: str(r['고객명']) || null,
+        name_en: [str(r['영문성']), str(r['영문이름'])].filter(Boolean).join(' ') || null, gender: str(r['성별']) || null,
+        name_en_last: str(r['영문성']) || null, name_en_first: str(r['영문이름']) || null,
+        birth: iso(r['생년월일']), passport_no: str(r['여권번호']) || null, passport_exp: iso(pick(r, '만료일', '여권만료일', '여권 만료일')), passport_country: pick(r, '발행국가', '발행국', '여권발행국', '국적') || null,
+        dep_flight: str(r['출발편']) || null, ret_flight: str(r['귀국편']) || null, origin: str(r['출발지']) || null, airline: str(r['항공사']) || null,
+        dep_time: str(r['한국출발']) || null, loc_arr_time: str(r['현지도착']) || null, ret_dep_time: str(r['현지출발']) || null, kor_arr_time: str(r['한국도착']) || null } });
+    });
+    Object.keys(byTeam).forEach(function (k) {
+      var seq = +k, list = byTeam[k].sort(function (a, b) { return a.no - b.no; }).map(function (x) { return x.row; });
+      var ri = repIndex(list, repOf[seq]);   // 대표자 = 예약리스트 대표고객(없으면 첫 사람)
+      list.forEach(function (p, i) { out.members.push(Object.assign({}, p, { event_seq: seq, seq_in_team: i + 1, is_rep: i === ri })); });
+    });
+    return out;
+  }
+  //  비고 → 수배 자동 채움에 보낼 행. 호텔·골프장은 그 팀 상품과 같은 묶음(grp) 것만 견준다.
+  function partnerPlanRows(live, hotels, courses) {
+    return (live || []).map(function (b) {
+      var g = partnerGrp(b.brand), mine = function (l) { return (l || []).filter(function (x) { return (x.grp || 'jp') === g; }); };
+      var p = partnerRemarkPlan([b.remark, b.remark_local], { pax: b.pax, hotels: mine(hotels), courses: mine(courses), segFrom: b.seg_from, segTo: b.seg_to, product: b.product_name });
+      return { event_seq: b.event_seq, hotel_id: p.hotelId || null, hr: !!p.hotelId, twin: p.twin, single: p.single, triple: p.triple, staff: null, auto_sig: p.sig,
+        golf: p.golf.filter(function (x) { return x.date && x.courseId; }).map(function (x, i) { return { play_date: x.date, course_id: x.courseId, sort: i }; }) };
+    });
+  }
+  //  말레이시아 등록 미리보기 — 파일의 상품명별 팀 수와 「말레이시아로 볼지」. auto = 상품명으로 판정, known = 이미 말레이시아로 등록된 팀이 있음(이름이 안 맞아도 계속 잡는다).
+  //   야마나미 권역·구마모토 쪽 상품은 목록에 넣지 않는다(고를 수 없다).
+  function partnerImportProducts(res, knownSeqs, brand) {
+    var by = {}, known = knownSeqs || new Set();
+    (res || []).forEach(function (r) {
+      var status = String(r['구분'] == null ? '' : r['구분']).trim(), seq = parseInt(String(r['eventSeq'] || ''), 10), n = String(r['상품명'] || '').trim();
+      if (PARTNER_STATUS.indexOf(status) < 0 || !seq || !n) return;
+      var b = partnerBrand(n); if (b !== brand && (b || accomFromProduct(n) || /테스트\s*상품/.test(n))) return;
+      var o = by[n] || (by[n] = { name: n, teams: 0, pax: 0, auto: b === brand, known: false });
+      o.teams++; o.pax += Number(r['예약'] || 0) || 0; if (known.has(seq)) o.known = true;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.auto || b.known) - (a.auto || a.known) || b.teams - a.teams || a.name.localeCompare(b.name); });
   }
 
   //  여행사(판매처) — Min 2026-11-02 「타 여행사 원장도 엠클릭에 넣고 메리트투어가 함께 관리 · 여행사 명은 따로 적어줄거임」
@@ -3252,6 +3320,7 @@
     roomTypeSingles: roomTypeSingles, roomTypeAnnex: roomTypeAnnex, ROOMTYPE_ANNEX_RE: ROOMTYPE_ANNEX_RE, ROOMTYPE_FROM: ROOMTYPE_FROM, roomTypeOn: roomTypeOn, compactRequest: compactRequest, compactSplit: compactSplit,
     PARTNER_BRANDS: PARTNER_BRANDS,
     partnerGrp: partnerGrp,
+    partnerImportRows: partnerImportRows, partnerPlanRows: partnerPlanRows, partnerImportProducts: partnerImportProducts,
     partnerBrand: partnerBrand,
     partnerBrandDef: partnerBrandDef, partnerBrandRef: partnerBrandRef,
     partnerFormParse: partnerFormParse, partnerLgcParse: partnerLgcParse, partnerLgcIsSheet: partnerLgcIsSheet, partnerFormMatch: partnerFormMatch,

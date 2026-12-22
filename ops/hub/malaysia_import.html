@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<!-- 말레이시아 데이터 등록(malaysia_import.html, 2026-12-22) — Min 「데이터 등록도 말레이시아 상품 데이터 등록을 할 수 있게 · 그 메뉴에서 따로」.
+     엠클릭 예약리스트·일행별예약을 읽어 말레이시아 팀만 별도 원장(partner_bookings·partner_members, brand='malaysia')에 넣는다.
+     야마나미·구마모토·트라이얼 표는 읽지도 쓰지도 않는다. 행 만들기·상품 판정은 SZCore(partnerImportRows·partnerImportProducts). 쓰기 권한 = SQL 234. -->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yamanami 운영 관리 · 말레이시아 데이터 등록</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<style> 의 ‘공통 chrome’ 구획을 통째로 유지한 채 페이지 전용 스타일만 추가.
+  ⚠ 로드 순서: <style>(inline) → <link saizen-ops.css>  (이 순서 유지).
+  ⚠ 권한 게이트가 필요하면 <body data-so-area="키">. 키 = SZCore.AREA_TREE 의 자식 키(frontdesk · room_assign · occupancy ·
+     settle_onsite · pos_front · kds · course …) 또는 트리 밖 단일 키(step1 · groupcodes · menu · board …).
+     마스터 전용 화면은 data-so-area="admin"(영역 키가 아니라 역할 검사 — 마스터만 통과).
+     새 화면은 자기 키를 갖는다(기존 키를 빌려 쓰면 권한 관리에 체크표가 없다) — AREA_TREE · SQL area_tree(+00_VERIFY) · 단위테스트 ·
+     admin.html 라벨 · 랜딩 카드까지 함께(순서는 .claude/skills/saizen-ops-change/SKILL.md §3).
+  ⚠ 아래 ?v= 값은 복사한 날의 값이다 — 복사한 뒤 다른 ops 화면과 같은 현재 값으로 맞춘다(saizen-core 도 같이).
+============================================================================ -->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yamanami 운영 관리 · (페이지명)</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* ── 공통 chrome (전 ops 페이지 공유 정본 — 수정 금지, 통째 복사) ── */
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --surface2:#f6f7f9; --surface3:#eceef1;
+    --border:#e3e6ea; --border2:#cdd2d8;
+    --text:#1f2937; --text2:#525b66; --muted:#8b919b;
+    --accent:#647548; --accent2:#9a7322; --accentSoft:#EDF0E2; --accentDeep:#4F5E38;
+    --ok:#2f7d4f; --warn:#9a7322; --err:#b13b2c;
+    --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.55;min-height:100vh}
+  .topbar{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:3px solid var(--accent);
+    padding:13px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 1px 4px rgba(15,23,42,.06)}
+  .topbar .step{font-size:10.5px;font-weight:700;color:#fff;background:var(--accent2);border-radius:99px;padding:3px 11px}
+  .navhome{font-size:12px;font-weight:700;color:var(--accent);text-decoration:none}
+  .navhome:hover{text-decoration:underline}
+  .grow{flex:1}
+  .pill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--surface3);color:var(--text2);border:1px solid var(--border)}
+  .pill.ok{background:var(--accentSoft);color:var(--ok);border-color:#b4cda0}
+  .pill.err{background:#f7e6e2;color:var(--err);border-color:#e3bdb4}
+  input,select{font-family:inherit}
+  .inp{padding:7px 11px;border:1px solid var(--border2);border-radius:6px;background:var(--surface);color:var(--text);font-size:13px}
+  .inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accentSoft)}
+  .btn{font-family:inherit;font-size:13px;font-weight:700;border-radius:7px;padding:7px 16px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;transition:.15s}
+  .btn:hover:not(:disabled){background:var(--accentDeep)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--accent)}
+  .btn.ghost:hover:not(:disabled){background:var(--accentSoft)}
+  .btn.sm{font-size:12px;padding:5px 12px}
+  .btn.xs{font-size:12px;padding:3px 9px}
+  .btn.connected{background:var(--ok);border-color:var(--ok);color:#fff}
+  .conn{padding:10px 20px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .conn input{width:230px}
+  .hint{font-size:11px;color:var(--muted)}
+  #toast{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:90vw}
+  .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.16);min-width:200px;text-align:center}
+  .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
+  .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
+  .toast.warn{border-left-color:var(--warn);background:#fbf3e2;color:#7a5a16}
+
+  main{padding:16px 20px 60px;max-width:1180px;margin:0 auto}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .panel h3{font-size:14px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .panel h3 .n{font-size:12px;color:var(--text2);font-weight:600}
+  .drops{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .drop{display:block;border:2px dashed var(--border2);border-radius:10px;padding:16px;cursor:pointer;background:var(--surface2)}
+  .drop.on{border-style:solid;border-color:var(--accent);background:var(--accentSoft)} .drop.over{border-color:var(--accent2)}
+  .drop b{display:block;font-size:14px} .drop small{color:var(--text2);font-size:12px} .drop .f{margin-top:6px;font-size:12.5px;font-weight:700;color:var(--accentDeep);word-break:break-all}
+  .drop input{display:none}
+  .pr{display:flex;gap:9px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer} .pr:last-child{border-bottom:0}
+  .pr input{margin-top:3px} .pr .nm{flex:1;min-width:0;word-break:break-word} .pr .c{white-space:nowrap;color:var(--text2);font-size:12px}
+  .bd{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:var(--surface3);color:var(--text2)} .bd.new{background:#e2efe6;color:#235c39} .bd.upd{background:#e4ecf6;color:#24507f} .bd.cx{background:#f7e6e2;color:var(--err)} .bd.wt{background:#fbf3e2;color:#7a5a16}
+  .tw{overflow:auto;max-height:480px} table.lt{border-collapse:collapse;width:100%;font-size:12.5px} .lt th,.lt td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top} .lt th{position:sticky;top:0;background:var(--surface);color:var(--text2);font-size:11.5px;white-space:nowrap} .lt .r{text-align:right} .lt .mono{font-family:var(--mono);white-space:nowrap}
+  .act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg);padding:10px 0}
+  .act .btn{font-size:14px;padding:10px 24px} .why{font-size:12.5px;font-weight:700;color:var(--err)}
+  .note{font-size:12.5px;color:var(--text2);line-height:1.6} .warnbox{border:1px solid #e3c98b;border-left:4px solid var(--warn);background:#fbf3e2;border-radius:8px;padding:10px 13px;font-size:12.5px;margin-bottom:14px;color:#6b4e12}
+  .donebox{border:1px solid #b4cda0;border-left:4px solid var(--ok);background:var(--accentSoft);border-radius:8px;padding:12px 14px;font-size:13px;margin-bottom:14px;line-height:1.7}
+  .cxr{display:flex;gap:8px;align-items:flex-start;padding:5px 2px;font-size:12.5px}
+  @media (max-width:720px){ .drops{grid-template-columns:1fr} }
+</style>
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=54.4">
+</head>
+<body data-so-area="partner_malaysia">
+<div class="topbar so-bar">
+  <a class="so-logo" href="../index.html" title="홈 / ホーム"><img class="so-logo-img" src="../../assets/logo-saizen-horizontal.svg" alt="SaiZen"></a>
+  <span class="step" id="t-step"></span>
+  <a class="navhome" href="../index.html" data-i18n="navHome">← 현장 운영</a>
+  <div class="grow so-spacer"></div>
+  <div class="so-controls">
+    <div class="so-lang">
+      <button id="so-lang-ja" onclick="__so_setLang('ja')">日本語</button>
+      <button id="so-lang-ko" onclick="__so_setLang('ko')">한국어</button>
+      <button id="so-lang-en" onclick="__so_setLang('en')">EN</button>
+    </div>
+    <button class="so-furi" id="so-furi" onclick="__so_toggleFuri()"></button>
+  </div>
+  <span class="pill" id="conn-state">미연결</span>
+</div>
+
+<div class="conn">
+  <input class="inp" id="sb-url" type="text" placeholder="Supabase Project URL" autocomplete="off">
+  <input class="inp" id="sb-key" type="password" placeholder="publishable key" autocomplete="off">
+  <button class="btn sm" id="btn-connect" type="button">연결</button>
+  <span class="hint" id="t-connHint"></span>
+</div>
+
+<main>
+  <div class="note" id="t-desc" style="margin-bottom:12px"></div>
+  <div class="warnbox" id="nosql" hidden></div>
+  <div class="donebox" id="done" hidden></div>
+  <div class="panel"><h3 id="t-files"></h3><div class="drops" id="drops"></div></div>
+  <div class="panel" id="p-prod" hidden><h3><span id="t-prod"></span></h3><div class="note" id="t-prodHint"></div><div id="prod-sbox" hidden style="margin:8px 0"><input class="inp" id="prod-q" autocomplete="off" style="width:260px;max-width:100%"></div><div id="prods" style="max-height:300px;overflow:auto"></div></div>
+  <div class="panel" id="p-team" hidden><h3><span id="t-team"></span><span class="n" id="team-sum"></span><input class="inp" id="q" autocomplete="off" style="margin-left:auto;width:220px;max-width:100%"></h3><div class="tw"><table class="lt"><thead id="th"></thead><tbody id="tb"></tbody></table></div></div>
+  <div class="panel" id="p-cx" hidden><h3><span id="t-cx"></span></h3><div class="note" id="t-cxHint"></div><div id="cxs" style="max-height:260px;overflow:auto;margin-top:6px"></div></div>
+  <div class="act" id="act" hidden><button class="btn" id="btn-go" type="button"></button><button class="btn ghost" id="btn-clear" type="button"></button><span class="why" id="why"></span><span class="note" id="step"></span></div>
+  <div class="panel"><h3 id="t-hist"></h3><div class="tw"><table class="lt"><tbody id="hist"></tbody></table></div></div>
+</main>
+
+<div id="toast"></div>
+
+<script src="../assets/saizen-core.js?v=122"></script>
+<script src="../assets/saizen-ops.js?v=54.4"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BRAND='malaysia', DB_COL='event_seq,event_no,rep_name,pax,dep_date,arr_date,cancelled_at,source';
+let supa=null, RES=null, ILH=null, FN={res:'',ilh:''}, KNOWN=null, PRODS=[], PICK={}, EX=[], PLANV=null, CXOFF=new Set(), CXASK=false, CAN=null, BUSY=false, DONE=null, HIST=[], REFS={hotels:[],courses:[]};
+const L={
+  ja:{ step:'マレーシア · データ登録', connHint:'接続情報はこのブラウザにのみ保存されます。', desc:'エムクリックの予約リストと同行者別予約から、マレーシア商品のチームだけを登録します。やまなみ・熊本市内・トライアルのデータには触れません。登録する前に、下で内容を確認できます。',
+    noSql:'このアカウントではまだマレーシアのデータを登録できません — 管理者にお問い合わせください (コード 234)', files:'1. ファイルを選ぶ', fRes:'予約リスト', fResD:'チームの一覧(必須)', fIlh:'同行者別予約', fIlhD:'名簿・航空便(なければ名簿はそのまま)', fPick:'押すか、ここにファイルを置いてください', rows:n=>`${n}行`,
+    prod:'2. マレーシアの商品', prodHint:'マレーシアの商品名は自動でチェックが入ります。名前から分からない商品は、マレーシアのものだけチェックしてください。やまなみ・熊本の商品は出ません。', prodQ:'商品名で検索', pAuto:'自動', pKnown:'登録済み', teams:n=>`${n}チーム`, prodNone:'このファイルに選べる商品がありません', 
+    team:'3. 登録するチーム', teamQ:'検索（代表者・予約番号・商品名）', sum:(t,p,n,u)=>`${t}チーム · ${p}名 (新規 ${n} · 更新 ${u})`, h:['区分','予約番号','代表者','人数','期間','名簿','ホテル・ゴルフ(備考から)','商品名'], stNew:'新規', stUpd:'更新', stWait:'待機', nights:n=>n+'泊', mem:(a,b)=>`${a}/${b}`, noHotel:'—', teamNone:'該当するチームがありません',
+    cx:n=>`4. キャンセル表示にするチーム ${n}件`, cxHint:'同じ出発日で登録済みですが、このファイルにないチームです。チェックしたチームをキャンセル表示にします(削除はしません。ファイルに戻れば元に戻ります)。', cxBig:'いつもより多いので、チェックを外してあります。一部だけのファイルなら、そのまま登録してください。',
+    go:n=>`${n}チームを登録`, clear:'選び直す', whyRes:'予約リストを入れてください', whyProd:'マレーシアの商品を1つ以上選んでください', whyConn:'接続されていません', badFile:f=>`${f} — 予約リストでも同行者別予約でもないファイルです`, readFail:'ファイルを読めませんでした', busy:'登録中…', noDate:n=>`出発日または帰国日が読めないチームが ${n}件あります — 期間を確認してください`,
+    ok:(t,m,c)=>`${t}チーム · 名簿 ${m}名を登録しました${c?` · ${c}チームをキャンセル表示にしました`:''}`, okAuto:(a,g)=>`備考から手配を自動入力: 新しいチーム ${a} · ゴルフ ${g}行`, goOps:'手配リストを開く →', fail:'登録できませんでした', failPart:'途中で止まりました。もう一度押すと同じ内容で続きから登録します。', autoFail:'手配の自動入力はできませんでした(手配リストを開くと反映されます)',
+    hist:'最近の登録', histNone:'まだ登録がありません', loadFail:'読み込み失敗', needConn:'接続してください' },
+  ko:{ step:'말레이시아 · 데이터 등록', connHint:'연결 정보는 이 브라우저에만 저장됩니다.', desc:'엠클릭의 예약리스트와 일행별예약에서 말레이시아 상품 팀만 등록합니다. 야마나미·구마모토 시내·트라이얼 데이터는 건드리지 않습니다. 등록하기 전에 아래에서 내용을 확인할 수 있습니다.',
+    noSql:'이 계정으로는 아직 말레이시아 데이터를 등록할 수 없습니다 — 관리자에게 문의해 주세요 (코드 234)', files:'1. 파일 고르기', fRes:'예약리스트', fResD:'팀 목록(필수)', fIlh:'일행별예약', fIlhD:'명단·항공편(없으면 명단은 그대로 둡니다)', fPick:'누르거나 여기에 파일을 놓으세요', rows:n=>`${n}행`,
+    prod:'2. 말레이시아 상품', prodHint:'말레이시아 상품명은 자동으로 체크됩니다. 이름만으로 알 수 없는 상품은 말레이시아 것만 체크해 주세요. 야마나미·구마모토 상품은 나오지 않습니다.', prodQ:'상품명 검색', pAuto:'자동', pKnown:'등록된 상품', teams:n=>`${n}팀`, prodNone:'이 파일에 고를 수 있는 상품이 없습니다',
+    team:'3. 등록할 팀', teamQ:'검색(대표자·예약번호·상품명)', sum:(t,p,n,u)=>`${t}팀 · ${p}명 (새로 ${n} · 갱신 ${u})`, h:['구분','예약번호','대표자','인원','기간','명단','호텔·골프(비고에서)','상품명'], stNew:'새로', stUpd:'갱신', stWait:'대기', nights:n=>n+'박', mem:(a,b)=>`${a}/${b}`, noHotel:'—', teamNone:'해당하는 팀이 없습니다',
+    cx:n=>`4. 취소로 표시할 팀 ${n}건`, cxHint:'같은 출발일에 이미 등록돼 있지만 이 파일에는 없는 팀입니다. 체크한 팀을 취소로 표시합니다(지우지 않습니다. 파일에 다시 나오면 되살아납니다).', cxBig:'평소보다 많아서 체크를 풀어 두었습니다. 일부만 담긴 파일이면 그대로 등록해 주세요.',
+    go:n=>`${n}팀 등록`, clear:'다시 고르기', whyRes:'예약리스트를 넣어 주세요', whyProd:'말레이시아 상품을 하나 이상 골라 주세요', whyConn:'연결되지 않았습니다', badFile:f=>`${f} — 예약리스트도 일행별예약도 아닌 파일입니다`, readFail:'파일을 읽지 못했습니다', busy:'등록 중…', noDate:n=>`출발일이나 귀국일을 읽지 못한 팀이 ${n}건 있습니다 — 기간을 확인해 주세요`,
+    ok:(t,m,c)=>`${t}팀 · 명단 ${m}명을 등록했습니다${c?` · ${c}팀을 취소로 표시했습니다`:''}`, okAuto:(a,g)=>`비고에서 수배 자동 입력: 새 팀 ${a} · 골프 ${g}줄`, goOps:'수배 목록 열기 →', fail:'등록하지 못했습니다', failPart:'중간에 멈췄습니다. 다시 누르면 같은 내용으로 이어서 등록합니다.', autoFail:'수배 자동 입력은 하지 못했습니다(수배 목록을 열면 반영됩니다)',
+    hist:'최근 등록', histNone:'아직 등록한 기록이 없습니다', loadFail:'불러오기 실패', needConn:'연결해 주세요' },
+  en:{ step:'Malaysia · Data registration', connHint:'Connection info is stored only in this browser.', desc:'Registers only Malaysia product teams from the M-Click booking list and roster files. Yamanami, Kumamoto city and Trial data are not touched. You can check everything below before registering.',
+    noSql:'This account cannot register Malaysia data yet — please contact the administrator (code 234)', files:'1. Choose files', fRes:'Reservation List', fResD:'List of teams (required)', fIlh:'Per-companion Reservations', fIlhD:'Roster and flights (without it, rosters stay as they are)', fPick:'Click, or drop the file here', rows:n=>`${n} rows`,
+    prod:'2. Malaysia products', prodHint:'Malaysia product names are ticked automatically. For names that do not show the country, tick only the Malaysia ones. Yamanami and Kumamoto products are not listed.', prodQ:'Search products', pAuto:'Auto', pKnown:'Registered', teams:n=>`${n} teams`, prodNone:'No selectable product in this file',
+    team:'3. Teams to register', teamQ:'Search (lead, booking no., product)', sum:(t,p,n,u)=>`${t} teams · ${p} pax (new ${n} · update ${u})`, h:['Type','Booking no.','Lead','Pax','Dates','Roster','Hotel · golf (from remark)','Product'], stNew:'New', stUpd:'Update', stWait:'Waiting', nights:n=>n+'N', mem:(a,b)=>`${a}/${b}`, noHotel:'—', teamNone:'No matching teams',
+    cx:n=>`4. Teams to mark as cancelled: ${n}`, cxHint:'These teams are registered on the same departure dates but are not in this file. Ticked teams are marked cancelled (not deleted; they come back if they reappear in a file).', cxBig:'There are more than usual, so they are left unticked. If the file is only partial, just register as is.',
+    go:n=>`Register ${n} teams`, clear:'Start over', whyRes:'Add the booking list', whyProd:'Tick at least one Malaysia product', whyConn:'Not connected', badFile:f=>`${f} — neither a booking list nor a roster file`, readFail:'Could not read the file', busy:'Registering…', noDate:n=>`${n} teams have no readable departure or return date — please check the dates`,
+    ok:(t,m,c)=>`Registered ${t} teams · ${m} roster rows${c?` · ${c} teams marked cancelled`:''}`, okAuto:(a,g)=>`Arrangements filled from remarks: ${a} new teams · ${g} golf rows`, goOps:'Open the arrangement list →', fail:'Registration failed', failPart:'It stopped partway. Press again to register the same content from there.', autoFail:'Arrangements could not be filled automatically (they are applied when the arrangement list is opened)',
+    hist:'Recent registrations', histNone:'No registrations yet', loadFail:'Load failed', needConn:'Please connect' }
+};
+function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
+function tx(k,...a){ const d=L[lang()]||L.ja, v=d[k]!==undefined?d[k]:L.ja[k]; return typeof v==='function'?v(...a):v; }
+function setConn(t,c){ const e=$('#conn-state'); e.textContent=t; e.className='pill'+(c?' '+c:''); }
+function toast(msg,cls){ const t=document.createElement('div'); t.className='toast'+(cls?' '+cls:''); t.textContent=msg; $('#toast').appendChild(t); if(window.__so_toastKeep&&window.__so_toastKeep(t)) return; setTimeout(()=>{ t.style.opacity='0'; t.style.transition='.3s'; setTimeout(()=>t.remove(),300); },2800); }
+function who(){ try{ return (window.__so_getUser&&__so_getUser())||null; }catch(e){ return null; } }
+const mmdd=d=>d?`${Number(d.slice(5,7))}/${Number(d.slice(8,10))}`:'?';
+
+// ── 파일 ── 종류는 머리글로 가린다(데이터 등록과 같은 기준)
+function kindOf(rows){ const r=rows&&rows[0]; if(!r) return ''; const has=k=>Object.prototype.hasOwnProperty.call(r,k); return has('pkgPsgrSeq')&&has('eventSeq')?'ilh':(has('eventSeq')&&has('출발일자')?'res':''); }
+function readRows(file){ return new Promise(ok=>{ const fr=new FileReader(); fr.onload=e=>{ try{ const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true}); ok({file,rows:XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})}); }catch(err){ ok({file,err}); } }; fr.onerror=()=>ok({file,err:new Error('read')}); fr.readAsArrayBuffer(file); }); }
+async function addFiles(list){
+  const files=Array.from(list||[]); if(!files.length||BUSY) return; DONE=null;
+  const got=await Promise.all(files.map(readRows)), by={res:[],ilh:[]};
+  got.forEach(x=>{ if(x.err){ toast(`${tx('readFail')}: ${x.file.name}`,'err'); return; } const k=kindOf(x.rows); if(!k){ toast(tx('badFile',x.file.name),'err'); return; } by[k].push(x); });
+  if(by.res.length){ RES=by.res.flatMap(x=>x.rows); FN.res=by.res.map(x=>x.file.name).join(', '); PICK={}; CXOFF=new Set(); await loadKnown(); }
+  if(by.ilh.length){ ILH=by.ilh.flatMap(x=>x.rows); FN.ilh=by.ilh.map(x=>x.file.name).join(', '); }
+  rebuild();
+}
+//  이미 등록된 말레이시아 팀 — 새로/갱신 구분, 취소 후보, 이름만으로 알 수 없는 상품을 다음에도 체크해 두는 데 쓴다
+async function loadKnown(){
+  EX=[]; KNOWN=new Set(); if(!supa) return;
+  try{ let pg=0; while(true){ const {data,error}=await supa.from('partner_bookings').select(DB_COL).eq('brand',BRAND).order('event_seq').range(pg,pg+999) /* 대기 포함: 등록 화면 — 파일과 견주어 새로·갱신·취소를 가른다 */; if(error) throw error; EX=EX.concat(data||[]); if(!data||data.length<1000) break; pg+=1000; }
+    KNOWN=new Set(EX.map(r=>r.event_seq)); }
+  catch(e){ toast(tx('loadFail')+': '+(e.message||e),'err'); KNOWN=null; }   /* 못 읽었으면 취소 후보를 만들지 않고 등록도 막는다 */
+  try{ const r=await supa.rpc('partner_autofill_refs'); if(!r.error&&r.data) REFS={hotels:(r.data.hotels||[]).filter(h=>h.active!==false),courses:(r.data.courses||[]).filter(c=>c.active!==false)}; }catch(e){}
+}
+function rebuild(){
+  PLANV=null; PRODS=RES?SZCore.partnerImportProducts(RES,KNOWN||new Set(),BRAND):[];
+  PRODS.forEach(p=>{ if(PICK[p.name]===undefined) PICK[p.name]=p.auto||p.known; });
+  if(RES){ const on=new Set(PRODS.filter(p=>PICK[p.name]).map(p=>p.name)), all=new Set(PRODS.map(p=>p.name)), name=r=>String(r['상품명']||'').trim();
+    const R=SZCore.partnerImportRows(RES,ILH||[],{brandOf:r=>on.has(name(r))?BRAND:''});
+    //  취소 후보 = 엠클릭으로 들어온 살아 있는 팀 가운데, 이 파일이 다루는 출발일인데 파일에 없는(또는 취소 상태인) 팀. 체크를 푼 상품의 팀은 파일에 있으므로 후보가 아니다.
+    const skip=new Set(), days=new Set(R.bookings.map(b=>b.dep_date).filter(Boolean)); RES.forEach(r=>{ const n=name(r); if(all.has(n)&&!on.has(n)) skip.add(parseInt(String(r['eventSeq']||''),10)); });
+    const alive=EX.filter(r=>!r.cancelled_at&&(r.source||'mclick')==='mclick'&&days.has(String(r.dep_date||'').slice(0,10)));
+    const cx=KNOWN?alive.filter(r=>!R.seqs.has(r.event_seq)&&!skip.has(r.event_seq)):[], big=cx.length>=3&&cx.length>alive.length*0.3;
+    const plan={}; SZCore.partnerPlanRows(R.bookings,REFS.hotels,REFS.courses).forEach(p=>{ plan[p.event_seq]=p; }); const mem={}; R.members.forEach(m=>{ mem[m.event_seq]=(mem[m.event_seq]||0)+1; });
+    if(big!==CXASK){ CXASK=big; CXOFF=big?new Set(cx.map(r=>r.event_seq)):new Set(); }
+    PLANV={R,cx,big,plan,mem}; }
+  render();
+}
+
+// ── 그리기 ──
+function renderDrops(){ $('#drops').innerHTML=[['res','fRes','fResD',RES],['ilh','fIlh','fIlhD',ILH]].map(([k,n,d,v])=>`<label class="drop${v?' on':''}" data-k="${k}"><b>${esc(tx(n))}</b><small>${esc(tx(d))}</small><div class="f">${v?`✓ ${esc(FN[k])} · ${esc(tx('rows',v.length))}`:esc(tx('fPick'))}</div><input type="file" accept=".xlsx,.xls" multiple ${BUSY?'disabled':''}></label>`).join('');
+  document.querySelectorAll('#drops .drop').forEach(el=>{ el.querySelector('input').addEventListener('change',e=>{ addFiles(e.target.files); }); el.addEventListener('dragover',e=>{ e.preventDefault(); el.classList.add('over'); }); el.addEventListener('dragleave',()=>el.classList.remove('over')); }); }
+function renderProds(){ const q=$('#prod-q').value.trim().toLowerCase(); $('#prod-sbox').hidden=PRODS.length<9;
+  $('#prods').innerHTML=PRODS.length?PRODS.map((p,i)=>(q&&!p.name.toLowerCase().includes(q))?'':`<label class="pr"><input type="checkbox" data-i="${i}" ${PICK[p.name]?'checked':''} ${BUSY?'disabled':''}><span class="nm">${esc(p.name)} ${p.auto?`<span class="bd new">${esc(tx('pAuto'))}</span>`:(p.known?`<span class="bd upd">${esc(tx('pKnown'))}</span>`:'')}</span><span class="c">${esc(tx('teams',p.teams))}</span></label>`).join(''):`<div class="note">${esc(tx('prodNone'))}</div>`; }
+function nameOf(list,id){ const x=list.find(r=>r.id===Number(id)); return x?((lang()==='ko'&&x.name_ko)||x.name_ja||x.name_ko||''):''; }
+function renderTeams(){ if(!PLANV) return; const {R,plan,mem}=PLANV, q=$('#q').value.trim().toLowerCase(), bs=R.bookings.slice().sort((a,b)=>String(a.dep_date||'').localeCompare(String(b.dep_date||''))||a.event_seq-b.event_seq);
+  const isNew=b=>!(KNOWN&&KNOWN.has(b.event_seq)), nN=bs.filter(isNew).length;
+  $('#team-sum').textContent=tx('sum',bs.length,bs.reduce((s,b)=>s+b.pax,0),nN,bs.length-nN);
+  $('#th').innerHTML='<tr>'+tx('h').map((h,i)=>`<th${i===3?' class="r"':''}>${esc(h)}</th>`).join('')+'</tr>';
+  $('#tb').innerHTML=bs.filter(b=>!q||[b.rep_name,b.event_no,b.product_name].join(' ').toLowerCase().includes(q)).map(b=>{ const p=plan[b.event_seq]||{golf:[]}, nw=isNew(b), hg=[nameOf(REFS.hotels,p.hotel_id),...new Set((p.golf||[]).map(g=>nameOf(REFS.courses,g.course_id)))].filter(Boolean).join(' · ');
+    return `<tr><td><span class="bd ${nw?'new':'upd'}">${esc(tx(nw?'stNew':'stUpd'))}</span>${b.status==='대기'?` <span class="bd wt">${esc(tx('stWait'))}</span>`:''}</td><td class="mono">${esc(b.event_no||b.event_seq)}</td><td>${esc(b.rep_name||'')}</td><td class="r">${b.pax}</td><td class="mono">${esc(mmdd(b.seg_from))}→${esc(mmdd(b.seg_to))} <small>${esc(tx('nights',b.seg_nights||0))}</small></td><td class="mono">${ILH?esc(tx('mem',mem[b.event_seq]||0,b.pax)):'—'}</td><td>${esc(hg||tx('noHotel'))}</td><td>${esc(b.product_name||'')}</td></tr>`; }).join('')||`<tr><td colspan="8" class="note">${esc(tx('teamNone'))}</td></tr>`; }
+function renderCx(){ const cx=PLANV?PLANV.cx:[]; $('#p-cx').hidden=!cx.length; if(!cx.length) return; $('#t-cx').textContent=tx('cx',cx.length); $('#t-cxHint').textContent=tx('cxHint')+(PLANV.big?' '+tx('cxBig'):'');
+  $('#cxs').innerHTML=cx.map(r=>`<label class="cxr"><input type="checkbox" data-cx="${r.event_seq}" ${CXOFF.has(r.event_seq)?'':'checked'} ${BUSY?'disabled':''}><span class="bd cx">${esc(mmdd(String(r.dep_date||'').slice(0,10)))}</span><span>${esc(r.event_no||r.event_seq)} · ${esc(r.rep_name||'')} · ${Number(r.pax||0)}</span></label>`).join(''); }
+function whyNot(){ if(!supa) return tx('whyConn'); if(CAN===false) return tx('noSql'); if(!RES) return tx('whyRes'); if(KNOWN===null) return tx('loadFail'); if(!PLANV||!PLANV.R.bookings.length) return tx('whyProd'); return ''; }
+function renderAct(){ const n=PLANV?PLANV.R.bookings.length:0, w=whyNot(), nd=PLANV?PLANV.R.bookings.filter(b=>!b.dep_date||!b.arr_date).length:0; $('#act').hidden=!RES&&!ILH; const b=$('#btn-go'); b.textContent=BUSY?tx('busy'):tx('go',n); b.disabled=BUSY||!!w; $('#btn-clear').textContent=tx('clear'); $('#btn-clear').disabled=BUSY; $('#why').textContent=w||(nd?tx('noDate',nd):''); }
+function renderDone(){ const d=$('#done'); d.hidden=!DONE; if(!DONE) return; d.innerHTML=`<b>${esc(tx('ok',DONE.t,DONE.m,DONE.c))}</b><br>${DONE.auto?esc(tx('okAuto',DONE.auto.teams||0,DONE.auto.golf||0)):esc(tx('autoFail'))}<br><a href="partner_ops.html?brand=malaysia${DONE.ym?'&amp;ym='+encodeURIComponent(DONE.ym):''}">${esc(tx('goOps'))}</a>`; }
+function renderHist(){ $('#hist').innerHTML=HIST.length?HIST.map(r=>{ const c=r.changes||{}; return `<tr><td class="mono">${esc(window.__so_ts?__so_ts(r.changed_at,'short'):String(r.changed_at||'').slice(0,16))}</td><td>${esc(r.changed_by||'')}</td><td>${esc(tx('ok',c.t||0,c.m||0,c.c||0))}</td></tr>`; }).join(''):`<tr><td class="note">${esc(tx('histNone'))}</td></tr>`; }
+function render(){ renderDrops(); $('#p-prod').hidden=!RES; $('#p-team').hidden=!(PLANV&&PLANV.R.bookings.length); if(RES) renderProds(); renderTeams(); renderCx(); renderAct(); renderDone(); $('#nosql').hidden=CAN!==false; }
+function applyStatic(){ [['t-step','step'],['t-connHint','connHint'],['t-desc','desc'],['nosql','noSql'],['t-files','files'],['t-prod','prod'],['t-prodHint','prodHint'],['t-team','team'],['t-hist','hist']].forEach(([i,k])=>{ document.getElementById(i).textContent=tx(k); }); $('#q').placeholder=tx('teamQ'); $('#prod-q').placeholder=tx('prodQ'); }
+window.onSaizenLangChange=function(){ applyStatic(); render(); renderHist(); };
+
+// ── 등록 ──
+async function put(table,rows,key){ for(let i=0;i<rows.length;i+=300){ let err=null; for(let k=0;k<3;k++){ const r=await supa.from(table).upsert(rows.slice(i,i+300),{onConflict:key}); err=r.error; if(!err) break; if(String(err.code)==='42501') break; await new Promise(z=>setTimeout(z,800*(k+1))); } if(err) throw err; $('#step').textContent=`${Math.min(i+300,rows.length)}/${rows.length}`; } }
+async function register(){
+  if(BUSY||whyNot()) return; const {R,cx,plan}=PLANV, cxs=cx.filter(r=>!CXOFF.has(r.event_seq)).map(r=>r.event_seq); BUSY=true; DONE=null; render(); let cN=0;
+  try{
+    const bk=R.bookings.map(b=>Object.assign({},b,{cancelled_at:null,cancelled_by:null}));   /* 취소 표시했던 팀이 파일에 다시 나오면 되살린다 */
+    await put('partner_bookings',bk,'event_seq') /* 대기 무관: 쓰기 */; await put('partner_members',R.members,'id');
+    //  명단 정리 — 이 파일에 명단이 있는 팀에서 파일에 없는 사람만 지운다(번호가 새로 매겨진 사람·교체된 동행자)
+    const ids={}; R.members.forEach(m=>{ (ids[m.event_seq]=ids[m.event_seq]||new Set()).add(m.id); }); const seqs=Object.keys(ids).map(Number), stale=[];
+    for(let i=0;i<seqs.length;i+=100){ let pg=0; while(true){ const {data,error}=await supa.from('partner_members').select('id,event_seq').in('event_seq',seqs.slice(i,i+100)).order('id').range(pg,pg+999); if(error) throw error; (data||[]).forEach(r=>{ if(ids[r.event_seq]&&!ids[r.event_seq].has(r.id)) stale.push(r.id); }); if(!data||data.length<1000) break; pg+=1000; } }
+    for(let i=0;i<stale.length;i+=200){ const {error}=await supa.from('partner_members').delete().in('id',stale.slice(i,i+200)); if(error) throw error; }
+    for(let i=0;i<cxs.length;i+=100){ const {data,error}=await supa.from('partner_bookings').update({cancelled_at:new Date().toISOString(),cancelled_by:who()}).eq('brand',BRAND).in('event_seq',cxs.slice(i,i+100)).select('event_seq') /* 대기 무관: 취소 표시 쓰기 */; if(error) throw error; cN+=(data||[]).length; }
+    //  비고 → 수배 자동 입력(새 팀만) — 실패해도 등록은 된 것이다
+    let auto={teams:0,golf:0}; try{ const rows=R.bookings.filter(b=>b.status!=='대기').map(b=>plan[b.event_seq]).filter(Boolean); for(let i=0;i<rows.length;i+=100){ const {data,error}=await supa.rpc('partner_autofill',{p_rows:rows.slice(i,i+100)}); if(error) throw error; auto.teams+=(data&&data.teams)||0; auto.golf+=(data&&data.golf)||0; } }catch(e){ auto=null; }
+    const yms=R.bookings.map(b=>String(b.seg_from||'').slice(0,7)).filter(Boolean).sort(); const done={t:R.bookings.length,m:R.members.length,c:cN,auto,ym:yms[0]||''};
+    try{ await supa.from('change_log').insert({entity:'partner_import',entity_id:BRAND,action:'import',label:`${done.t} / ${done.m} / ${done.c}`,changes:{t:done.t,m:done.m,c:done.c},changed_by:who()}); }catch(e){}
+    RES=ILH=null; FN={res:'',ilh:''}; PLANV=null; PRODS=[]; PICK={}; DONE=done; toast(tx('ok',done.t,done.m,done.c),'ok'); loadHist();
+    if(window.__so_piiNotice) __so_piiNotice(document);
+  }catch(e){ const no=String(e&&e.code)==='42501'; if(no) CAN=false; toast(no?tx('noSql'):`${tx('fail')}: ${(e&&e.message)||e} — ${tx('failPart')}`,'err'); }
+  finally{ BUSY=false; $('#step').textContent=''; render(); }
+}
+async function loadHist(){ try{ const {data,error}=await supa.from('change_log').select('changed_at,changed_by,changes').eq('entity','partner_import').eq('entity_id',BRAND).order('changed_at',{ascending:false}).limit(10); if(!error) HIST=data||[]; }catch(e){} renderHist(); }
+
+// ── 조작 ──
+$('#prods').addEventListener('change',e=>{ const c=e.target.closest('[data-i]'); if(!c) return; PICK[PRODS[Number(c.dataset.i)].name]=c.checked; rebuild(); });
+$('#cxs').addEventListener('change',e=>{ const c=e.target.closest('[data-cx]'); if(!c) return; const s=Number(c.dataset.cx); if(c.checked) CXOFF.delete(s); else CXOFF.add(s); });
+$('#prod-q').addEventListener('input',renderProds); $('#q').addEventListener('input',renderTeams);
+$('#btn-go').addEventListener('click',register);
+$('#btn-clear').addEventListener('click',()=>{ RES=ILH=null; FN={res:'',ilh:''}; PICK={}; CXOFF=new Set(); CXASK=false; DONE=null; rebuild(); });
+document.addEventListener('dragover',e=>{ if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files')) e.preventDefault(); });
+document.addEventListener('drop',e=>{ if(!(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)) return; e.preventDefault(); addFiles(e.dataTransfer.files); });
+window.addEventListener('beforeunload',e=>{ if(BUSY){ e.preventDefault(); e.returnValue=''; } });
+
+// ── 연결 ──
+function loadCreds(){ $('#sb-url').value=localStorage.getItem('saizen_sb_url')||''; $('#sb-key').value=localStorage.getItem('saizen_sb_key')||''; }
+async function connect(){
+  const url=$('#sb-url').value.trim(), key=$('#sb-key').value.trim(); if(!url||!key){ setConn('URL·key','err'); return; }
+  localStorage.setItem('saizen_sb_url',url); localStorage.setItem('saizen_sb_key',key); const btn=$('#btn-connect'); btn.disabled=true; btn.classList.remove('connected');
+  try{ supa=window.supabase.createClient(url,key); const {error}=await supa.from('partner_bookings').select('event_seq',{count:'exact',head:true}); if(error) throw error; setConn('✓','ok'); btn.textContent='✓'; btn.classList.add('connected'); if(RES) await loadKnown(); loadHist(); }
+  catch(e){ supa=null; setConn('✕','err'); toast(tx('loadFail')+': '+(e.message||e),'err'); btn.textContent='↻'; }
+  btn.disabled=false; rebuild();
+}
+$('#btn-connect').addEventListener('click',connect);
+applyStatic(); loadCreds(); render(); renderHist();
+if($('#sb-url').value&&$('#sb-key').value) connect();
+</script>
+</body>
+</html>

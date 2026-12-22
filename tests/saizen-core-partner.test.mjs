@@ -840,3 +840,20 @@ test('말레이시아 「3박 5일」(밤 비행기 귀국) = 상품명 박수�
   assert.equal(C.partnerSegment('코타키나발루 골프', '2027-03-01', '2027-03-05', 'malaysia').nights, 4);
   assert.equal(C.partnerSegment('[3박 5일] 구마모토 시내 호텔', '2027-03-01', '2027-03-05', 'kumamoto').nights, 4);
 });
+
+test('말레이시아 등록 — 상품 목록(자동·등록된 상품·고를 수 없는 상품)과 행 만들기', () => {
+  const row = (seq, st, pn, d, a, n) => ({ eventSeq: seq, '구분': st, '행사번호': 'T-' + seq, '상품명': pn, '출발일자': d, '도착일자': a, '예약': 2, '대표고객': n, '기간': '3박 5일', '비고': '내부용', '현지비고': '다라호텔' });
+  const res = [row(1, '확정', '[3박 5일] 말레이시아 골프', '2027-03-02', '2027-03-06', '홍길동'), row(2, '확정', '동남아 특가 A', '2027-03-02', '2027-03-06', '김가나'), row(3, '확정', '동남아 특가 B', '2027-03-02', '2027-03-06', '이다라'),
+    row(4, '취소', '[3박 5일] 말레이시아 골프', '2027-03-02', '2027-03-06', '박마바'), row(5, '확정', '[3박 4일] 야마나미리조트 3박', '2027-03-02', '2027-03-05', '최사아'), row(6, '확정', '구마모토 시내 호텔', '2027-03-02', '2027-03-05', '정자차')];
+  const ps = C.partnerImportProducts(res, new Set([2]), 'malaysia');
+  assert.deepEqual(ps.map(p => [p.name, p.teams, p.auto, p.known]), [['[3박 5일] 말레이시아 골프', 1, true, false], ['동남아 특가 A', 1, false, true], ['동남아 특가 B', 1, false, false]]);
+  const on = new Set(['[3박 5일] 말레이시아 골프', '동남아 특가 A']);
+  const ilh = [{ pkgPsgrSeq: 11, eventSeq: 1, No: 2, '고객명': '홍길동' }, { pkgPsgrSeq: 10, eventSeq: 1, No: 1, '고객명': '김가나' }, { pkgPsgrSeq: 50, eventSeq: 5, No: 1, '고객명': '최사아' }];
+  const r = C.partnerImportRows(res, ilh, { brandOf: x => on.has(x['상품명']) ? 'malaysia' : '', now: 'T' });
+  assert.deepEqual(r.bookings.map(b => [b.event_seq, b.brand, b.seg_to, b.seg_nights, b.seg_sure, b.remark, b.remark_local]), [[1, 'malaysia', '2027-03-05', 3, true, null, '다라호텔'], [2, 'malaysia', '2027-03-05', 3, true, null, '다라호텔']]);
+  assert.deepEqual(r.members.map(m => [m.id, m.event_seq, m.seq_in_team, m.is_rep]), [[10, 1, 1, false], [11, 1, 2, true]]);   // 야마나미 팀 명단은 들어오지 않는다
+});
+test('비고 자동 채움 행 — 같은 묶음의 호텔만 견준다', () => {
+  const h = [{ id: 1, name_ko: '다라호텔', name_ja: 'ダラ', grp: 'jp' }, { id: 9, name_ko: '다라호텔', name_ja: 'ダラ', grp: 'my' }], b = br => ({ event_seq: 1, brand: br, pax: 2, remark_local: '다라호텔 / 1룸', seg_from: '2027-03-02', seg_to: '2027-03-05', product_name: 'x' });
+  assert.equal(C.partnerPlanRows([b('malaysia')], h, [])[0].hotel_id, 9); assert.equal(C.partnerPlanRows([b('kumamoto')], h, [])[0].hotel_id, 1);
+});
