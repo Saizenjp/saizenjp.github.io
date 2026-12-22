@@ -2901,7 +2901,7 @@
     }
   }
 
-  // ── 페이지 설명서 자동 주입 — 각 페이지 .conn 아래에 접이식 <details class="page-help"> ──
+  // ── 페이지 설명서 자동 주입 — 각 페이지 .conn 아래에 한 줄(누르면 떠 있는 창 — openHelpWin) ──
   //   실무자가 "이게 뭐였더라" 하지 않게: 하는 일·계산/판정·용어·권한을 코드 기준으로.
   // 인쇄 팝업은 별도 문서라 saizen-ops.css 를 못 읽는다 — 같은 보정을 팝업 <style> 에 넣는다.
   //  「WKム-Y」처럼 라틴+가나가 섞인 태그코드에서 가나만 커 보이는 현상 보정(§ saizen-ops.css 참조).
@@ -2990,34 +2990,97 @@
     if (tr && tr[LANG]) return tr[LANG];   // ja/en 번역
     return SO_HELP[file] || '';            // ko 원문(폴백)
   }
-  // 언어 토글 시 주입된 설명서를 현재 언어로 교체.
+  // ── 설명서 = 떠 있는 창(Min 2026-12-22 「누르면 아래로 펼쳐지는 방식이 아니라 팝업으로 — 보면서 시스템을 쓸 수 있게」) ──
+  //  위쪽 줄(「📖 이 페이지 설명」 · 수정일 · N)을 누르면 화면 위에 창이 뜬다. 창이 떠 있어도 아래 화면은 그대로 누르고 입력할 수 있다(가리지 않는 창).
+  //  머리를 끌어 옮기고 오른쪽 아래 모서리로 크기를 바꾼다(위치·크기는 이 PC 에 기억). [새 창] = 브라우저 창으로 따로 띄워 다른 모니터에 둘 수 있다.
+  function helpWinCss(){
+    if (document.getElementById('so-helpwin-css')) return;
+    var s = document.createElement('style'); s.id = 'so-helpwin-css';
+    s.textContent = '.page-help .ph-open{all:unset;display:flex;align-items:center;gap:0;cursor:pointer;padding:11px 16px;font-weight:800;font-size:13.5px;color:var(--accent);width:100%;box-sizing:border-box}'
+      + '.page-help .ph-open:hover{background:var(--surface2)} .page-help .ph-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'
+      + '.page-help .ph-open .ph-go{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--muted)}'
+      + '.so-helpwin{position:fixed;top:88px;right:20px;width:440px;height:min(70vh,640px);min-width:280px;min-height:160px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--accent);border-radius:11px;box-shadow:0 14px 36px rgba(17,24,39,.2);z-index:9000}'
+      + '.so-helpwin .hw-head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-bottom:1px solid var(--border);background:var(--surface2);cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}'
+      + '.so-helpwin .hw-title{font-size:13px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .so-helpwin .hw-date{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}'
+      + '.so-helpwin .hw-sp{flex:1} .so-helpwin .hw-btn{border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:6px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}'
+      + '.so-helpwin .hw-btn:hover{border-color:var(--accent);color:var(--accent)} .so-helpwin .ph-body{flex:1;overflow:auto;padding:4px 18px 16px}'
+      + '@media (max-width:640px){.so-helpwin{left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto!important;height:60vh!important;resize:none}}'
+      + '@media print{.so-helpwin{display:none!important}}';
+    document.head.appendChild(s);
+  }
+  var HW_KEY = 'saizen_help_win';
+  function hwLoad(){ try { var v = JSON.parse(localStorage.getItem(HW_KEY) || 'null'); return (v && typeof v === 'object') ? v : null; } catch (e) { return null; } }
+  //  화면 글자 크기(본문 zoom)를 쓰면 getBoundingClientRect 는 확대된 값, style 은 확대 전 값 — z 로 나눠 맞춘다(안 맞추면 열 때마다 창이 밀린다)
+  function hwZ(w){ var r = w.getBoundingClientRect(); return (w.offsetWidth && r.width) ? (r.width / w.offsetWidth) : 1; }
+  function hwSave(w){ try { var r = w.getBoundingClientRect(), z = hwZ(w); localStorage.setItem(HW_KEY, JSON.stringify({ l: Math.round(r.left / z), t: Math.round(r.top / z), w: Math.round(w.offsetWidth), h: Math.round(w.offsetHeight) })); } catch (e) {} }
+  function hwClamp(w){ var r = w.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, z = hwZ(w);
+    var l = Math.min(Math.max(8, r.left), Math.max(8, vw - Math.min(r.width, vw - 16) - 8)), t = Math.min(Math.max(8, r.top), Math.max(8, vh - 60));
+    w.style.left = (l / z) + 'px'; w.style.top = (t / z) + 'px'; w.style.right = 'auto'; }
+  function hwText(k){ return ({ win: { ja: '新しいウィンドウ', ko: '새 창', en: 'New window' }, close: { ja: '閉じる', ko: '닫기', en: 'Close' }, open: { ja: '開く', ko: '열기', en: 'Open' },
+      blocked: { ja: 'ポップアップがブロックされました — このサイトのポップアップを許可してください', ko: '팝업이 차단되었습니다 — 이 사이트의 팝업을 허용해 주세요', en: 'Popup blocked — allow popups for this site' } })[k][LANG] || ''; }
+  function closeHelpWin(){ var w = document.getElementById('so-helpwin'); if (w) { hwSave(w); w.remove(); } }
+  function openHelpWin(){
+    var file = helpKey(); if (!SO_HELP[file]) return;
+    helpWinCss();
+    var w = document.getElementById('so-helpwin');
+    if (!w) {
+      w = document.createElement('div'); w.id = 'so-helpwin'; w.className = 'so-helpwin'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'false');
+      w.innerHTML = '<div class="hw-head"><b class="hw-title"></b><span class="hw-date"></span><span class="hw-sp"></span>'
+        + '<button type="button" class="hw-btn" data-hw="win"></button><button type="button" class="hw-btn" data-hw="close" aria-label="close">✕</button></div><div class="ph-body"></div>';
+      document.body.appendChild(w);
+      var pos = hwLoad();
+      if (pos && window.innerWidth > 640) { w.style.left = pos.l + 'px'; w.style.top = pos.t + 'px'; w.style.right = 'auto'; if (pos.w >= 280) { w.style.boxSizing = 'border-box'; w.style.width = pos.w + 'px'; } if (pos.h >= 160) { w.style.boxSizing = 'border-box'; w.style.height = pos.h + 'px'; } hwClamp(w); }
+      //  머리를 끌어 옮긴다(단추 위에서는 끌지 않는다)
+      var head = w.querySelector('.hw-head'), drag = null;
+      head.addEventListener('pointerdown', function(e){ if (e.target.closest('button') || window.innerWidth <= 640) return; var r = w.getBoundingClientRect(); drag = { x: e.clientX - r.left, y: e.clientY - r.top, z: hwZ(w) }; try { head.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
+      head.addEventListener('pointermove', function(e){ if (!drag) return; w.style.left = ((e.clientX - drag.x) / drag.z) + 'px'; w.style.top = ((e.clientY - drag.y) / drag.z) + 'px'; w.style.right = 'auto'; });
+      head.addEventListener('pointerup', function(){ if (!drag) return; drag = null; hwClamp(w); hwSave(w); });
+      w.addEventListener('mouseup', function(){ hwSave(w); });   // 모서리로 크기를 바꾼 뒤
+      w.querySelector('[data-hw="close"]').onclick = closeHelpWin;
+      w.querySelector('[data-hw="win"]').onclick = function(){
+        var nw = window.open('', 'so_help_' + file.replace(/[^a-z0-9]/gi, '_'), 'width=560,height=780');
+        if (!nw) { alert(hwText('blocked')); return; }
+        var css = 'body{font-family:Pretendard,"Noto Sans KR","Noto Sans JP",sans-serif;color:#1f2937;margin:0;padding:16px 22px;font-size:13.5px;line-height:1.75} h1{font-size:15px;color:#4f5e38;margin:0 0 2px} .d{font-size:11.5px;color:#6b7280;margin-bottom:8px} h4{font-size:13px;margin:13px 0 2px} ul{margin:3px 0 0 18px} b{color:#111827} code{background:#eef0f3;padding:1px 5px;border-radius:4px}';
+        nw.document.open();
+        nw.document.write('<!DOCTYPE html><html lang="' + escU(LANG) + '"><head><meta charset="utf-8"><title>' + escU(helpSummaryLabel().replace(/^\S+\s/, '')) + '</title><style>' + css + '</style></head><body><h1>'
+          + escU(helpSummaryLabel()) + '</h1><div class="d">' + escU(document.title) + (helpDateLabel(file) ? ' · ' + escU(helpDateLabel(file)) : '') + '</div>' + helpBodyFor(file) + '</body></html>');
+        nw.document.close(); try { nw.focus(); } catch (x) {}
+        closeHelpWin();
+      };
+    }
+    fillHelpWin();
+    markHelpSeen(file); var b = document.querySelector('.page-help .ph-new'); if (b) b.style.display = 'none';
+  }
+  function fillHelpWin(){ var w = document.getElementById('so-helpwin'); if (!w) return; var file = helpKey();
+    w.setAttribute('aria-label', helpSummaryLabel()); w.querySelector('.hw-title').textContent = helpSummaryLabel(); w.querySelector('.hw-date').textContent = helpDateLabel(file);
+    w.querySelector('[data-hw="win"]').textContent = hwText('win'); w.querySelector('[data-hw="close"]').title = hwText('close'); w.querySelector('.ph-body').innerHTML = helpBodyFor(file); }
+  global.__so_openHelp = openHelpWin;
+  // 언어 토글 시 설명서 줄과 떠 있는 창을 현재 언어로 교체.
   function renderHelp() {
     var d = document.querySelector('.page-help[data-so-help]');
     if (!d) return;
     var file = helpKey();
-    var lab = d.querySelector('.ph-label'), body = d.querySelector('.ph-body');
+    var lab = d.querySelector('.ph-label');
     if (lab) lab.textContent = helpSummaryLabel();      // 라벨만 교체 → N 배지 보존
     var dt = d.querySelector('.ph-date'); if (dt) dt.textContent = helpDateLabel(file);
-    if (body) body.innerHTML = helpBodyFor(file);
+    var go = d.querySelector('.ph-go'); if (go) go.textContent = hwText('open') + ' ↗';
+    fillHelpWin();
   }
   function mountHelp() {
     try {
       var file = helpKey();
       if (!SO_HELP[file]) return;
       if (document.querySelector('.page-help[data-so-help]')) return;  // 중복 방지
-      ensureHelpBadgeCss();
+      ensureHelpBadgeCss(); helpWinCss();
       var isNew = helpIsNew(file);
-      var d = document.createElement('details');
+      var d = document.createElement('div');
       d.className = 'page-help';
       d.setAttribute('data-so-help', '1');
-      d.innerHTML = '<summary><span class="ph-label">' + helpSummaryLabel() + '</span>'
+      d.innerHTML = '<button type="button" class="ph-open" aria-haspopup="dialog"><span class="ph-label">' + helpSummaryLabel() + '</span>'
         + '<span class="ph-date">' + helpDateLabel(file) + '</span>'
-        + '<span class="ph-new"' + (isNew ? '' : ' style="display:none"') + '>N</span></summary>'
-        + '<div class="ph-body">' + helpBodyFor(file) + '</div>';
-      // 펼쳐 보면(열람) 현재 버전을 열람 처리 → N 배지 제거
-      d.addEventListener('toggle', function(){
-        if (d.open) { markHelpSeen(file); var b = d.querySelector('.ph-new'); if (b) b.style.display = 'none'; }
-      });
+        + '<span class="ph-new"' + (isNew ? '' : ' style="display:none"') + '>N</span><span class="ph-go">' + hwText('open') + ' ↗</span></button>';
+      // 누르면 떠 있는 창(열람 처리 → N 배지 제거). 이미 떠 있으면 닫는다.
+      d.querySelector('.ph-open').addEventListener('click', function(){ if (document.getElementById('so-helpwin')) closeHelpWin(); else openHelpWin(); });
       var conn = document.querySelector('.conn');
       var anchor = conn || document.querySelector('.topbar, .so-bar');
       if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(d, anchor.nextSibling);
