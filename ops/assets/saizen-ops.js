@@ -2200,7 +2200,7 @@
   function loginCard() {
     var card = document.createElement('div');
     card.className = 'so-login-card';
-    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:0 12px 44px rgba(31,42,24,.16);padding:30px 28px;width:330px;max-width:92vw;text-align:center');
+    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:0 12px 44px rgba(31,42,24,.16);padding:30px 28px;width:330px;max-width:85vw;text-align:center');
     renderLogin(card);
     return card;
   }
@@ -2529,6 +2529,24 @@
       doc.body.appendChild(a); a.click(); setTimeout(function(){ w.URL.revokeObjectURL(u); a.remove(); }, 2000); res(); }, 'image/jpeg', 0.92); }); })
     .then(function(){ if (undo) undo(); }, function(e){ if (undo) undo(); throw e; }); };
 
+  //  아이폰은 16px 보다 작은 입력칸을 누르면 화면을 저절로 확대하고 되돌리지 않는다 — 저절로 확대만 막는다(두 손가락 확대는 아이폰에서 그대로 된다).
+  try { if (/iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+    var vpM = document.querySelector('meta[name="viewport"]'); if (vpM && !/maximum-scale/.test(vpM.content)) vpM.content += ', maximum-scale=1';
+  } } catch (e) {}
+
+  //  좁은 화면(900px 이하)에서는 상세가 목록 아래에 놓인다 — 줄을 누르면 그 자리로 옮겨 주고, 왼쪽 아래 [목록으로]로 보던 줄에 돌아간다.
+  global.__so_toDetail = function (el) {
+    var old = document.getElementById('so-backlist'); if (old) old.remove();
+    if (!el || window.innerWidth > 900) return;
+    var top = el.getBoundingClientRect().top; if (top >= 0 && top < window.innerHeight * 0.45) return;
+    var y = window.scrollY, bar = document.querySelector('.topbar'), off = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
+    window.scrollTo(0, Math.max(0, y + top - off - 8));
+    var b = document.createElement('button'); b.id = 'so-backlist'; b.type = 'button';
+    b.textContent = '\u2191 ' + (({ ja: '一覧へ', ko: '목록으로', en: 'Back to list' })[LANG] || '목록으로');
+    b.style.cssText = 'position:fixed;left:14px;bottom:18px;z-index:60;font-family:inherit;font-size:13px;font-weight:800;color:#fff;background:var(--accent);border:0;border-radius:99px;padding:11px 17px;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer';
+    b.onclick = function () { b.remove(); window.scrollTo(0, y); };
+    document.body.appendChild(b);
+  };
   //  엑셀 목록 공통 서식(ExcelJS 시트) — 머리글 남색·칸 테두리·머리글 고정·인쇄는 폭 한 장. 값은 건드리지 않는다(다시 올리는 양식도 그대로 읽힌다).
   //   o = { head:머리글 줄, cols:열 수, land:가로, noteRow:안내문 줄(폭 전체로 합쳐 줄바꿈), noteH:그 높이, num:[숫자 서식 열], center:[가운데 열], filter:true }
   global.__so_xlTable = function (ws, o) {
@@ -2792,7 +2810,7 @@
     ov.setAttribute('style', 'position:fixed;inset:0;z-index:100000;background:rgba(31,42,24,.55);display:flex;align-items:center;justify-content:center;padding:20px');
     var card = document.createElement('div');
     card.className = 'so-auth-card';
-    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:0 12px 44px rgba(31,42,24,.16);padding:30px 28px;width:' + width + 'px;max-width:92vw;text-align:center');
+    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:0 12px 44px rgba(31,42,24,.16);padding:30px 28px;width:' + width + 'px;max-width:85vw;text-align:center');
     ov.appendChild(card);
     return { ov: ov, card: card };
   }
@@ -3044,7 +3062,7 @@
     s.textContent = '.page-help .ph-open{all:unset;display:flex;align-items:center;gap:0;cursor:pointer;padding:11px 16px;font-weight:800;font-size:13.5px;color:var(--accent);width:100%;box-sizing:border-box}'
       + '.page-help .ph-open:hover{background:var(--surface2)} .page-help .ph-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'
       + '.page-help .ph-open .ph-go{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--muted)}'
-      + '.so-helpwin{position:fixed;top:88px;right:20px;width:440px;height:min(70vh,640px);min-width:280px;min-height:160px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--accent);border-radius:11px;box-shadow:0 14px 36px rgba(17,24,39,.2);z-index:9000}'
+      + '.so-helpwin{position:fixed;top:88px;right:20px;width:440px;height:min(70vh,640px);min-width:280px;min-height:160px;max-width:calc((100vw - 16px)/1.1);max-height:calc((100vh - 16px)/1.1);resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--accent);border-radius:11px;box-shadow:0 14px 36px rgba(17,24,39,.2);z-index:9000}'
       + '.so-helpwin .hw-head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-bottom:1px solid var(--border);background:var(--surface2);cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}'
       + '.so-helpwin .hw-title{font-size:13px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .so-helpwin .hw-date{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}'
       + '.so-helpwin .hw-sp{flex:1} .so-helpwin .hw-btn{border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:6px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}'
