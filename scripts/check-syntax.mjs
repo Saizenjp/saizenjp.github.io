@@ -17,6 +17,9 @@
  *               「참고 https://…, 표 2」 같은 설명은 아니다. 콜론 없는 줄임 속성이 삼켜진 것은 보지 못한다)
  *  ④ on*=       정적 HTML 의 인라인 핸들러(onclick 등) 값이 문법에 맞는가
  *  ⑤ HEX 폴백   ops 아래의 화면·CSS·스크립트에 var(--이름,#hex) 같은 색 폴백이 없는가
+ *  ⑥ 없는 함수   화면의 스크립트가 부르기만 하고 어디에도 정의하지 않은 이름(그 화면·공용 스크립트·브라우저 어디에도 없다) — 함수를 지우고
+ *               부르는 자리를 남긴 것(2026-12 석식 화면의 숙소 칩). 그 이름이 부르는 꼴 말고 다른 꼴로 한 번이라도 나오면(선언·대입·매개변수·typeof)
+ *               정의가 있는 것으로 보고 넘어간다. 가운데에 대문자가 든 이름만 본다.
  *  · CLAUDE.md §4 의 수동 검사("node --check")를 전 페이지 자동화한 것.
  *  · vm.Script 로 '파싱만' 한다 → DOM·전역 미정의여도 문법 오류만 잡힌다.
  *  · 외부 의존성 0(노드 빌트인만) → CI 에서 npm install 없이 즉시 실행.
@@ -612,8 +615,34 @@ for (const p of hexFiles) {
   }
 }
 
+/* ── ⑥ 부르기만 하고 정의가 없는 함수 ───────────────────────────────────── */
+const KNOWN_FN = new Set('requestAnimationFrame cancelAnimationFrame getComputedStyle matchMedia requestIdleCallback cancelIdleCallback createImageBitmap reportError scrollTo scrollBy scrollIntoView postMessage importScripts showDirectoryPicker showOpenFilePicker showSaveFilePicker getSelection'.split(' '));
+const sharedFn = new Set();
+for (const p of all.filter((x) => /\.js$/i.test(x) && rel(x).startsWith('ops/'))) for (const m of readFileSync(p, 'utf8').matchAll(/(?:(?:global|window|self|globalThis|root)\.([A-Za-z_$][\w$]*)\s*=(?!=)|^\s*function\s+([A-Za-z_$][\w$]*))/gm)) sharedFn.add(m[1] || m[2]);
+let ghost = 0;
+for (const p of all.filter((x) => /\.html?$/i.test(x))) {
+  const src = readFileSync(p, 'utf8'); let text = '';
+  for (const s of scriptsOf(blankHtmlComments(src)).list) { if (!s.kind || s.src !== null) continue; const k = skeleton(s.code); if (k.ok) text += k.text + '\n;\n'; }
+  if (!text) continue;
+  const seen = new Map();      /* 이름 → { call: 부르는 꼴 수, other: 그 밖의 꼴 수 } */
+  for (const m of text.matchAll(/(\.\s*|\bfunction\s*\*?\s*)?([A-Za-z_$][\w$]*)(\s*\()?/g)) {
+    const n = m[2]; if (!/^[a-z_$].*[A-Z]/.test(n)) continue;      /* new FileReader() 같은 브라우저 기본 이름(대문자로 시작)은 뺀다 */
+    const dot = m[1] && m[1].trim() === '.' && text[m.index - 1] !== '.';      /* a.이름( 은 그 객체의 것 — ...이름( 은 부르는 것 */
+    if (dot) { if (/(?:window|globalThis|self)$/.test(text.slice(Math.max(0, m.index - 10), m.index))) { const o = seen.get(n) || { call: 0, other: 0 }; o.other++; seen.set(n, o); } continue; }
+    const o = seen.get(n) || { call: 0, other: 0 };
+    if (m[3] && !(m[1] && m[1].trim() !== '.')) o.call++; else o.other++;
+    seen.set(n, o);
+  }
+  for (const [n, o] of seen) {
+    if (!o.call || o.other || sharedFn.has(n) || KNOWN_FN.has(n) || n in globalThis) continue;
+    if (new RegExp('(?:^|[{,;\\s])(?:async\\s+)?' + n.replace(/\$/g, '\\$') + '\\s*\\([^()]*\\)\\s*\\{').test(text)) continue;      /* { 이름(){ … } } 메서드 */
+    const at = src.search(new RegExp('(?<![\\w$.])' + n.replace(/\$/g, '\\$') + '\\s*\\('));
+    ghost++; console.error(`✗ ${rel(p)}${at < 0 ? '' : ':' + src.slice(0, at).split('\n').length} 없는 함수 ${n}() — 정의가 어디에도 없습니다(지운 함수를 아직 부릅니다).`);
+  }
+}
+
 if (unknownOn.size) console.log(`· 검사하지 않은 on… 속성 ${[...unknownOn.values()].reduce((a, b) => a + b, 0)}곳(알려진 이벤트 이름이 아님): ${[...unknownOn.keys()].sort().join(' · ')}`);
-if (errors || undef || unread || unreadPages || midline || badHandlers || hexfb) {
+if (errors || undef || unread || unreadPages || midline || badHandlers || hexfb || ghost) {
   if (errors) console.error(`\n✗ 문법 오류 ${errors}건 — 위 위치를 확인하세요.`);
   if (unreadPages) console.error(`✗ 읽지 못한 화면 ${unreadPages}건 — 검사하지 못한 것은 통과가 아닙니다.`);
   if (undef) console.error(`✗ 헬퍼 정의가 보이지 않는 호출 ${undef}건 — 위 파일에서 정의를 최상위에 두세요.`);
@@ -621,5 +650,6 @@ if (errors || undef || unread || unreadPages || midline || badHandlers || hexfb)
   if (midline) console.error(`✗ 주석에 먹힌 속성 ${midline}건 — 주석을 윗줄로 올리세요.`);
   if (badHandlers) console.error(`✗ on*= 핸들러 오류 ${badHandlers}건 — 위 속성 값을 확인하세요.`);
   if (hexfb) console.error(`✗ 색(HEX 등) 폴백 ${hexfb}건 — var(--이름) 만 씁니다(없는 이름이면 그 화면 :root 에 정의. 인쇄 팝업처럼 :root 가 없는 문서에서는 색을 직접 적는다).`);
+  if (ghost) console.error(`✗ 없는 함수를 부르는 곳 ${ghost}건 — 정의를 되살리거나 부르는 자리를 지우세요.`);
   process.exitCode = 1;
 } else console.log(`✓ 문법(인라인·스크립트 파일) · 헬퍼 범위 · 주석에 먹힌 속성 · on*= 핸들러 ${handlers}곳 · HEX 폴백(ops 아래 파일 ${hexFiles.length}개) 확인`);

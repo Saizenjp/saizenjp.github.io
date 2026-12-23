@@ -591,6 +591,20 @@ test('문법 검사: on*= 핸들러 — 브라우저가 읽는 값으로 문법�
   assert.match(r.err, /✗ on\*= 핸들러 오류 8건/);
   assert.match(r.out, /검사하지 않은 on… 속성 3곳\(알려진 이벤트 이름이 아님\): once · onfoo/);
 });
+test('문법 검사: 없는 함수 — 지운 함수를 아직 부르는 자리(2026-12 석식 화면 꼴)', () => {
+  const files = {
+    'ops/hub/a.html': page('function drawList(){}\nfunction go(){ drawList(); fillGoneDates(); }'),
+    'ops/hub/b.html': page('const fillGoneDates=()=>1; fillGoneDates(); [1].map(x=>parseFloat(x)); setTimeout(()=>1,1); sharedThing();'),
+    'ops/hub/c.html': page('function run(doneCb){ doneCb(); } const o={ makeRow(a){ return a; } }; o.makeRow(1); o.someThing(2); "text goneInText()";'),
+    'ops/hub/d.html': page('const { pickOne } = window; pickOne(); if(typeof maybeThere==="function") maybeThere();'),
+    'ops/hub/e.html': page('f(...listGone());\nfunction f(){}'),
+    'ops/assets/s.js': '(function(global){ global.sharedThing = function(){}; })(window);\n',
+  };
+  const r = runIn('check-syntax.mjs', files);
+  assert.equal(r.of('ops/hub/a.html').length, 1); assert.match(r.of('ops/hub/a.html')[0], /fillGoneDates/);
+  assert.equal(r.of('ops/hub/e.html').length, 1);
+  for (const k of ['b', 'c', 'd']) assert.deepEqual(r.of(`ops/hub/${k}.html`), [], k);
+});
 test('문법 검사: 색 폴백 — var(--이름, 색) 은 ops 아래 어디서든 잡는다', () => {
   const r = errTable('check-syntax.mjs', [
     ['HEX · 줄바꿈+대문자 · 색 이름 · rgb', ['var(--accent,#123456)', 'VAR(--x, #abc)', 'var(--x, red)', 'var(--x,rgb(1,2,3))'], css('.a{color:var(--accent,#123456)} .b{color:VAR(--x,\n  #abc)} .c{color:var(--x, red)} .d{color:var(--x,rgb(1,2,3))}')],
