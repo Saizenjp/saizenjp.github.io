@@ -3339,6 +3339,8 @@
         rail.appendChild(b); btns.push(b);
       });
       rail.style.display = 'flex';
+      //  본문 카드와 겹치면(태블릿 가로 등) 띄우지 않는다 — 인쇄 단추 같은 것을 덮는다
+      if (rail.getBoundingClientRect().left < (cont.closest('.panel') || cont).getBoundingClientRect().right) { rail.style.display = 'none'; return; }
       // 지금 보고 있는 항목 강조 + 레일 안에서도 그 버튼이 보이게
       io = new IntersectionObserver(function (ents) {
         ents.forEach(function (e) {
