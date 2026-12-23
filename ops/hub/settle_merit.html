@@ -84,7 +84,14 @@
     body{background:#fff}
     .wrap{padding:0;max-width:none}
     .panel{box-shadow:none;border:1px solid #ccc;margin:0 0 10px;padding:10px 12px;break-inside:avoid}
-    .panel h3{font-size:13px}
+    .panel h3{font-size:13px;break-after:avoid}
+    .panel.det{break-inside:auto}   /* 명세표는 요약 바로 아래에서 이어 시작하고 장마다 제목 줄을 되풀이한다 — 통째로 다음 장에 밀려 첫 장 절반이 비던 것 */
+    table.list thead{display:table-header-group} table.list tr{break-inside:avoid} table.list tr.sec{break-after:avoid}
+    table.list td.mono,table.list td.c{white-space:nowrap}   /* 날짜·상태가 「2026-12-/20」「確/定」으로 끊기지 않게 */
+    .det>div{overflow:visible!important} table.list td.rep{white-space:nowrap} table.list td.mono:nth-child(6){white-space:normal} table.list th:nth-child(12){min-width:56px}
+    /* 비어 있는 항목 상자와 입력 안내 문구는 종이에 넣지 않는다(읽지 못했다는 안내는 남긴다) */
+    .panel:has(#ded-rows>.none-p),.panel:has(#ex-rows>.none-p):has(#ex-prepaid:empty){display:none}
+    .panel h3 .cnt{display:none} .ded-grid select,.ex-grid select{appearance:none;-webkit-appearance:none;border:none;background:transparent} .ded-grid input,.ex-grid input{border:none;background:transparent} .ded-grid ::placeholder,.ex-grid ::placeholder{color:transparent}
     table.list{font-size:10px}
     .ded-row input{border:none!important;background:transparent!important;padding:2px 0!important}
     /* 명세표(18열)를 A4 가로 폭에 맞춘다 — 머리글 줄바꿈 허용·여백 축소, 비고는 입력칸 대신 글자(줄바꿈)로 */
@@ -99,7 +106,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.4">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.5">
 </head>
 <body data-so-area="settle_merit">
 <div class="topbar so-bar">
@@ -130,7 +137,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=126"></script>
-<script src="../assets/saizen-ops.js?v=55.4"></script>
+<script src="../assets/saizen-ops.js?v=55.5"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null, YM=null, ROWS=[], ACCOMSEL=new Set(), DEDS=[], EXTRAS={}, EXLIST=[];
@@ -355,7 +362,7 @@ function renderUI(){
       <div id="ex-prepaid"></div>
       <div id="ex-rows"></div>
     </div>
-    <div class="panel">
+    <div class="panel det">
       <h3>${esc(tx('panelDetail'))} <span class="cnt" id="list-qc" style="font-weight:700;color:var(--accent2)"></span></h3>
       <div class="no-print" style="margin:0 0 9px"><input class="inp" id="list-q" type="search" autocomplete="off"
         placeholder="${esc(tx('listSearchPh'))}" style="width:100%;max-width:420px"></div>
@@ -533,7 +540,7 @@ function renderAll(){
       html+=`<tr class="sec"><td colspan="${HDRS.length}">${esc(tx('secLine')(accomL(r.accom),g.length,g.reduce((a,x)=>a+x.pax,0),yen(g.reduce((a,x)=>a+x.total,0))))}</td></tr>`; }
     html+=`<tr>
       <td class="c">${i+1}</td><td class="mono">${esc(r.eventNo)}</td><td class="c">${esc(r.status)}</td><td class="mono">${esc(r.memberType)}</td>
-      <td style="font-weight:600">${esc(r.repName)}</td><td class="mono">${esc(r.engName)}</td>
+      <td class="rep" style="font-weight:600">${esc(r.repName)}</td><td class="mono">${esc(r.engName)}</td>
       <td class="mono">${esc(r.dep)}</td><td class="mono">${esc(r.arr)}</td><td class="c">${r.nights}</td><td class="c">${r.pax}${r.paxWarn?`<br><span style="font-size:9px;font-weight:800;color:var(--err)" title="${esc(tx('paxWarnTitle'))}">⚠${esc(tx('paxWarnV')(r.paxWarn.pcnt,r.paxWarn.bpax))}</span>`:''}</td>
       <td class="c">${esc(accomL(r.accom))}</td><td style="font-size:10.5px">${esc(saleL(r.roomType))}</td>
       <td class="num">${r.segs?`<span style="font-size:10px;font-weight:700">${esc(segTxt(r.segs))}</span>`:(r.rate?yen(r.rate):(r.rateWarn?`<span style="font-size:9px;font-weight:800;color:var(--err)">⚠${esc(tx('rateWarn'))}</span>`:'-'))}${r.chk?`<br><span style="font-size:9px;font-weight:800;color:var(--err)" title="${esc(tx('chkT'))}">⚠${esc(tx(r.chk==='segSum'?'chkSum':'chkCombo'))}</span>`:''}${r.full?`<br><span style="font-size:9px;font-weight:800;color:var(--accent2)">${esc(tx('fullRemit'))}</span>`:''}</td><td class="num">${r.stay?yen(r.stay):'-'}</td><td class="num">${r.transport?yen(r.transport):'-'}</td>
@@ -557,7 +564,7 @@ async function saveRemark(seq,val){
 // ── 차감 항목 CRUD (settle_deductions) ──
 function renderDeds(){
   const el=$('#ded-rows'); if(!el)return;
-  if(!DEDS.length){ el.innerHTML=`<div class="cnt" style="color:var(--muted);padding:6px 0">${esc(tx(LOADERR?'loadFail':'dedEmpty'))}</div>`; return; }
+  if(!DEDS.length){ el.innerHTML=`<div class="cnt${LOADERR?'':' none-p'}" style="color:var(--muted);padding:6px 0">${esc(tx(LOADERR?'loadFail':'dedEmpty'))}</div>`; return; }
   el.innerHTML=`<div class="ded-grid"><div class="hd">${esc(tx('dedColType'))}</div><div class="hd">${esc(tx('dedColAmt'))}</div><div class="hd">${esc(tx('dedColLabel'))}</div><div class="hd">${esc(tx('dedColTarget'))}</div><div></div></div>`
     + DEDS.map(d=>`<div class="ded-grid" data-id="${d.id}">
         <select data-f="dtype">${DED_TYPES.map(t=>`<option value="${esc(t)}" ${d.dtype===t?'selected':''}>${esc(dedTypeLabel(t))}</option>`).join('')}</select>
@@ -648,7 +655,7 @@ async function prepaidPullNow(seqs){
 function renderExtras(){
   renderPrepaid();
   const el=$('#ex-rows'); if(!el)return;
-  if(!EXLIST.length){ el.innerHTML=`<div class="cnt" style="color:var(--muted);padding:6px 0">${esc(tx(LOADERR?'loadFail':'extraEmpty'))}</div>`; return; }
+  if(!EXLIST.length){ el.innerHTML=`<div class="cnt${LOADERR?'':' none-p'}" style="color:var(--muted);padding:6px 0">${esc(tx(LOADERR?'loadFail':'extraEmpty'))}</div>`; return; }
   el.innerHTML=`<div class="ex-grid"><div class="hd">${esc(tx('exColTeam'))}</div><div class="hd">${esc(tx('exColType'))}</div><div class="hd">${esc(tx('exColSign'))}</div><div class="hd">${esc(tx('exColAmt'))}</div><div class="hd">${esc(tx('exColNote'))}</div><div></div></div>`
     + EXLIST.map(x=>`<div class="ex-grid" data-id="${x.id}">
         <div class="ex-team" title="${esc(extraTeamLabel(x.event_seq))}" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(extraTeamLabel(x.event_seq))}</div>

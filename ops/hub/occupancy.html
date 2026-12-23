@@ -166,7 +166,10 @@
   .tag{font-family:var(--mono);font-weight:800;color:var(--accent2)}
   /* 인쇄 — 화면을 그대로 찍는 페이지: 조작부(.noprint)·상단바를 숨기고, 스크롤 상자를 풀어 표 전체를 찍는다. @page 는 @media print 밖(staychart 와 같은 이유) */
   @page{size:A3 landscape;margin:8mm}
+  #grid-pr{display:none}
   @media print{
+    html.pr-split #grid{display:none} html.pr-split #grid-pr{display:block;zoom:var(--pz,1)}   /* 여러 달 = 달마다 표 하나씩 위아래로(한 표로 이으면 글자가 너무 작다) */
+    #grid-pr table{margin:0 0 5mm;break-inside:avoid} #grid-pr table:last-child{margin-bottom:2mm}
     body{background:#fff;min-height:0}
     .topbar,.conn,.noprint,.tw-top,#toast,.so-totop,.so-footer{display:none!important}
     main{padding:0;max-width:none}
@@ -177,7 +180,7 @@
     table.oc th,table.oc td,.lgd i,.una-box,.una-box *,table.dt th,table.dt td,table.dt td *{-webkit-print-color-adjust:exact;print-color-adjust:exact}   /* 범례·상세 표(폐쇄 줄)·미배정 상자도 색 유지 */
   }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.4">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.5">
 </head>
 <body data-so-area="occupancy">
 <div class="topbar so-bar">
@@ -209,7 +212,7 @@
 <div id="toast"></div>
 
 <script src="../assets/saizen-core.js?v=126"></script>
-<script src="../assets/saizen-ops.js?v=55.4"></script>
+<script src="../assets/saizen-ops.js?v=55.5"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -391,6 +394,7 @@ function renderUI(){
       <div class="desc">${tx('desc')}</div>
       <div class="tw-top" id="grid-top"><div></div></div>
       <div class="tw"><div id="grid"></div></div>
+      <div id="grid-pr"></div>
       <div class="lgd">
         <span><i class="f"></i>${tx('lgFree')}</span>
         <span><i class="t"></i>${tx('lgTight')}</span>
@@ -981,9 +985,21 @@ function renderGrid(){
 // 표 위 좌우 이동바 = 표 스크롤 폭과 같은 빈 띠, 양쪽 scrollLeft 동기(넓은 표에서 아래까지 안 내려가도 좌우 이동)
 // 인쇄 폭 맞춤 — 표가 A3 가로 인쇄 폭(420mm − 여백 16mm)보다 넓으면 그 비율만큼 줄인다(1개월=100%, 달을 여러 개 고르면 작아진다)
 let _prScroll=null;   // 인쇄 전 스크롤 위치(창·표 상자)
-window.addEventListener('beforeprint',()=>{ const t=document.querySelector('#grid table'); const w=t?t.scrollWidth:0, lim=(420-16)/25.4*96; document.documentElement.style.setProperty('--pz', w>lim?String(Math.floor(lim/w*1000)/1000):'1');
+//  여러 달을 고르면 인쇄용으로 표를 달마다 나눈다 — 첫 열(객실)은 달마다 되풀이, 날짜 열은 그 달만
+function splitMonths(){
+  const box=$('#grid-pr'), src=document.querySelector('#grid table'); if(!box) return null; box.innerHTML='';
+  const yms=[...new Set(DAYS.map(d=>d.slice(0,7)))], on=!!src&&yms.length>1; document.documentElement.classList.toggle('pr-split',on);
+  if(!on) return src;
+  yms.forEach(ym=>{ const t=src.cloneNode(true); const n=DAYS.filter(d=>d.slice(0,7)===ym).length;
+    [...t.rows].forEach(r=>{ const c=[...r.cells]; if(c.length===2&&c[1].colSpan>1){ c[1].colSpan=n; return; } if(c.length===DAYS.length+1) DAYS.forEach((d,i)=>{ if(d.slice(0,7)!==ym) c[i+1].remove(); }); });
+    box.appendChild(t); });
+  return box;
+}
+window.addEventListener('beforeprint',()=>{ const split=splitMonths(); let w=0;
+  if(split&&split.id==='grid-pr'){ split.style.cssText='display:block;position:absolute;visibility:hidden;left:0;top:0'; w=Math.max(0,...[...split.children].map(t=>t.scrollWidth)); split.style.cssText=''; } else w=split?split.scrollWidth:0;
+  const lim=(420-16)/25.4*96; document.documentElement.style.setProperty('--pz', w>lim?String(Math.floor(lim/w*1000)/1000):'1');
   _prScroll={ x:window.scrollX, y:window.scrollY, tw:Array.from(document.querySelectorAll('.tw')).map(e=>[e,e.scrollLeft,e.scrollTop]) }; });
-window.addEventListener('afterprint',()=>{ const s=_prScroll; if(!s) return; _prScroll=null;
+window.addEventListener('afterprint',()=>{ { const g=$('#grid-pr'); if(g) g.innerHTML=''; document.documentElement.classList.remove('pr-split'); } const s=_prScroll; if(!s) return; _prScroll=null;
   const back=()=>{ s.tw.forEach(a=>{ if(a[0].isConnected){ a[0].scrollLeft=a[1]; a[0].scrollTop=a[2]; } }); window.scrollTo(s.x,s.y); };
   back(); requestAnimationFrame(back); setTimeout(back,60); });   // 배치가 돌아오는 시점이 브라우저마다 달라 세 번 맞춘다
 let _topSynced=false;
