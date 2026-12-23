@@ -120,7 +120,7 @@
   .box .bd h4.sub{margin:12px 0 6px;font-size:12.5px;font-weight:800;color:var(--text2)}
   .box .bd .note{margin-top:8px;font-size:11px;color:var(--muted);line-height:1.5}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.6">
 <style>
   @page{size:A4;margin:12mm}
   @media print{
@@ -208,7 +208,7 @@
 <div id="toast"></div>
 
 <script src="../assets/saizen-core.js?v=126"></script>
-<script src="../assets/saizen-ops.js?v=55.5"></script>
+<script src="../assets/saizen-ops.js?v=55.6"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let supa=null;
@@ -642,9 +642,10 @@ async function downloadXlsx(){
   if(!window.ExcelJS){ toast(tx('xlsxFail')+'ExcelJS','err'); return; }
   const NAVY='FF1A2540', SOFT='FFEAF0F7', LINE='FFB9C4D6';
   const bAll=()=>{ const s={style:'thin',color:{argb:LINE}}; return {top:s,left:s,bottom:s,right:s}; };
-  const head=(ws,row,heads)=>{ heads.forEach((h,i)=>{ const c=ws.getRow(row).getCell(i+1); c.value=h; c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}}; c.border=bAll(); c.alignment={horizontal:i?'right':'left'}; }); };
-  const put=(ws,row,vals,yenCols,bold)=>{ vals.forEach((v,i)=>{ const c=ws.getRow(row).getCell(i+1); c.value=v; c.border=bAll(); c.alignment={horizontal:(typeof v==='number')?'right':'left'};
-      if(yenCols&&yenCols.includes(i)) c.numFmt='¥#,##0'; if(bold){ c.font={bold:true,color:{argb:NAVY}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}}; } }); };
+  const head=(ws,row,heads)=>{ heads.forEach((h,i)=>{ const c=ws.getRow(row).getCell(i+1); c.value=h; c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}}; c.border=bAll(); c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; }); };
+  const noteLine=(ws,row,text,cols,h)=>{ ws.mergeCells(row,1,row,cols); const c=ws.getCell(row,1); c.value=text; c.font={size:9,color:{argb:'FF555555'}}; c.alignment={wrapText:true,vertical:'top'}; ws.getRow(row).height=h||28; };   /* 긴 안내문이 표 밖으로 나가 빈 장이 한 장 더 인쇄되던 것 */
+  const put=(ws,row,vals,yenCols,bold)=>{ vals.forEach((v,i)=>{ const c=ws.getRow(row).getCell(i+1); c.value=v; c.border=bAll(); c.alignment=(typeof v==='number')?{horizontal:'right',vertical:'middle'}:{horizontal:'left',vertical:'middle',indent:i?1:0};
+      if(yenCols&&yenCols.includes(i)) c.numFmt='¥#,##0'; else if(typeof v==='number') c.numFmt='#,##0'; if(bold){ c.font={bold:true,color:{argb:NAVY}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}}; } }); };
   const title=(ws,text,cols)=>{ ws.mergeCells(1,1,1,cols); const c=ws.getCell('A1'); c.value=text; c.font={bold:true,size:14,color:{argb:NAVY}}; };
   const N=v=>Number(v||0);
   try{
@@ -659,7 +660,7 @@ async function downloadXlsx(){
     line(tx('kSales'), N(t.gross), true); line(tx('kNet'), N(t.net), true); line(tx('kTax'), N(t.tax), true); line(tx('thN'), N(t.ch_n), false, tx('uCnt'));
     line(tx('kPay'), N(t.pay), true); line(tx('kCash'), N(t.cash), true); line(tx('kCard'), N(t.card), true); line(tx('kPay')+' '+tx('thN'), N(t.pay_n), false, tx('uCnt'));
     line(tx('kSettled'), N(t.set_n), false, tx('uCnt')); line(tx('kSettled')+' '+tx('thGross'), N(t.set_amount), true);
-    line(tx('kAr')+' ('+tx('kArStart')+')', N(t.ar_start), true); line(tx('kAr'), N(t.ar_end), true);
+    line(tx('kAr').replace(/\s*\([^)]*\)\s*$/,'')+' ('+tx('kArStart')+')', N(t.ar_start), true); line(tx('kAr'), N(t.ar_end), true);
     line(tx('kCi')+' '+tx('uTeam'), N(t.ci_teams)); line(tx('kCi')+' '+tx('uPax'), N(t.ci_pax)); line(tx('kCo')+' '+tx('uTeam'), N(t.co_teams)); line(tx('kCo')+' '+tx('uPax'), N(t.co_pax));
     line(tx('kWalkin')+' '+tx('uTeam'), N(t.wk_teams)); line(tx('kWalkin')+' '+tx('uPax'), N(t.wk_pax));
     line(tx('kClosedDays'), `${N(t.closed_days)} / ${N(t.past_days)}`);
@@ -676,8 +677,8 @@ async function downloadXlsx(){
       head(w2,r2,[tx('thRate'),tx('thN'),tx('thGross'),tx('thTax'),tx('thNet')]); r2++;
       DATA.by_rate.forEach(b=>{ put(w2,r2,[rateLabel(b),N(b.n),N(b.gross),N(b.tax),N(b.net)],[2,3,4]); r2++; });
       put(w2,r2,[tx('thTotal'),N(t.ch_n),N(t.gross),N(t.tax),N(t.net)],[2,3,4],true); r2++;
-      w2.getCell(`A${r2}`).value=tx('taxNote'); }
-    else { w2.getCell(`A${r2}`).value=tx('rateNA'); }
+      noteLine(w2,r2,tx('taxNote'),5,40); }
+    else noteLine(w2,r2,tx('rateNA'),5);
     // 店舗別
     const w3=wb.addWorksheet('店舗別'); w3.columns=[{width:24},{width:10},{width:14}];
     title(w3, ttl, 3); head(w3,3,[tx('thSource'),tx('thN'),tx('thGross')]);
@@ -685,8 +686,8 @@ async function downloadXlsx(){
     // 日別 / 月別
     if(UNIT!=='day'){
       const isY=UNIT==='year';
-      const w4=wb.addWorksheet(isY?'月別':'日別'); w4.columns=[{width:14},{width:14},{width:13},{width:13},{width:14},{width:9},{width:14},{width:9},{width:9},{width:9},{width:9},{width:12}];
-      title(w4, ttl, 12); head(w4,3,[isY?tx('thMonth'):tx('thDate'),tx('thSales'),tx('thCash'),tx('thCard'),tx('thPay'),tx('thSettled'),tx('thAr'),tx('thCi')+' '+tx('uTeam'),tx('thCi')+' '+tx('uPax'),tx('thCo')+' '+tx('uTeam'),tx('thCo')+' '+tx('uPax'),tx('thClosed')]);
+      const w4=wb.addWorksheet(isY?'月別':'日別'); w4.columns=[{width:17},{width:14},{width:13},{width:13},{width:14},{width:9},{width:14},{width:11},{width:11},{width:12},{width:12},{width:12}]; w4.getRow(3).height=30;
+      title(w4, ttl, 12); head(w4,3,[isY?tx('thMonth'):tx('thDate'),tx('thSales'),tx('thCash'),tx('thCard'),tx('thPay'),tx('thSettled'),tx('thAr'),tx('thCi')+'\n'+tx('uTeam'),tx('thCi')+'\n'+tx('uPax'),tx('thCo')+'\n'+tx('uTeam'),tx('thCo')+'\n'+tx('uPax'),tx('thClosed')]);
       let r4=4;
       const rows=isY?monthBuckets(days):days;
       rows.forEach(d=>{ const lbl=isY?d.ym:`${d.d} (${wdName(d.d)})`; const closed=isY?`${d.closed} / ${d.past}`:(d.closed?(isDrift(d)?tx('clDrift'):tx('clDone')):(d.d>r.today?'':tx('clOpen')));
@@ -695,7 +696,7 @@ async function downloadXlsx(){
     }
     // 未精算
     if(UNIT!=='year'){
-      const w5=wb.addWorksheet('未精算'); w5.columns=[{width:12},{width:16},{width:13},{width:14},{width:14},{width:14},{width:12}];
+      const w5=wb.addWorksheet('未精算'); w5.columns=[{width:14},{width:24},{width:13},{width:14},{width:14},{width:14},{width:12}];
       title(w5, ttl, 7); head(w5,3,[tx('thTeam'),tx('thRep'),tx('thCoDate'),tx('thGrossT'),tx('thPaid'),tx('thBalance'),tx('thStatus')]);
       const us5=unsettledSplit(DATA); if(us5.future.length) w5.getCell('A2').value=tx('unFuture',us5.future.length);
       let r5=4; us5.due.forEach(u=>{ const bal=N(u.balance); put(w5,r5,[u.tag||'',(u.walkin?(!u.rep_name||u.rep_name==='ウォークイン'?tx('unWalkin'):tx('unWalkin')+' '+u.rep_name):(u.rep_name||'')),u.co_date||'',N(u.gross),N(u.paid),bal,bal>0?tx('unDue'):(bal<0?tx('unOver'):tx('unPaid'))],[3,4,5]); r5++; });
@@ -705,8 +706,9 @@ async function downloadXlsx(){
     if(UNIT==='month'||UNIT==='year'){
       const b=DATA.b2b||{}; const w6=wb.addWorksheet('B2B参考'); w6.columns=[{width:10},{width:10},{width:16},{width:16},{width:16}];
       title(w6, ttl+' · '+tx('sB2B'), 5); head(w6,3,[tx('b2bTeams'),tx('b2bPax'),tx('b2bLodge'),tx('b2bTrans'),tx('b2bTotal')]);
-      put(w6,4,[N(b.teams),N(b.pax),N(b.lodge),N(b.trans),N(b.total)],[2,3,4]); w6.getCell('A6').value=tx('b2bNote');
+      put(w6,4,[N(b.teams),N(b.pax),N(b.lodge),N(b.trans),N(b.total)],[2,3,4]); noteLine(w6,6,tx('b2bNote'),5,40);
     }
+    wb.worksheets.forEach(ws=>{ const wide=ws.name==='日別'||ws.name==='月別'; __so_xlPage(ws,wide,ws===w1?0:3); if(wide||ws.name==='未精算') ws.views=[{state:'frozen',ySplit:3,xSplit:1}]; });
     const buf=await wb.xlsx.writeBuffer();
     const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fileName(); document.body.appendChild(a); a.click();
@@ -745,7 +747,7 @@ async function downloadCloseBook(){
   const NAVY='FF1A2540', SOFT='FFEAF0F7', LINE='FFB9C4D6', WARN='FFFDECEA';
   const bAll=()=>{ const st={style:'thin',color:{argb:LINE}}; return {top:st,left:st,bottom:st,right:st}; };
   const head=(ws,row,heads)=>{ heads.forEach((h,i)=>{ const c=ws.getRow(row).getCell(i+1); c.value=h; c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}}; c.border=bAll(); c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; }); ws.getRow(row).height=30; };
-  const put=(ws,row,vals,yenCols,opt)=>{ opt=opt||{}; vals.forEach((v,i)=>{ const c=ws.getRow(row).getCell(i+1); c.value=v; c.border=bAll(); c.alignment={horizontal:(typeof v==='number')?'right':'left',vertical:'middle'};
+  const put=(ws,row,vals,yenCols,opt)=>{ opt=opt||{}; vals.forEach((v,i)=>{ const c=ws.getRow(row).getCell(i+1); c.value=v; c.border=bAll(); c.alignment=(typeof v==='number')?{horizontal:'right',vertical:'middle'}:{horizontal:'left',vertical:'middle',indent:i?1:0};
       if(yenCols&&yenCols.includes(i)) c.numFmt='¥#,##0;[Red]-¥#,##0'; else if(typeof v==='number') c.numFmt='#,##0';
       if(opt.bold){ c.font={bold:true,color:{argb:NAVY}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:SOFT}}; }
       if(opt.warn){ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:WARN}}; } }); };
@@ -834,7 +836,7 @@ async function downloadCloseBook(){
     const b=D.b2b||{}; const w6=wb.addWorksheet('B2B参考'); w6.columns=[{width:12},{width:12},{width:16},{width:16},{width:16}];
     title(w6, `B2B請求 参考(現地精算表基準) ${ymJ}`, 5, sub); head(w6,3,['チーム','人員','宿泊','送迎','合計']);
     put(w6,4,[N(b.teams),N(b.pax),N(b.lodge),N(b.trans),N(b.total)],[2,3,4]); w6.getCell('A6').value=L.ja.b2bNote;
-    [w0,w1,w2,w3,w4,w5,w6].forEach(ws=>{ ws.pageSetup={paperSize:9,orientation:ws===w1?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0}; });
+    [w0,w1,w2,w3,w4,w5,w6].forEach(ws=>__so_xlPage(ws,ws===w1,ws===w0?0:3));
     const buf=await wb.xlsx.writeBuffer();
     const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`settle_close_${ym.replace('-','')}.xlsx`; document.body.appendChild(a); a.click();

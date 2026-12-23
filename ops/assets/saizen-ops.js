@@ -2528,6 +2528,30 @@
       var a = doc.createElement('a'), u = w.URL.createObjectURL(b); a.href = u; a.download = String(name || 'page').replace(/\.jpe?g$/i, '').replace(/[^A-Za-z0-9_.-]/g, '_') + '.jpg';
       doc.body.appendChild(a); a.click(); setTimeout(function(){ w.URL.revokeObjectURL(u); a.remove(); }, 2000); res(); }, 'image/jpeg', 0.92); }); })
     .then(function(){ if (undo) undo(); }, function(e){ if (undo) undo(); throw e; }); };
+
+  //  엑셀 목록 공통 서식(ExcelJS 시트) — 머리글 남색·칸 테두리·머리글 고정·인쇄는 폭 한 장. 값은 건드리지 않는다(다시 올리는 양식도 그대로 읽힌다).
+  //   o = { head:머리글 줄, cols:열 수, land:가로, noteRow:안내문 줄(폭 전체로 합쳐 줄바꿈), noteH:그 높이, num:[숫자 서식 열], center:[가운데 열], filter:true }
+  global.__so_xlTable = function (ws, o) {
+    var line = { style: 'thin', color: { argb: 'FFB9C4D6' } }, box = { top: line, left: line, bottom: line, right: line }, r, c, cell;
+    var h = o.head || 1, last = ws.rowCount, has = function (l, x) { return (l || []).indexOf(x) >= 0; };
+    for (r = h; r <= last; r++) for (c = 1; c <= o.cols; c++) {
+      cell = ws.getCell(r, c); cell.border = box;
+      if (r === h) { cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A2540' } }; cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; continue; }
+      if (has(o.num, c)) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
+      else cell.alignment = has(o.center, c) ? { horizontal: 'center', vertical: 'middle' } : { horizontal: 'left', vertical: 'middle' };
+    }
+    ws.getRow(h).height = o.headH || 20;
+    if (o.noteRow) { ws.mergeCells(o.noteRow, 1, o.noteRow, o.cols); cell = ws.getCell(o.noteRow, 1); cell.alignment = { vertical: 'middle', wrapText: true }; if (!o.noteFont) cell.font = { size: 10, color: { argb: 'FF555555' } }; ws.getRow(o.noteRow).height = o.noteH || 18; }
+    ws.views = [{ state: 'frozen', ySplit: h }];
+    if (o.filter && last > h) ws.autoFilter = { from: { row: h, column: 1 }, to: { row: last, column: o.cols } };
+    global.__so_xlPage(ws, o.land, h);
+  };
+  //  인쇄 설정 — A4, 폭 한 장(길이는 자유), 제목·머리글은 장마다 되풀이, 아래에 쪽 번호
+  global.__so_xlPage = function (ws, land, titleRows) {
+    ws.pageSetup = { paperSize: 9, orientation: land ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.55, header: 0.2, footer: 0.25 } };
+    if (titleRows) ws.pageSetup.printTitlesRow = '1:' + titleRows;
+    ws.headerFooter = { oddFooter: '&C&P / &N' };
+  };
   global.__so_piiNotice = function(doc, next){ doc = doc || document; if (doc.getElementById('so-pii')) return;
     var d = doc.createElement('div'); d.id = 'so-pii'; d.setAttribute('role', 'alertdialog');
     d.setAttribute('style', 'position:fixed;inset:0;background:rgba(17,24,39,.4);display:flex;align-items:center;justify-content:center;z-index:2147483000');

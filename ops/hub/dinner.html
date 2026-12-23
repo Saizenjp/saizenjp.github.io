@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 夕食オーダー 인쇄</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   :root{
     --bg:#eef1ea; --surface:#ffffff; --surface2:#f6f8f2; --surface3:#e9ede1;
@@ -112,7 +111,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.6">
 </head>
 <body data-so-area="dinner">
 <div class="topbar so-bar">
@@ -143,7 +142,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=126"></script>
-<script src="../assets/saizen-ops.js?v=55.5"></script>
+<script src="../assets/saizen-ops.js?v=55.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 // ── i18n: 화면 chrome 전용(印刷 산출물·도메인 데이터는 미번역) ──
@@ -188,7 +187,7 @@ const L={
     promptReason:'夕食除外の理由を入力してください (任意 — 空欄でも除外されます)\n※夕食数量のみ控除し、朝・昼食の食数は維持されます\n例: 外食 / アップグレード / ノーショー',
     tExReason:'夕食除外 — ', tExOnly:'夕食除外 — 夕食数量のみ控除(朝・昼食は維持)', tExRelease:'夕食除外 解除',
     popupBlock:'ポップアップブロック — 許可が必要', noOutDate:'出力する日付がありません', noOutData:'出力するデータがありません', pvOrderTitle:'夕食オーダー A3 印刷プレビュー', pvOrderMeta:n=>`A3 縦 · ${n}日分`, pvPlateTitle:'レストラン名札 印刷プレビュー', pvPlateMeta:(n,p)=>`A4 横 · 1枚1ページ(まとめ=相席1枚) · 両面同じ内容(二つ折りテント型) · 計${n}枚 · ${p}ページ`,
-    xlsxLoading:'Excel ライブラリ読込中…', xlsxDone:(n)=>`Excel ダウンロード（${n}日分）`,
+    xlsxLibNg:'Excel 出力の準備に失敗しました。通信を確認してもう一度押してください', xlsxDone:(n)=>`Excel ダウンロード（${n}日分）`,
     teams:'チーム', day:'日', teamUnit:'チーム', paxUnit:'名', cntUnit:'日' },
   ko:{ tbH:'테이블 배정(석식)', tbHint:'오늘 이후 날짜는 자동으로 배정합니다 — 연박은 전날 같은 테이블, 특식(別注 추가·업그레이드) 팀은 「좋은 자리」, 8명 이상은 컨벤션홀 우선(자리가 없으면 그날 장소), 나머지는 인원이 많은 팀부터 들어가는 가장 작은 빈 테이블. 팀을 고르고 테이블을 누르면 추가, ✕ 로 뺍니다(마지막 테이블을 빼면 「테이블 없음」). 사람이 고친 팀은 자동 배정이 바꾸지 않습니다([자동으로]로 풀기). 정원을 넘어도 저장됩니다(빨강 표시).', tbAssign:'배정', tbReg:'테이블 등록', tbDate:'날짜', tbSearch:'팀·대표자', tbUnplaced:'미배정', tbNoVenue:'장소 미지정', tbNoTable:'빈 테이블 부족', tbPickTeam:'먼저 왼쪽에서 팀을 고르세요', tbSeats:n=>`${n}석`, tbSeatsH:'좌석', tbSortAuto:'자동', tbPrime:'좋은 자리', tbPrimeS:'좋은 자리', tbPrimeT:'특식(別注 추가·업그레이드) 팀을 먼저 앉히는 자리', tbHeld:'테이블 없음(수기)', tbToAuto:'자동으로', tbToAutoT:'수기 지정을 풀고 자동 배정에 맡깁니다', tbSpecial:'특식', tbBig:'8명 이상', tbPax:n=>`${n}명`, tbUse:(u,s)=>`${u}/${s}명`, tbNoTables:'등록된 테이블이 없습니다 — [테이블 등록]에서 추가', tbAuto:'자동', tbAdd:'＋ 테이블 추가', tbCode:'번호', tbVenue:'장소', tbSort:'순서', tbActive:'사용', tbNote:'메모', tbDel:'삭제', tbDelQ:'이 테이블을 삭제할까요? (배정도 함께 지워집니다)', tbDup:'같은 번호의 테이블이 있습니다', tbSaved:'저장했습니다', tbFail:'저장 실패', tbRo:'보기 전용(배정 변경은 인쇄·프론트·주방 권한)', needSql197:'테이블 배정은 아직 쓸 수 없습니다 — 관리자에게 문의해 주세요 (코드 197)', tbNoTeam:'이 날짜에 석식 팀이 없습니다', tbNoTeamSel:'해당 없음',
     step:'夕食オーダー 인쇄', menuRefSum:'석식 메뉴 · 신청 안내 (요일별 기본메뉴 · 업그레이드 · 추가 · 안주)', menuRefBody:'<b style="color:var(--text)">■ 요일별 기본 석식</b><br> 日 海鮮鍋 · 月 日本産豚バラ焼 · 火 メウンタン(辛魚鍋) · 水 牛プルコギコース · 木 海鮮スンドゥブチゲ · 金 日本産豚バラ焼 · 土 黒豚しゃぶしゃぶ<br><br> <b style="color:var(--text)">■ 신청 마감</b><br> 메리트투어 출발 <b>3일 전</b>까지 · 체류 중에는 <b>전일 오후 2시</b>까지 호텔 프론트<br><br> <b style="color:var(--text)">■ 업그레이드 메뉴</b> <span style="color:var(--muted)">(기본 메뉴 제공X · 전원 같은 메뉴 신청 필수)</span><br> 카이세키 요리 ¥3,000/인 · 스키야키 ¥3,000/인 · 소고기 샤브샤브 ¥3,000/인 · 바베큐 ¥3,000/인 <span style="color:var(--muted)">(바베큐는 4인 이상)</span><br><br> <b style="color:var(--text)">■ 추가 메뉴</b><br> 도미 스가타츠쿠리(회 모듬) ¥150,000 단품 <span style="color:var(--muted)">(왕새우/이세에비 추가 시 +¥20,000)</span> · 우나기 카바야키(장어구이) ¥5,000/마리 · 와규 스테이크 ¥5,000/인분 · 말고기 육회 ¥5,000/인분<br><br> <b style="color:var(--text)">■ 안주</b><br> 낙지튀김 · 감자튀김 · 닭튀김 · 우엉튀김 · 타코와사비 — 각 ¥800', connect:'연결', connecting:'연결 중…', connectedBtn:'✓ 연결됨', connFailBtn:'연결·재시도',
@@ -230,7 +229,7 @@ const L={
     promptReason:'夕食除外 사유를 입력하세요 (선택 — 비워도 제외됩니다)\n※석식 수량에서만 빠지고 朝·昼食 식수는 유지됩니다\n예: 외식 / 업그레이드 / 노쇼',
     tExReason:'夕食除外 — ', tExOnly:'夕食除外 — 석식 수량에서만 빠짐(朝·昼食 유지)', tExRelease:'夕食除外 해제',
     popupBlock:'팝업 차단 — 허용 필요', noOutDate:'출력할 날짜가 없습니다', noOutData:'출력할 데이터가 없습니다', pvOrderTitle:'夕食オーダー A3 인쇄 미리보기', pvOrderMeta:n=>`A3 세로 · ${n}일`, pvPlateTitle:'レストラン名札 인쇄 미리보기', pvPlateMeta:(n,p)=>`A4 가로 · 1장 1페이지(묶음=합석 1장) · 양쪽 동일 (반 접기 텐트형) · 총 ${n}장 · ${p}페이지`,
-    xlsxLoading:'엑셀 라이브러리 로딩 중…', xlsxDone:(n)=>`엑셀 다운로드(${n}일분)`,
+    xlsxLibNg:'엑셀 준비에 실패했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요', xlsxDone:(n)=>`엑셀 다운로드(${n}일분)`,
     teams:'팀', day:'일', teamUnit:'팀', paxUnit:'名', cntUnit:'일' },
   en:{ tbH:'Table plan (dinner)', tbHint:'From today on, tables are planned automatically — multi-night stays keep yesterday’s table, teams with special orders (add-on / upgrade) get “Preferred” tables, teams of 8+ go to the convention hall first (else that day’s venue), the rest larger teams first at the smallest free table that fits. Select a team, then click a table to add it; ✕ removes it (removing the last one leaves “No table”). Manually edited teams are not changed by the automatic plan ([Back to auto] releases them). Over-capacity is allowed (shown in red).', tbAssign:'Plan', tbReg:'Tables', tbDate:'Date', tbSearch:'Team / name', tbUnplaced:'Not placed', tbNoVenue:'venue not set', tbNoTable:'not enough free tables', tbPickTeam:'Select a team on the left first', tbSeats:n=>`${n} seats`, tbSeatsH:'Seats', tbSortAuto:'auto', tbPrime:'Preferred', tbPrimeS:'pref.', tbPrimeT:'Seats teams with special orders (add-on / upgrade) first', tbHeld:'No table (manual)', tbToAuto:'Back to auto', tbToAutoT:'Drop the manual setting and let the automatic plan decide', tbSpecial:'Special', tbBig:'8+', tbPax:n=>`${n} pax`, tbUse:(u,s)=>`${u}/${s}`, tbNoTables:'No tables yet — add them under [Tables]', tbAuto:'auto', tbAdd:'+ Add table', tbCode:'No.', tbVenue:'Venue', tbSort:'Order', tbActive:'Active', tbNote:'Note', tbDel:'Delete', tbDelQ:'Delete this table? (its assignments go too)', tbDup:'A table with this number exists', tbSaved:'Saved', tbFail:'Save failed', tbRo:'View only (changes need print, front or kitchen access)', needSql197:'The table plan is not available yet — please contact the administrator (code 197)', tbNoTeam:'No dinner teams on this date', tbNoTeamSel:'None',
     step:'夕食オーダー Print', menuRefSum:'Dinner menu · how to order (weekday menus · upgrades · extras · snacks)', menuRefBody:'<b style="color:var(--text)">■ Standard dinner by weekday</b><br>Sun seafood hot pot · Mon Japanese pork belly grill · Tue spicy fish stew (maeuntang) · Wed beef bulgogi course · Thu seafood soft-tofu stew · Fri Japanese pork belly grill · Sat black pork shabu-shabu<br><br><b style="color:var(--text)">■ Request deadline</b><br><b>3 days</b> before Merit Tour departure · during the stay, by <b>2 p.m. the day before</b> at the hotel front desk<br><br><b style="color:var(--text)">■ Upgrade menus</b> <span style="color:var(--muted)">(replaces the standard menu · the whole team must order the same menu)</span><br>Kaiseki ¥3,000/person · Sukiyaki ¥3,000/person · Beef shabu-shabu ¥3,000/person · Barbecue ¥3,000/person <span style="color:var(--muted)">(barbecue: 4 or more)</span><br><br><b style="color:var(--text)">■ Additional dishes</b><br>Whole sea bream sashimi platter ¥150,000 per dish <span style="color:var(--muted)">(+¥20,000 with spiny lobster)</span> · Grilled eel ¥5,000 each · Wagyu steak ¥5,000/serving · Horse-meat yukhoe ¥5,000/serving<br><br><b style="color:var(--text)">■ Snacks</b><br>Fried octopus · French fries · Fried chicken · Fried burdock · Tako-wasabi — ¥800 each', connect:'Connect', connecting:'Connecting…', connectedBtn:'✓ Connected', connFailBtn:'Failed · retry',
@@ -272,7 +271,7 @@ const L={
     promptReason:'Enter the 夕食除外 reason (optional — excluded even if blank)\n※Deducted from dinner count only; 朝·昼食 meal counts kept\ne.g. dining out / upgrade / no-show',
     tExReason:'夕食除外 — ', tExOnly:'夕食除外 — dinner count only (朝·昼食 kept)', tExRelease:'夕食除外 release',
     popupBlock:'Popup blocked — allow it', noOutDate:'No date to output', noOutData:'No data to output', pvOrderTitle:'Dinner order — A3 print preview', pvOrderMeta:n=>`A3 portrait · ${n} day(s)`, pvPlateTitle:'Restaurant name cards — print preview', pvPlateMeta:(n,p)=>`A4 landscape · 1 card per page (bundle = 1 shared card) · same on both halves (fold-in-half tent) · ${n} cards · ${p} pages`,
-    xlsxLoading:'Loading Excel library…', xlsxDone:(n)=>`Excel downloaded (${n} days)`,
+    xlsxLibNg:'Could not prepare the Excel file. Check the connection and try again', xlsxDone:(n)=>`Excel downloaded (${n} days)`,
     teams:'teams', day:'days', teamUnit:'teams', paxUnit:'ppl', cntUnit:'d' }
 };
 function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
@@ -1323,13 +1322,29 @@ function renderPreview(){
 
 // ── 夕食オーダー Excel 다운로드 (임시 대응 — 현장에서 열어 조정·인쇄) ──
 //   인쇄와 같은 데이터(units·mealCounts)를 날짜별 시트로. 파일명 영문(회사 PC 한글차단).
-function downloadOrderXlsx(){
+const EXCELJS_SRC='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js';
+function loadExcelJS(){ if(window.ExcelJS) return Promise.resolve(); return new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src=EXCELJS_SRC; sc.onload=()=>res(); sc.onerror=()=>rej(new Error('load')); document.head.appendChild(sc); }); }
+//  주문서 시트 — 줄 종류(row.k)대로 서식만 입힌다. t=제목 · h=머리글 · d=팀 · sh/s=끼니 합계 · x=별주·제외 · al=알레르기
+function dinnerSheet(wb,name,rows){
+  const ws=wb.addWorksheet(name), N=14, NAVY='FF1A2540', ln={style:'thin',color:{argb:'FF8A94A6'}}, box={top:ln,left:ln,bottom:ln,right:ln}, fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+  [5,8,8,8,15,24,11,21,13,7,9,9,14,26].forEach((w,i)=>{ ws.getColumn(i+1).width=w; });
+  const wide=v=>[...String(v)].reduce((a,c)=>a+(c.charCodeAt(0)>255?2:1),0);
+  rows.forEach((row,ri)=>{ const r=ri+1, k=row.k; if(!row.length) return;
+    if(k==='h'||k==='d'){ row.forEach((v,i)=>{ const c=ws.getCell(r,i+1); c.value=v===''?null:v; c.border=box; const left=k==='d'&&(i===4||i===5||i===13);
+        c.alignment={horizontal:left?'left':'center',vertical:'middle',wrapText:k==='h'||i===8||i===13,indent:left?1:0}; c.font=k==='h'?{bold:true,size:11,color:{argb:'FFFFFFFF'}}:{size:11,bold:i===4||i===6||i===9}; if(k==='h') c.fill=fill(NAVY); }); ws.getRow(r).height=k==='h'?24:19; return; }
+    if(k==='s'||k==='sh'){ ws.mergeCells(r,1,r,5); row.forEach((v,i)=>{ const c=ws.getCell(r,i?i+5:1); c.value=v===''?null:v; c.alignment={horizontal:i?'center':'left',vertical:'middle',indent:i?0:1}; c.font={size:11,bold:k==='sh'||row.b||!i}; if(k==='sh'||row.b) c.fill=fill('FFEAF0F7'); });
+      for(let c=1;c<=Math.max(8,row.length+4);c++) ws.getCell(r,c).border=box; ws.getRow(r).height=19; return; }
+    ws.mergeCells(r,1,r,N); const c=ws.getCell(r,1); c.value=row[0]; c.alignment={vertical:'middle',wrapText:true}; c.font=k==='t'?{bold:true,size:14,color:{argb:NAVY}}:{size:11,bold:true,color:{argb:k==='al'?'FFC0392B':'FF222222'}};
+    ws.getRow(r).height=k==='t'?27:Math.max(19,Math.ceil(wide(row[0])/165)*17); });
+  ws.views=[{state:'frozen',ySplit:2}]; __so_xlPage(ws,true,2); if(rows.length<=48) ws.pageSetup.fitToHeight=1;   // 별주 몇 줄만 다음 장으로 넘어가지 않게 하루 한 장(팀이 아주 많은 날만 여러 장)
+}
+async function downloadOrderXlsx(){
   const dates=selectedDates();
   if(!dates.length){ toast(tx('noOutDate'),'err'); return; }
-  if(typeof XLSX==='undefined'){ toast(tx('xlsxLoading'),'warn'); return; }
+  try{ await loadExcelJS(); }catch(e){ toast(tx('xlsxLibNg'),'err'); return; }
   const _accomSet=ACCOMSEL.size?ACCOMSEL:null;
   const HEAD=['No','入国','帰国','出発地','名前','英文名','Group','会場','テーブルNo','人数','日次','単価','料理','参考事項'];   // 会場(145) = レストラン/コンベンションホール
-  const wb=XLSX.utils.book_new(); let made=0;
+  const wb=new ExcelJS.Workbook(); wb.creator='SaiZen'; let made=0; const K=(k,row,b)=>{ row.k=k; row.b=!!b; return row; };
   dates.forEach(date=>{
     const staying=TEAMS.filter(t=> !exOn(t,date) && t.dep<=date && t.arr>date
       && (Math.max(0,(parseInt(t.pax,10)||0)-goneEarly(t.seq,date,'d'))>0));
@@ -1337,38 +1352,37 @@ function downloadOrderXlsx(){
     const units=dinnerUnits(staying.slice().sort(teamSortByCode)).filter(u=>!_accomSet||_accomSet.has(u.accom));
     if(!units.length) return;
     const mc=mealCounts(date), vs=venueSplit(date);
-    const aoa=[[`夕食オーダー  ${date}${getWD(date)}`,'','','',`本日の基本夕食: ${baseDinnerFor(date)}`+(venueLine(date)?`  会場: ${venueLine(date)}`:''),'','','','',`${mc.teamCnt}チーム`,'',`${mc.dinnerN}名`,''], HEAD];
+    const aoa=[K('t',[`夕食オーダー  ${date}${getWD(date)}　｜　本日の基本夕食: ${baseDinnerFor(date)}`+(venueLine(date)?`　会場: ${venueLine(date)}`:'')+`　｜　${mc.teamCnt}チーム ${mc.dinnerN}名`]), K('h',HEAD.slice())];
     let no=0;
     units.forEach(u=>{ no++;
       let stayDay='';
       if(u.dep){ const days=Math.round((parseLocalDate(date)-parseLocalDate(u.dep))/86400000)+1; const nights=(u.dep&&u.arr)?Math.round((parseLocalDate(u.arr)-parseLocalDate(u.dep))/86400000):0; if(days>=1&&days<=nights+1) stayDay=`${days}日目`; }
       const ePax=u.teams.reduce((s,x)=>s+Math.max(0,(parseInt(x.pax,10)||0)-goneEarly(x.seq,date,'d')),0);
       const engShow=(u.engName&&u.engName!=='(미등록)')?u.engName:'';
-      aoa.push([no, fmtMD(u.dep), fmtMD(u.arr), u.isPus?'PUS':'ICN', u.repName||'', engShow, u.tag||'', VENUE_JA[unitVenue(u,date)]||'', unitTableCodes(u,date), ePax, stayDay, '', '', (ePax<u.pax)?`早期退室 −${u.pax-ePax}`:'']);
+      aoa.push(K('d',[no, fmtMD(u.dep), fmtMD(u.arr), u.isPus?'PUS':'ICN', u.repName||'', engShow, u.tag||'', VENUE_JA[unitVenue(u,date)]||'', unitTableCodes(u,date), ePax, stayDay, '', '', (ePax<u.pax)?`早期退室 −${u.pax-ePax}`:'']));
     });
-    aoa.push([]); aoa.push(['','朝食','昼食','夕食']);
-    aoa.push(['予約', mc.breakfastN, mc.lunchN, mc.dinnerN]);
-    if(mc.gzLunchN) aoa.push(['ガンジー・志津(やまなみ昼食)', '', mc.gzLunchN, '', `${mc.gzTeamCnt}チーム`]);   // 간지·시즈 팀 야마나미 중식(숙소 필터가 그 숙소를 뺄 때만) — 合計 昼食 에 더한다
-    aoa.push(['合計', mc.breakfastN, mc.lunchTot, mc.dinnerN]);
-    if(mc.katsuN) aoa.push(['うち入国カツカレー', '', mc.katsuN]);   // 입국일 중식 = 카츠카레(合計 昼食 의 일부)
-    if(vs.split) aoa.push(['夕食 会場','レストラン',vs.restaurant.n,'コンベンション',vs.convention.n,'未指定',vs.none.n]);
+    aoa.push([]); aoa.push(K('sh',['食数','朝食','昼食','夕食']));
+    aoa.push(K('s',['予約', mc.breakfastN, mc.lunchN, mc.dinnerN]));
+    if(mc.gzLunchN) aoa.push(K('s',['ガンジー・志津(やまなみ昼食)', '', mc.gzLunchN, '', `${mc.gzTeamCnt}チーム`]));   // 간지·시즈 팀 야마나미 중식(숙소 필터가 그 숙소를 뺄 때만) — 合計 昼食 에 더한다
+    aoa.push(K('s',['合計', mc.breakfastN, mc.lunchTot, mc.dinnerN],true));
+    if(mc.katsuN) aoa.push(K('s',['うち入国カツカレー', '', mc.katsuN]));   // 입국일 중식 = 카츠카레(合計 昼食 의 일부)
+    if(vs.split) aoa.push(K('s',['夕食 会場',`レストラン ${vs.restaurant.n}名`,'',`コンベンション ${vs.convention.n}名`,`未指定 ${vs.none.n}名`]));
     // 인쇄물 하단과 같은 줄을 엑셀에도(엑셀로 인쇄해 주방에 넘길 때 알레르기·업그레이드·제외가 빠지지 않게)
-    if(mc.exTeamCnt) aoa.push(['','夕食除外',`${mc.exTeamCnt}チーム ${mc.exDinnerN}名`]);
-    if(mc.upN) aoa.push(['','アップグレード',`${mc.upN}名 別`]);
+    if(mc.exTeamCnt) aoa.push(K('s',['夕食除外',`${mc.exTeamCnt}チーム ${mc.exDinnerN}名`]));
+    if(mc.upN) aoa.push(K('s',['アップグレード',`${mc.upN}名 別`]));
     const xad=addonsForDate(date);
     if(xad.length){ aoa.push([]); xad.forEach(a=>{ const who=addonWho(a);
-      if(a.kind==='allergy'){ aoa.push([`⚠アレルギー）${a.item||''}${a.note?`（${a.note}）`:''}　←${who}`]); return; }
+      if(a.kind==='allergy'){ aoa.push(K('al',[`⚠アレルギー）${a.item||''}${a.note?`（${a.note}）`:''}　←${who}`])); return; }
       const price=(a.price!=null&&a.price!=='')?`¥${(parseInt(a.price,10)||0).toLocaleString()}`:''; const qty=(a.qty!=null&&a.qty!=='')?`×${a.qty}${a.unit||''}`:'';
-      aoa.push([`別注）${a.item||''}${price}${qty}${a.kind==='upgrade'?' ⟨基本なし⟩':''}　←${who}`]); }); }
+      aoa.push(K('x',[`別注）${a.item||''}${price}${qty}${a.kind==='upgrade'?' ⟨基本なし⟩':''}　←${who}`])); }); }
     const xex=TEAMS.filter(t=>(!_accomSet||_accomSet.has(t.accom)) && exOn(t,date) && t.dep<=date && t.arr>date);
-    if(xex.length){ aoa.push([]); aoa.push([`夕食除外 ${xex.length}チーム: `+xex.map(t=>`${teamDisplayTag(t)} ${t.repName||''}様${exWhy(t,date)?`（${exWhy(t,date)}）`:''}`).join(' ／ ')]); }
-    const ws=XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols']=[{wch:4},{wch:7},{wch:7},{wch:7},{wch:14},{wch:22},{wch:10},{wch:12},{wch:9},{wch:6},{wch:7},{wch:7},{wch:9},{wch:22}];
-    XLSX.utils.book_append_sheet(wb, ws, date.slice(5).replace(/-/g,'') || 'S'+(made+1));
+    if(xex.length){ aoa.push([]); aoa.push(K('x',[`夕食除外 ${xex.length}チーム: `+xex.map(t=>`${teamDisplayTag(t)} ${t.repName||''}様${exWhy(t,date)?`（${exWhy(t,date)}）`:''}`).join(' ／ ')])); }
+    dinnerSheet(wb, date.slice(5).replace(/-/g,'') || 'S'+(made+1), aoa);
     made++;
   });
   if(!made){ toast(tx('noOutData'),'err'); return; }
-  XLSX.writeFile(wb, `dinner_order_${YM}.xlsx`);
+  const buf=await wb.xlsx.writeBuffer(), a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); a.download=`dinner_order_${YM}.xlsx`;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
   toast(tx('xlsxDone')(made),'ok');
 }
 
