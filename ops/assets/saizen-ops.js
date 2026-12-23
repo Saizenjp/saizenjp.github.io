@@ -3109,6 +3109,24 @@
     } catch (e) {}
   }
 
+  // ── 본문 위아래의 줄을 본문 폭에 맞춘다(Min 2026-12-23 「다른 화면도 비율 이상한 곳」) ──
+  //   본문은 가운데 정렬인데 설명 줄·이력 줄·날짜 줄만 화면 끝까지 늘어나 있어 넓은 화면에서 어긋나 보였다.
+  //   본문(.wrap · main · [data-so-main])에 최대 폭이 있는 화면만. 카드 모양(모서리가 둥근 것)은 폭을, 띠 모양은 안쪽 여백을 맞춘다. 좁은 화면에서는 전과 같다.
+  function fitBars() {
+    try {
+      var c = document.querySelector('[data-so-main]') || document.querySelector('body > .wrap') || document.querySelector('body > main'); if (!c) return;
+      var cs = getComputedStyle(c), mw = parseFloat(cs.maxWidth); if (!(mw > 600) || /%/.test(cs.maxWidth)) return;
+      var w = mw - (cs.boxSizing === 'border-box' ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0);
+      var fit = function(e){ e.style.width = 'calc(100% - 40px)'; e.style.maxWidth = w + 'px'; e.style.marginLeft = 'auto'; e.style.marginRight = 'auto'; e.style.boxSizing = 'border-box'; };
+      var inC = c.querySelector('.page-help[data-so-help]'); if (inC) inC.style.margin = '14px 0';   /* 본문 안에 들어간 설명 줄(데이터 등록) — 좌우 여백이 두 번 들어가지 않게 */
+      Array.prototype.forEach.call(document.body.children, function(e){
+        if (e === c || e.contains(c) || /^(SCRIPT|STYLE|LINK|TEMPLATE|FOOTER)$/.test(e.tagName) || e.matches('.topbar,.so-bar,.conn,footer')) return;
+        var s = getComputedStyle(e); if (s.position === 'fixed' || s.position === 'absolute') return;
+        if (e.matches('.page-help,.so-audit') || (parseFloat(s.borderTopLeftRadius) || 0) > 3) fit(e);
+        else if (c.compareDocumentPosition(e) & 2 && e.matches('.datebar,.accombar,.ctrlbar')) { e.style.paddingLeft = e.style.paddingRight = 'max(20px, calc((100% - ' + w + 'px) / 2))'; } });
+    } catch (e) {}
+  }
+
   // ── 맨 위로 버튼 — 전 ops 페이지 공통. 스크롤 내려가면 우하단에 노출. ──
   // ── 업데이트 감지 — 이 페이지가 재배포되면 상단(담당자 이름 옆)에 「업데이트 있음」 버튼 ──
   //   왜: 페이지 단위 수정은 공유 asset ?v= 와 무관해서, 브라우저가 예전 HTML을 물고 있으면
@@ -3305,7 +3323,7 @@
   function boot() {
     mountHead();
     if (handleAuthRedirect()) { applyLang(); return; }   // 초대/재설정 모드면 비번 설정만
-    mountAuth(); mountFooter(); mountNet(); applyLang(); guardPage(); mountConnToggle(); mountHelp(); mountToTop(); mountAudit(); mountUpdateCheck(); mountEscClose();
+    mountAuth(); mountFooter(); mountNet(); applyLang(); guardPage(); mountConnToggle(); mountHelp(); mountToTop(); mountAudit(); fitBars(); mountUpdateCheck(); mountEscClose();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
