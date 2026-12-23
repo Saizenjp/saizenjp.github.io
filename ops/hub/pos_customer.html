@@ -49,7 +49,8 @@
   table.lines td{padding:11px 8px;border-bottom:1px solid var(--line);font-weight:600}
   table.lines td.amt{font-family:var(--mono);font-weight:700;white-space:nowrap}
   .nolines{padding:34px;text-align:center;color:var(--muted);font-size:18px}
-  .totals{margin-top:18px;margin-left:auto;max-width:480px}
+  /* 합계는 항목이 많아도 늘 보인다 — 화면 아래에 붙고, 항목만 그 위에서 밀린다 */
+  .totals{position:sticky;bottom:-34px;margin-top:18px;padding:0 0 34px calc(100% - 480px);background:var(--bg)}
   .trow{display:flex;justify-content:space-between;align-items:baseline;padding:7px 4px;font-size:20px}
   .trow .lab{color:var(--text2);font-weight:700}
   .trow .val{font-family:var(--mono);font-weight:800}
@@ -57,6 +58,9 @@
   .trow.due{border-top:3px solid var(--accent);margin-top:6px;padding-top:14px;font-size:30px}
   .trow.due .lab{color:var(--accent);font-weight:800}
   .trow.due .val{color:var(--accent)}
+  table.lines th{white-space:nowrap}
+  .more{position:absolute;left:8px;top:18px;max-width:calc(100% - 510px);font-size:16px;font-weight:700;color:var(--accent2)} .more[hidden]{display:none}
+  .trow.done{justify-content:flex-end;color:var(--ok);font-weight:800}
   .note{text-align:center;color:var(--muted);font-size:15px;margin-top:22px}
 
   /* 설정/로그인 */
@@ -69,6 +73,7 @@
   .card .msg{font-size:12px;margin-top:9px;min-height:16px}
   .card .msg.err{color:var(--err)} .card .msg.ok{color:var(--ok)}
   .langs button{white-space:nowrap}
+  @media (max-width:640px){ .body{padding:18px 16px 24px} .totals{bottom:-24px;padding:0 0 24px} .more{position:static;max-width:none;padding:8px 4px 0;font-size:14px} .trow.due{font-size:24px} table.lines{font-size:16px} }
   @media (max-width:480px){ .langs{gap:4px} .langs button{padding:7px 9px;font-size:13px} }
 </style>
 </head>
@@ -88,17 +93,17 @@
 <script>
 const $=s=>document.querySelector(s);
 const T={
-  ko:{ welcome:'어서 오세요', idle:'직원이 계산서를 표시하면 여기에 나타납니다.', guest:'고객',
+  ko:{ more:n=>`↓ 모두 ${n}건 — 밀어서 더 보실 수 있습니다`, title:'결제 내역', honor:' 님', settled:'전액 결제 완료 ✓', welcome:'어서 오세요', idle:'직원이 계산서를 표시하면 여기에 나타납니다.', guest:'고객',
        item:'항목', qty:'수량', amount:'금액', noLines:'아직 청구 내역이 없습니다.',
        subtotal:'청구 합계', paid:'결제 완료', due:'미결제 잔액', note:'※ 금액을 확인해 주세요. 결제는 직원이 도와드립니다.',
        setupH:'손님 확인 화면 설정', setupP:'이 태블릿에서 직원 계정으로 한 번 로그인하면, 이후 계산대에서 표시한 팀의 계산서가 자동으로 나타납니다.',
        email:'이메일', pw:'비밀번호', login:'로그인', loggingIn:'로그인 중…', loginErr:'로그인 실패', needCreds:'먼저 허브(ops)에서 접속한 적이 있어야 합니다.' },
-  ja:{ welcome:'いらっしゃいませ', idle:'スタッフがご精算内容を表示するとこちらに出ます。', guest:'お客様',
+  ja:{ more:n=>`↓ 全${n}件 — スクロールで続きをご覧いただけます`, title:'ご精算確認', honor:' 様', settled:'全額お支払い済 ✓', welcome:'いらっしゃいませ', idle:'スタッフがご精算内容を表示するとこちらに出ます。', guest:'お客様',
        item:'品目', qty:'数量', amount:'金額', noLines:'まだご請求はありません。',
        subtotal:'ご請求合計', paid:'お支払い済', due:'未払い残高', note:'※ 金額をご確認ください。お支払いはスタッフが承ります。',
        setupH:'お客様確認画面の設定', setupP:'このタブレットでスタッフ用アカウントで一度ログインすると、レジで表示したチームの精算内容が自動表示されます。',
        email:'メール', pw:'パスワード', login:'ログイン', loggingIn:'ログイン中…', loginErr:'ログイン失敗', needCreds:'先にハブ(ops)へ接続した履歴が必要です。' },
-  en:{ welcome:'Welcome', idle:'Your bill appears here once staff displays it.', guest:'Guest',
+  en:{ more:n=>`↓ ${n} items in total — scroll for more`, title:'Your bill', honor:'', settled:'Fully paid ✓', welcome:'Welcome', idle:'Your bill appears here once staff displays it.', guest:'Guest',
        item:'Item', qty:'Qty', amount:'Amount', noLines:'No charges yet.',
        subtotal:'Subtotal', paid:'Paid', due:'Balance due', note:'※ Please review the amount. Staff will assist with payment.',
        setupH:'Customer Display Setup', setupP:'Log in once with a staff account on this tablet; the bill of the team shown at the register will then appear automatically.',
@@ -106,7 +111,7 @@ const T={
 };
 let lang=localStorage.getItem('saizen_lang')||'ko'; if(!T[lang]) lang='ko';
 const station=new URLSearchParams(location.search).get('station')||'main';
-let supa=null, pollTimer=null, lastRender='';
+let supa=null, pollTimer=null, lastRender='', lastSeq=null;
 
 function yen(n){ return '¥'+Number(n||0).toLocaleString('ja-JP'); }
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -157,36 +162,44 @@ function renderBill(seq, bal, lines){
     const q=Number(l.qty||1);
     return `<tr><td>${esc(l.description||'')}</td><td class="c">${q%1===0?q:q}</td><td class="r amt">${yen(amt)}</td></tr>`;
   }).join('') : `<tr><td colspan="3" class="nolines">${esc(d.noLines)}</td></tr>`;
+  const top=lastSeq===seq?$('#body').scrollTop:0; lastSeq=seq;   // 같은 팀이면 보던 자리를 지킨다
   $('#body').innerHTML=`<div class="bill">
-    <div class="bhead"><span class="rep">${esc(rep||d.guest)}</span>${tag?`<span class="tag">${esc(tag)}</span>`:''}<span class="ttl">${esc(d.guest)}</span></div>
+    <div class="bhead"><span class="rep">${esc(rep?rep+d.honor:d.guest)}</span>${tag?`<span class="tag">${esc(tag)}</span>`:''}<span class="ttl">${esc(d.title)}</span></div>
     <table class="lines">
       <thead><tr><th>${esc(d.item)}</th><th class="c">${esc(d.qty)}</th><th class="r">${esc(d.amount)}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <div class="totals">
+    <div class="totals"><span class="more" id="more" hidden>${esc(d.more(lines.length))}</span>
       <div class="trow sum"><span class="lab">${esc(d.subtotal)}</span><span class="val">${yen(gross)}</span></div>
       ${paid>0?`<div class="trow"><span class="lab">${esc(d.paid)}</span><span class="val">−${yen(paid)}</span></div>`:''}
-      <div class="trow due"><span class="lab">${esc(d.due)}</span><span class="val">${yen(due)}</span></div>
+      ${gross>0&&due<=0?`<div class="trow due done">${esc(d.settled)}</div>`:`<div class="trow due"><span class="lab">${esc(d.due)}</span><span class="val">${yen(due)}</span></div>`}
     </div>
-    <div class="note">${esc(d.note)}</div>
+    ${due>0?`<div class="note">${esc(d.note)}</div>`:''}
   </div>`;
+  $('#body').scrollTop=top; moreHint();
 }
+
+//  아래에 가려진 항목이 있으면 합계 옆에 알린다(끝까지 내리면 사라진다)
+function moreHint(){ const b=$('#body'), m=$('#more'), last=b.querySelector('table.lines tbody tr:last-child'), t=b.querySelector('.totals'); if(!m||!last||!t) return; m.hidden=!(last.getBoundingClientRect().bottom>t.getBoundingClientRect().top+6); }
+$('#body').addEventListener('scroll',moreHint,{passive:true}); window.addEventListener('resize',moreHint);
 
 async function tick(){
   if(!supa) return;
   try{
-    const {data:disp}=await supa.from('pos_display').select('event_seq').eq('station',station).maybeSingle();
+    const {data:disp,error:dispErr}=await supa.from('pos_display').select('event_seq').eq('station',station).maybeSingle();
+    if(dispErr) throw dispErr;   // 통신이 끊긴 동안은 보이던 화면을 그대로 둔다(대기 화면·¥0 계산서로 바뀌던 것)
     const seq=disp?disp.event_seq:null;
     if(!seq){ if(lastRender!=='idle'){ showIdle(); lastRender='idle'; } return; }
     const [balRes, lineRes]=await Promise.all([
       supa.from('v_folio_balance').select('rep_name,team_tag,group_code,gross_total,paid_total,balance').eq('event_seq',seq),
       supa.from('charges').select('description,qty,amount,tax,service_charge,charged_at').eq('event_seq',seq).eq('voided',false).order('charged_at')
     ]);
+    if(balRes.error||lineRes.error) throw (balRes.error||lineRes.error);
     const bal=balRes.data||[], lines=lineRes.data||[];
     // 변경 없으면 재렌더 안 함(언어변경 시 lastRender='' 로 강제)
-    const sig=lang+'|'+seq+'|'+JSON.stringify(bal)+'|'+lines.length+'|'+lines.reduce((s,l)=>s+Number(l.amount||0)+Number(l.tax||0),0);
+    const sig=lang+'|'+seq+'|'+JSON.stringify(bal)+'|'+JSON.stringify(lines);
     if(sig!==lastRender){ renderBill(seq, bal, lines); lastRender=sig; }
-  }catch(e){ /* 폴링 오류는 조용히 무시(다음 주기 재시도) */ }
+  }catch(e){ if(!lastRender) showIdle(); /* 다음 주기에 다시 읽는다. 처음부터 못 읽으면 대기 화면 */ }
 }
 function startPolling(){
   if(pollTimer) clearInterval(pollTimer);
