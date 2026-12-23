@@ -112,21 +112,21 @@ const T={
 };
 let lang=localStorage.getItem('saizen_lang')||'ko'; if(!T[lang]) lang='ko';
 const station=new URLSearchParams(location.search).get('station')||'main';
-let supa=null, pollTimer=null, lastRender='', lastSeq=null;
+let supa=null, pollTimer=null, lastRender='', lastSeq=null, LAST=null;   // LAST = 지금 보이는 계산서(연결이 끊긴 채 언어를 바꿔도 그대로 보이게)
 let MENU=[], menuSeq=null;   // 품목 이름의 한국어·영어(메뉴 관리에 적은 것) — 팀이 바뀔 때마다 새로 읽는다
 async function loadMenu(seq){
   if(menuSeq===seq) return;
   try{ const {data,error}=await supa.from('menu_items').select('*').order('active',{ascending:false}).order('id').limit(1000); if(error) throw error; MENU=data||[]; menuSeq=seq; }catch(_){ /* 못 읽으면 적힌 이름 그대로 보이고, 다음 주기에 다시 읽는다 */ }
 }
 
-function yen(n){ return '¥'+Number(n||0).toLocaleString('ja-JP'); }
+function yen(n){ const v=Number(n||0); return (v<0?'−¥':'¥')+Math.abs(v).toLocaleString('ja-JP'); }
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 // 언어 토글
 document.querySelectorAll('#langs button').forEach(b=>b.addEventListener('click',()=>{
   lang=b.dataset.l; localStorage.setItem('saizen_lang',lang);
   document.querySelectorAll('#langs button').forEach(x=>x.classList.toggle('on',x===b));
-  document.documentElement.lang=lang; lastRender=''; tick();
+  document.documentElement.lang=lang; if(LAST){ renderBill(...LAST); lastRender='lang'; } else lastRender=''; tick();
 }));
 document.querySelectorAll('#langs button').forEach(x=>x.classList.toggle('on',x.dataset.l===lang));
 document.documentElement.lang=lang;
@@ -195,7 +195,7 @@ async function tick(){
     const {data:disp,error:dispErr}=await supa.from('pos_display').select('event_seq').eq('station',station).maybeSingle();
     if(dispErr) throw dispErr;   // 통신이 끊긴 동안은 보이던 화면을 그대로 둔다(대기 화면·¥0 계산서로 바뀌던 것)
     const seq=disp?disp.event_seq:null;
-    if(!seq){ if(lastRender!=='idle'){ showIdle(); lastRender='idle'; } return; }
+    if(!seq){ if(lastRender!=='idle'){ showIdle(); LAST=null; lastRender='idle'; } return; }
     const had=menuSeq;
     const [balRes, lineRes]=await Promise.all([
       supa.from('v_folio_balance').select('rep_name,team_tag,group_code,gross_total,paid_total,balance').eq('event_seq',seq),
@@ -207,7 +207,7 @@ async function tick(){
     const bal=balRes.data||[], lines=lineRes.data||[];
     // 변경 없으면 재렌더 안 함(언어변경 시 lastRender='' 로 강제)
     const sig=lang+'|'+seq+'|'+JSON.stringify(bal)+'|'+JSON.stringify(lines);
-    if(sig!==lastRender){ renderBill(seq, bal, lines); lastRender=sig; }
+    if(sig!==lastRender){ renderBill(seq, bal, lines); LAST=[seq,bal,lines]; lastRender=sig; }
   }catch(e){ if(!lastRender) showIdle(); /* 다음 주기에 다시 읽는다. 처음부터 못 읽으면 대기 화면 */ }
 }
 function startPolling(){
