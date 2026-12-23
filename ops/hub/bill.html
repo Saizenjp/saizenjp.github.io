@@ -108,6 +108,8 @@
   .rd .mem b{color:var(--text);font-weight:800}
   .rd .mem s{color:var(--muted);font-weight:600}
   .rd .memlab{font-size:11.5px;font-weight:800;color:var(--muted);margin-right:5px}
+  .rd .mem .nm{display:inline-block;max-width:100%}   /* 이름이 중간에서 끊기지 않게(일본어·영어 화면) */
+  @media (max-width:375px){ .rd .top{gap:6px} .rd .tee{font-size:23px} .rd .crs{font-size:15px} .rd .cart{padding:3px 7px;font-size:12px} }
   .day .none{font-size:15px;font-weight:700;color:var(--muted);padding:6px 0;line-height:1.6}
   .day .none.off{color:var(--text2)}
   /* 직원 바 — 같은 QR을 직원이 스캔했을 때만(로그인 세션 감지) 노출. 손님에겐 안 보임. */
@@ -146,7 +148,7 @@ const T={
        expired:'이용이 종료된 QR입니다', expiredSub:'체크아웃 후에는 조회할 수 없습니다. 문의사항은 프런트로 연락해 주세요.',
        sbStaff:'직원 모드', sbOrder:'POS 주문', sbSettle:'정산',
        tabToday:'오늘 라운딩', tabBill:'결제 내역', today:'오늘', tomorrow:'내일',
-       teeLbl:'티오프', cartN:n=>`${n}번 카트`, holesN:n=>`${n}홀`, withLbl:'같은 조',
+       teeLbl:'티오프', crsN:n=>`${n} 코스`, cartN:n=>`${n}번 카트`, holesN:n=>`${n}홀`, withLbl:'같은 조',
        rdNone:'조편성 준비 중입니다. 확정되면 여기에 표시됩니다.',
        rdOff:'이 날은 라운딩 일정이 없습니다.', rdSkip:'이 날은 라운딩을 하지 않습니다.',
        rdKuju:'구주고원CC 라운딩입니다. 시간은 프런트에서 안내해 드립니다.',
@@ -163,7 +165,7 @@ const T={
        expired:'ご利用済みのQRです', expiredSub:'チェックアウト後はご確認いただけません。お問い合わせはフロントまで。',
        sbStaff:'スタッフモード', sbOrder:'POS 注文', sbSettle:'精算',
        tabToday:'本日のラウンド', tabBill:'ご精算', today:'本日', tomorrow:'明日',
-       teeLbl:'スタート', cartN:n=>`${n}番カート`, holesN:n=>`${n}ホール`, withLbl:'同じ組',
+       teeLbl:'スタート', crsN:n=>`${n}コース`, cartN:n=>`${n}番カート`, holesN:n=>`${n}ホール`, withLbl:'同じ組',
        rdNone:'組合せを準備中です。確定しましたらこちらに表示されます。',
        rdOff:'この日はラウンドのご予定がありません。', rdSkip:'この日はラウンドされません。',
        rdKuju:'九重高原CCでのラウンドです。時間はフロントよりご案内いたします。',
@@ -180,7 +182,7 @@ const T={
        expired:'This QR has expired', expiredSub:'Not viewable after checkout. Please contact the front desk with any questions.',
        sbStaff:'Staff mode', sbOrder:'POS order', sbSettle:'Settlement',
        tabToday:'Today\'s round', tabBill:'Your bill', today:'Today', tomorrow:'Tomorrow',
-       teeLbl:'Tee off', cartN:n=>`Cart ${n}`, holesN:n=>`${n} holes`, withLbl:'Your group',
+       teeLbl:'Tee off', crsN:n=>`${n} course`, cartN:n=>`Cart ${n}`, holesN:n=>`${n} holes`, withLbl:'Your group',
        rdNone:'Pairings are being prepared. They will appear here once confirmed.',
        rdOff:'No round scheduled for this day.', rdSkip:'No round on this day.',
        rdKuju:'You play at Kuju Kogen CC. The front desk will advise your tee time.',
@@ -256,6 +258,7 @@ function holesFor(day){
   const r=golfRowFor(day&&day.date); if(!r) return null;
   return /\+9H/.test(r.note||'') ? 27 : r.holes;
 }
+const CRS_EN={aso:'Aso',sobo:'Sobo',kuju:'Kuju'};
 function dayCard(day,isToday){
   const L=T[lang];
   const dt=new Date(String(day.date)+'T00:00:00');
@@ -269,10 +272,11 @@ function dayCard(day,isToday){
   else if(rounds.length){
     const hl=holesFor(day);
     body=rounds.map(r=>{
-      const crs = lang==='ja' ? (r.course_ja||r.course_ko||'') : (r.course_ko||r.course_ja||'');
+      const cn = lang==='ja' ? (r.course_ja||r.course_ko||'') : lang==='en' ? (CRS_EN[r.course_code]||r.course_ko||r.course_ja||'') : (r.course_ko||r.course_ja||'');
+      const crs = cn&&!/코스|コース|course/i.test(cn) ? L.crsN(cn) : cn;
       const mem=(Array.isArray(r.members)?r.members:[]).filter(m=>m&&m.name).map(m=>{
         const nm=esc(m.name);
-        return m.absent ? `<s>${nm}</s>` : (m.own?`<b>${nm}</b>`:nm);
+        return `<span class="nm">${m.absent ? `<s>${nm}</s>` : (m.own?`<b>${nm}</b>`:nm)}</span>`;
       }).join(' · ');
       return `<div class="rd"><div class="top">`
         +`${r.tee_time?`<span class="tee">${esc(r.tee_time)}</span>`:''}`
