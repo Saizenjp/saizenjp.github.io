@@ -77,6 +77,7 @@
   .kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-width:0}
   .kpi .l{font-size:11px;color:var(--text2);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .kpi .v{font-size:20px;font-weight:800;color:var(--text);font-family:var(--mono);margin-top:3px;letter-spacing:-.02em;white-space:nowrap}
+  .kpi .v.lng{font-size:15px;line-height:26px} .kpi .v.lng small{font-size:10.5px}   /* 연보처럼 두 숫자가 길 때 칸 밖으로 나가지 않게 */
   .kpi .v small{font-size:11.5px;color:var(--text2);font-weight:700;font-family:inherit;margin-left:2px}
   .kpi .sub{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.5}
   .kpi.rev .v{color:var(--accent)} .kpi.pay .v{color:var(--card)} .kpi.due .v{color:var(--err)} .kpi.ok .v{color:var(--ok)}
@@ -408,7 +409,7 @@ function render(){
   let html='';
   if(UNIT==='day') html+=closeHTML(days[0]||{d:r.from}, today);
   html+=kpiHTML(tot, days, today);
-  html+=`<div class="grid2">${catHTML(DATA.by_cat||[], tot)}${payHTML(tot, DATA.by_source||[])}</div>`;
+  html+=`<div class="grid2">${catHTML(DATA.by_cat||[], tot)}${payHTML(tot, DATA.by_source||[])}</div>`+rateHTML(tot);
   if(UNIT==='week'||UNIT==='month') html+=daysHTML(days, today);
   if(UNIT==='year') html+=monthsHTML(monthBuckets(days), today);
   if(UNIT!=='year'){ const us=unsettledSplit(DATA); html+=unsettledHTML(us.due, us.future.length); }
@@ -429,7 +430,7 @@ function kpiHTML(tot, days, today){
     <div class="kpi pay"><div class="l">${esc(tx('kPay'))}</div><div class="v">${yen(tot.pay)}</div><div class="sub">${esc(tx('kCash'))} ${yen(tot.cash)} · ${esc(tx('kCard'))} ${yen(tot.card)} · ${num(tot.pay_n)} ${esc(tx('uCnt'))}</div></div>
     <div class="kpi ok"><div class="l">${esc(tx('kSettled'))}</div><div class="v">${num(tot.set_n)}<small>${esc(tx('uCnt'))}</small></div><div class="sub">${yen(tot.set_amount)}</div></div>
     <div class="kpi ${arCls}"><div class="l">${esc(tx('kAr'))}</div><div class="v">${yen(tot.ar_end)}</div><div class="sub">${esc(tx('kArStart'))} ${yen(tot.ar_start)}${Number(tot.unset||0)?' · '+esc(tx('kUnset'))+' '+yen(tot.unset):''}</div></div>
-    <div class="kpi"><div class="l">${esc(tx('kCiCo'))}</div><div class="v">${num(tot.ci_teams)}<small>${esc(tx('uTeam'))}</small> / ${num(tot.co_teams)}<small>${esc(tx('uTeam'))}</small></div><div class="sub">${esc(tx('kCi'))} ${num(tot.ci_pax)} ${esc(tx('uPax'))} · ${esc(tx('kCo'))} ${num(tot.co_pax)} ${esc(tx('uPax'))}</div></div>
+    <div class="kpi"><div class="l">${esc(tx('kCiCo'))}</div><div class="v${(String(num(tot.ci_teams))+num(tot.co_teams)).length>7?' lng':''}">${num(tot.ci_teams)}<small>${esc(tx('uTeam'))}</small> / ${num(tot.co_teams)}<small>${esc(tx('uTeam'))}</small></div><div class="sub">${esc(tx('kCi'))} ${num(tot.ci_pax)} ${esc(tx('uPax'))} · ${esc(tx('kCo'))} ${num(tot.co_pax)} ${esc(tx('uPax'))}</div></div>
     ${third}
   </div>`;
 }
@@ -440,19 +441,21 @@ function catHTML(byCat, tot){
   const map={}; byCat.forEach(x=>{ map[x.category]=x; });
   const keys=CATS.concat(byCat.map(x=>x.category).filter(c=>!CATS.includes(c)));
   const rows=keys.map(c=>{ const x=map[c]; if(!x) return ''; return `<tr><td class="l">${esc(catLabel(c))}</td><td>${num(x.n)}</td><td><b>${yen(x.gross)}</b></td></tr>`; }).join('');
-  const br=DATA&&DATA.by_rate;
-  const rrows=(br||[]).map(b=>`<tr><td class="l">${esc(rateLabel(b))}</td><td>${num(b.n)}</td><td>${yen(b.gross)}</td><td>${yen(b.tax)}</td><td><b>${yen(b.net)}</b></td></tr>`).join('');
-  const rate=br?`<h4 class="sub">${esc(tx('sRate'))}</h4>
-    <table class="t"><thead><tr><th class="l">${esc(tx('thRate'))}</th><th>${esc(tx('thN'))}</th><th>${esc(tx('thGross'))}</th><th>${esc(tx('thTax'))}</th><th>${esc(tx('thNet'))}</th></tr></thead>
-    <tbody>${rrows||`<tr><td class="l" colspan="5"><div class="empty">—</div></td></tr>`}
-    <tr class="tot"><td class="l">${esc(tx('thTotal'))}</td><td>${num(tot.ch_n)}</td><td>${yen(tot.gross)}</td><td>${yen(tot.tax)}</td><td>${yen(tot.net)}</td></tr></tbody></table>
-    <div class="note">${esc(tx('taxNote'))}</div>`
-    :`<div class="note">${esc(tx('rateNA'))}</div>`;
   return `<div class="box"><h3>${esc(tx('sCat'))}<span class="cnt">${num(tot.ch_n)} ${esc(tx('uCnt'))}</span></h3><div class="bd">
     <table class="t"><thead><tr><th class="l">${esc(tx('thCat'))}</th><th>${esc(tx('thN'))}</th><th>${esc(tx('thGross'))}</th></tr></thead>
     <tbody>${rows||`<tr><td class="l" colspan="3"><div class="empty">—</div></td></tr>`}
-    <tr class="tot"><td class="l">${esc(tx('thTotal'))}</td><td>${num(tot.ch_n)}</td><td>${yen(tot.gross)}</td></tr></tbody></table>
-    ${rate}</div></div>`;
+    <tr class="tot"><td class="l">${esc(tx('thTotal'))}</td><td>${num(tot.ch_n)}</td><td>${yen(tot.gross)}</td></tr></tbody></table></div></div>`;
+}
+// 세율별 — 부문별 칸 안에 있으면 그 칸만 길어져 옆(입금·매장별)이 비므로 따로 한 줄로 둔다
+function rateHTML(tot){
+  const br=DATA&&DATA.by_rate;
+  const rrows=(br||[]).map(b=>`<tr><td class="l">${esc(rateLabel(b))}</td><td>${num(b.n)}</td><td>${yen(b.gross)}</td><td>${yen(b.tax)}</td><td><b>${yen(b.net)}</b></td></tr>`).join('');
+  return br?`<div class="box"><h3>${esc(tx('sRate'))}</h3><div class="bd">
+    <table class="t"><thead><tr><th class="l">${esc(tx('thRate'))}</th><th>${esc(tx('thN'))}</th><th>${esc(tx('thGross'))}</th><th>${esc(tx('thTax'))}</th><th>${esc(tx('thNet'))}</th></tr></thead>
+    <tbody>${rrows||`<tr><td class="l" colspan="5"><div class="empty">—</div></td></tr>`}
+    <tr class="tot"><td class="l">${esc(tx('thTotal'))}</td><td>${num(tot.ch_n)}</td><td>${yen(tot.gross)}</td><td>${yen(tot.tax)}</td><td>${yen(tot.net)}</td></tr></tbody></table>
+    <div class="note">${esc(tx('taxNote'))}</div></div></div>`
+    :`<div class="note">${esc(tx('rateNA'))}</div>`;
 }
 function payHTML(tot, bySrc){
   const srcRows=bySrc.map(x=>`<tr><td class="l">${esc(srcLabel(x.source))}</td><td>${num(x.n)}</td><td>${yen(x.gross)}</td></tr>`).join('');
