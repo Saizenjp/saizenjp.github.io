@@ -1946,7 +1946,7 @@
   //  내려받은 양식(= 지금 목록)을 엑셀에서 고쳐 다시 올린다. 코드가 같은 줄(대소문자 무시) = 변경 · 없는 코드·빈 코드 = 새 줄(빈 코드는 장소 prefix 로 이어서 채번).
   //  규칙: 머리글에 있는 열만 본다 · 기존 줄은 **적힌 칸만** 바꾼다(빈 칸 = 그대로) · 값이 같으면 보내지 않는다 · 지우지 않는다(판매 중지는 「활성」 칸).
   //  opts = { venues:[{key,prefix}], cats:[…], stations:[…], hasTax, venueAlias:{라벨→key}, catAlias:{라벨→값} } — 화면이 자기 목록을 넘긴다.
-  var MENU_HDR = { code: ['코드', 'コード', 'code'], name_ja: ['일본어명', '日本語名', 'japanese', 'name_ja', '品名'], name_ko: ['한국어명', '韓国語名', 'korean', 'name_ko'],
+  var MENU_HDR = { code: ['코드', 'コード', 'code'], name_ja: ['일본어명', '日本語名', 'japanese', 'name_ja', '品名'], name_ko: ['한국어명', '韓国語名', 'korean', 'name_ko'], name_en: ['영어명', '英語名', 'english', 'name_en'],
     venue: ['장소', '場所', '売場', 'venue'], category: ['구분', '区分', 'category'], menu_group: ['대분류', '大分類', 'group', 'menu_group'], sub: ['소분류', '小分類', 'sub'],
     station: ['조리', '調理', 'station'], unit_price: ['단가', '単価', '가격', '価格', 'price', 'unit_price'], tax: ['세율', '税率', 'tax'], sort_order: ['정렬', '並び順', '並び', 'sort', 'sort_order'], barcode: ['바코드', 'バーコード', 'jan', 'barcode'], active: ['활성', '판매', '販売', 'active'] };
   function _menuHdrKey(v) {
@@ -1980,6 +1980,7 @@
       if (code) { if (seen[code.toLowerCase()]) { err('dupCode', code); continue; } seen[code.toLowerCase()] = 1; }
       t = txt(cell(row2, 'name_ja')); if (t) v.name_ja = t; else if (!ex) { err('needJa', txt(cell(row2, 'name_ko')) || code); continue; }
       t = txt(cell(row2, 'name_ko')); if (t) v.name_ko = t;
+      t = txt(cell(row2, 'name_en')); if (t && opts.hasEn) v.name_en = t;
       t = txt(cell(row2, 'venue')); if (t) { var vk = vKeys.indexOf(t) >= 0 ? t : vAl[t.toLowerCase()]; if (!vk) { err('badVenue', t); bad = true; } else v.venue = vk; }
       t = txt(cell(row2, 'category')); if (t) { var ck = cats.indexOf(t) >= 0 ? t : cAl[t.toLowerCase()]; if (!ck) { err('badCat', t); bad = true; } else v.category = ck; }
       t = txt(cell(row2, 'menu_group')); if (t) v.menu_group = t;
@@ -2011,7 +2012,7 @@
         if (any) out.update.push({ id: ex.id, code: ex.code, line: line, patch: patch, diff: diff }); else out.same++;
       } else {
         var nv = { code: code || null, name_ja: v.name_ja, name_ko: v.name_ko || null, venue: v.venue || opts.defVenue || 'etc', category: v.category || '기타', unit_price: v.unit_price || 0, sort_order: v.sort_order || 0, active: v.active !== false };
-        if (v.menu_group) nv.menu_group = v.menu_group; if (v.sub) nv.sub = v.sub; if (v.barcode) nv.barcode = v.barcode;
+        if (v.menu_group) nv.menu_group = v.menu_group; if (v.sub) nv.sub = v.sub; if (v.barcode) nv.barcode = v.barcode; if (v.name_en) nv.name_en = v.name_en;
         nv.station = v.station || ((nv.venue === 'front' || nv.venue === 'proshop' || nv.venue === 'golf') ? 'none' : (nv.category === '식음' ? 'kitchen' : 'none'));
         if (opts.hasTax !== false) { nv.tax_rate = v.tax_rate == null ? TAX_RATE : v.tax_rate; nv.tax_class = v.tax_class || 'taxable'; }
         if (!nv.code) { var pv = null; venues.forEach(function (x) { if (x.key === nv.venue) pv = x; }); var px = pv ? pv.prefix : 'X', nx;
@@ -2021,6 +2022,50 @@
       }
     }
     return out;
+  }
+  // ── 청구 품목 이름을 손님이 고른 언어로(Min 2026-12-23) ──
+  //  청구 줄(charges.description)은 기록한 때의 글자 그대로 둔다 — 손님이 보는 화면에서만 바꿔 보인다(청구서·영수증·정산은 일본어 유지).
+  //  menu = [{name_ja,name_ko,name_en}] — 일본어 이름이 **똑같을 때만** 바꾼다(직원이 직접 적은 내용을 엉뚱한 이름으로 바꾸지 않게). 옮긴 이름이 없으면 적힌 그대로.
+  var CHARGE_WORDS = {
+    '電動カート 事前申請': { ko: '전기카트 사전 신청', en: 'Electric cart, pre-booked' }, 'シングルチャージ': { ko: '싱글차지', en: 'Single room charge' },
+    '昼食込みラウンド': { ko: '점심 포함 라운딩', en: 'Round incl. lunch' }, '9ホール追加': { ko: '9홀 추가', en: 'Extra 9 holes' }, '昼食': { ko: '점심', en: 'Lunch' } };
+  function _chargeKey(s) { return _half(String(s == null ? '' : s)).replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, ' ').trim(); }
+  function chargeName(desc, lang, menu) {
+    var raw = String(desc == null ? '' : desc).trim(), s = raw, tail = '', m, i;
+    if (!raw) return '';
+    if ((m = s.match(/\s*\(1\/\d+\)$/))) { tail = ' ' + m[0].trim(); s = s.slice(0, m.index); }
+    if ((m = s.match(/（変更差額）$/))) { tail = ({ ko: ' (변경 차액)', en: ' (adjustment)' }[lang] || '（変更差額）') + tail; s = s.slice(0, m.index); }
+    if ((m = s.match(/\s*×\s*[0-9.]+$/))) { tail = ' ' + m[0].trim() + tail; s = s.slice(0, m.index); }
+    s = s.trim();
+    var ja = lang !== 'ko' && lang !== 'en';
+    var item = function (t) {
+      var k = _chargeKey(t), w = CHARGE_WORDS[k];
+      if (ja) return t;
+      if (w) return w[lang];
+      for (i = 0; i < (menu || []).length; i++) if (menu[i] && menu[i].name_ja && _chargeKey(menu[i].name_ja) === k) return String((lang === 'ko' ? menu[i].name_ko : menu[i].name_en) || '').trim() || t;
+      return t;
+    };
+    var nights = function (n) { return ja ? n + '泊' : lang === 'en' ? n + (Number(n) === 1 ? ' night' : ' nights') : n + '박'; };
+    //  석식 추가 주문(dinner_addon) — 「夕食（別注）품목（MM/DD）」. 앞 괄호가 빠진 채 기록된 줄도 읽는다
+    if ((m = s.match(/^夕食（?(アップグレード|別注)）([\s\S]*)（(\d\d\/\d\d)）$/))) {
+      var up = m[1] === 'アップグレード';
+      return (ja ? '夕食（' + m[1] + '）' + m[2] + '（' + m[3] + '）' : (lang === 'en' ? (up ? 'Dinner upgrade: ' : 'Dinner add-on: ') : (up ? '석식 업그레이드: ' : '석식 추가: ')) + item(m[2]) + ' (' + m[3] + ')') + tail;
+    }
+    if ((m = s.match(/^電動カート 事前申請（(\d\d\/\d\d)）$/))) return (ja ? s : item('電動カート 事前申請') + ' (' + m[1] + ')') + tail;
+    if ((m = s.match(/^9ホール追加\s+(\d{4}-\d\d-\d\d)$/))) return item('9ホール追加') + ' ' + m[1] + tail;
+    //  방 추가 요금 — 한국어로 기록된다(room.html): 「싱글차지 이름 (숙소 방, N박)」·「별채 온천 사전신청비 (방, N박)」
+    if ((m = s.match(/^싱글차지\s*([\s\S]*?)\s*\(([\s\S]+), (\d+)박\)$/))) {
+      if (lang === 'ko') return raw;
+      var pl = m[2], fac = Object.keys(ACCOM_LABEL).filter(function (f) { return pl === f || pl.indexOf(f + ' ') === 0; }).sort(function (a, b) { return b.length - a.length; })[0];
+      if (fac) pl = accomLabel(fac, lang) + pl.slice(fac.length);
+      return (ja ? 'シングルチャージ' : CHARGE_WORDS['シングルチャージ'].en) + (m[1] ? ' ' + m[1] : '') + (ja ? '（' + pl + '・' + nights(m[3]) + '）' : ' (' + pl + ', ' + nights(m[3]) + ')') + tail;
+    }
+    if ((m = s.match(/^별채 온천 사전신청비 \(([\s\S]+), (\d+)박\)$/))) {
+      if (lang === 'ko') return raw;
+      return (ja ? '別棟温泉 事前申請費（' + m[1] + '・' + nights(m[2]) + '）' : 'Private onsen, pre-booked (' + m[1] + ', ' + nights(m[2]) + ')') + tail;
+    }
+    if (ja) return raw;
+    return item(s) + tail;
   }
   //  한 줄의 税込 금액 — 청구 행(amount+tax+service_charge) / 장바구니 줄(unit_price×qty) / 직접 gross
   function lineGross(l) {
@@ -3420,7 +3465,7 @@
     taxKey: taxKey,
     taxParse: taxParse,
     lineGross: lineGross,
-    taxByRate: taxByRate,
+    taxByRate: taxByRate, chargeName: chargeName,
     taxLabel: taxLabel,
     buildRounding: buildRounding,
     cartFreeDay: cartFreeDay,

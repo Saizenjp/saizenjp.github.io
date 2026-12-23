@@ -92,12 +92,12 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fbf3e2;color:#7a5a16}
-  .notax .taxcol{display:none}
+  .notax .taxcol{display:none} .noen .encol{display:none}
   select[data-f="tax"]{min-width:92px}
   @media screen and (max-width:1250px){ table.menu select.inp{min-width:92px} }   /* 태블릿·휴대폰 — 고른 값이 「식…」으로 잘리지 않게 */
   table.menu select.inp[data-f="category"]{min-width:104px} table.menu select.inp[data-f="venue"]{min-width:128px}   /* 「フロント売店」이 잘리던 것 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=55.9">
 </head>
 <body data-so-area="menu">
 <div class="topbar so-bar">
@@ -152,6 +152,7 @@
       </div>
       <div class="f"><label data-i18n="me_nameJa"></label><input class="inp" id="n-ja" type="text" placeholder="生ビール"></div>
       <div class="f"><label data-i18n="me_nameKo"></label><input class="inp" id="n-ko" type="text"></div>
+      <div class="f encol"><label id="t-nen"></label><input class="inp" id="n-en" type="text" placeholder="Draft beer"></div>
       <div class="f"><label data-i18n="me_cat"></label>
         <select class="inp" id="n-cat"></select></div>
       <div class="f"><label data-i18n="me_venue"></label><select class="inp" id="n-venue"></select></div>
@@ -189,8 +190,8 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-core.js?v=126"></script>
-<script src="../assets/saizen-ops.js?v=55.8"></script>
+<script src="../assets/saizen-core.js?v=127"></script>
+<script src="../assets/saizen-ops.js?v=55.9"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 메뉴 관리(menu_items CRUD)  · POS/KDS 단가·station 마스터
@@ -199,6 +200,7 @@
 // ════════════════════════════════════════════════════════════════════════
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let supa=null;
+let HAS_EN=false;   // menu_items.name_en(SQL 237) — 손님 계산서의 영어 이름. 열이 없으면 칸을 숨기고 저장에서도 뺀다
 let HAS_TAX=true;   // menu_items.tax_rate·tax_class(SQL 158) 적용 여부 — 미적용 DB 면 세율 열을 숨기고 저장에서도 뺀다
 
 // ── i18n (한·일 직원 공용. ja 기본. me_* 등은 saizen-ops.js, 나머지 로컬 키는 여기서) ──
@@ -215,7 +217,7 @@ const L={
     bulkNeedJa:x=>`日本語名なし: ${x}`, noRowsToSave:'保存する行がありません', bulkSaveFail:'一括保存失敗: ',
     bulkSaved:(n,m)=>`${n}件 保存 · 変更 ${m}件`, delFail:'削除失敗: ', deleted:'削除しました', confirmDel:'このメニューを削除しますか?(過去の請求記録には影響しません)',
     xlDown:'Excel ダウンロード', xlDownT:'いま表示中の売場の一覧 = 一括登録の様式', xlUp:'Excel 一括登録', xlUpT:'ダウンロードした様式を直して、または行を足してアップロード(コードが同じ行は変更・ない行は新規)',
-    xlH:['コード','日本語名','韓国語名','場所','区分','大分類','小分類','調理','単価','税率','並び順','販売','バーコード'],
+    xlH:['コード','日本語名','韓国語名','場所','区分','大分類','小分類','調理','単価','税率','並び順','販売','バーコード','英語名'],
     invPull:'在庫から取り込む', invPullT:'ゴルフショップの在庫品目のうち、まだメニューがないものをメニュー行にします(名前・バーコード・在庫との紐づけ)。単価は0・販売停止で入ります', invPullEmpty:'ゴルフショップの在庫品目がありません(または在庫を読む権限がありません)', invPullNone:n=>`在庫 ${n}品目はすべてメニューにあります`, invPullAsk:(n,m)=>`ゴルフショップの在庫 ${n}品目をメニューに取り込みます(すでにある ${m}品目は対象外)。\n単価 0・販売停止で入ります — [Excel ダウンロード]で単価を入れ、販売を 1 にしてアップロードすると POS に出ます。`, invPullDone:n=>`${n}品目を取り込みました — Excel で単価を入れてください`,
     xlNote:'コードが同じ行=書いた欄だけ変更(空欄はそのまま) / コードが空・新しい行=新規(コード自動) / 場所: front·restaurant·banquet·golf·proshop·etc / 税率: taxable:10·taxable:8·exempt:0·outside:0 / 販売: 1=販売 0=停止 / 削除はしません',
     xlLibFail:'Excel 部品を読み込めませんでした — 通信を確認してください', xlReadFail:'ファイルを読めませんでした: ', xlNoHeader:'見出し行(日本語名の列)が見つかりません — ダウンロードした様式を使ってください',
@@ -224,7 +226,7 @@ const L={
     xlErr:{needJa:'日本語名がありません',dupCode:'ファイル内でコードが重複',dupBarcode:'バーコードが重複(ファイル内、または別の品目が使用中)',dupNoCode:'コードのない同じ名前の品目が複数あります — コードを書いてください',badNum:'数字ではありません',badVenue:'場所が分かりません',badCat:'区分が分かりません',badStation:'調理(kitchen/bar/none)が分かりません',badTax:'税率が分かりません',badActive:'販売(1/0)が分かりません'},
     addNeedJa:'日本語名を入力してください', addDupCode:c=>`コード「${c}」は既に使われています。別のコードにしてください`, addDupCodeDb:c=>`コード「${c}」は既に登録されています(他の端末で同じコードが先に追加された可能性があります)。一覧を読み直したので、コードを確かめてもう一度追加してください`, addFail:'追加失敗: ', added:'メニューを追加しました',
     actInsert:'追加', actUpdate:'修正', actDelete:'削除',
-    flCode:'コード', flNameJa:'日本語名', flNameKo:'韓国語名', flCat:'区分', flVenue:'場所', flStation:'station', flGrp:'大分類', flSub:'小分類', phSearch:'🔎 コード・名前(日/韓)・区分・場所', qCnt:n=>n+'件', flPrice:'単価', flSort:'並び順', flActive:'有効',
+    flCode:'コード', flNameJa:'日本語名', flNameKo:'韓国語名', flNameEn:'英語名（お客様の明細用）', flCat:'区分', flVenue:'場所', flStation:'station', flGrp:'大分類', flSub:'小分類', phSearch:'🔎 コード・名前(日/韓)・区分・場所', qCnt:n=>n+'件', flPrice:'単価', flSort:'並び順', flActive:'有効',
     catRound:'ラウンド', catFb:'飲食', catRoom:'ルーム', catProshop:'ゴルフショップ', catEtc:'その他',
     venRestaurant:'レストラン', venFront:'フロント売店', venGolf:'ゴルフ場 プレー料金', venProshop:'ゴルフショップ(商品)', venBanquet:'コンベンションホール', venEtc:'その他', all:'全体' },
   ko:{ thTax:'세율', tax10:'10%', tax8:'8%(경감)', taxEx:'비과세', taxOut:'불과세', flTax:'세율', flTaxCls:'세구분', taxNoCol:'세율은 아직 쓸 수 없습니다 — 관리자에게 문의해 주세요 (코드 158)',
@@ -239,7 +241,7 @@ const L={
     bulkNeedJa:x=>`日本語名 누락: ${x}`, noRowsToSave:'저장할 행이 없습니다', bulkSaveFail:'일괄 저장 실패: ',
     bulkSaved:(n,m)=>`${n}건 저장됨 · 변경 ${m}건`, delFail:'삭제 실패: ', deleted:'삭제됨', confirmDel:'이 메뉴를 삭제할까요? (과거 청구 기록은 영향 없음)',
     xlDown:'엑셀 내려받기', xlDownT:'지금 보이는 장소의 목록 = 일괄 등록 양식', xlUp:'엑셀 일괄 등록', xlUpT:'내려받은 양식을 고치거나 줄을 더해 올립니다(코드가 같은 줄은 변경 · 없는 줄은 새로)',
-    xlH:['코드','일본어명','한국어명','장소','구분','대분류','소분류','조리','단가','세율','정렬','활성','바코드'],
+    xlH:['코드','일본어명','한국어명','장소','구분','대분류','소분류','조리','단가','세율','정렬','활성','바코드','영어명'],
     invPull:'재고에서 가져오기', invPullT:'골프샵 재고 품목 중 아직 메뉴가 없는 것을 메뉴 줄로 만듭니다(이름·바코드·재고 연결). 단가 0·판매 중지로 들어갑니다', invPullEmpty:'골프샵 재고 품목이 없습니다(또는 재고를 읽을 권한이 없습니다)', invPullNone:n=>`재고 ${n}품목은 모두 메뉴에 있습니다`, invPullAsk:(n,m)=>`골프샵 재고 ${n}품목을 메뉴로 가져옵니다(이미 있는 ${m}품목은 제외).\n단가 0·판매 중지로 들어갑니다 — [엑셀 내려받기]로 단가를 넣고 활성을 1 로 올리면 POS 에 나옵니다.`, invPullDone:n=>`${n}품목을 가져왔습니다 — 엑셀로 단가를 넣어 주세요`,
     xlNote:'코드가 같은 줄 = 적힌 칸만 변경(빈 칸은 그대로) / 코드가 비었거나 새 줄 = 새로 등록(코드 자동) / 장소: front·restaurant·banquet·golf·proshop·etc / 세율: taxable:10·taxable:8·exempt:0·outside:0 / 활성: 1=판매 0=중지 / 삭제는 하지 않습니다',
     xlLibFail:'엑셀 부품을 불러오지 못했습니다 — 통신을 확인하세요', xlReadFail:'파일을 읽지 못했습니다: ', xlNoHeader:'머리글 줄(일본어명 열)을 찾지 못했습니다 — 내려받은 양식을 쓰세요',
@@ -248,7 +250,7 @@ const L={
     xlErr:{needJa:'일본어명이 없습니다',dupCode:'파일 안에서 코드가 겹칩니다',dupBarcode:'바코드가 겹칩니다(파일 안, 또는 다른 품목이 쓰는 바코드)',dupNoCode:'코드 없는 같은 이름 품목이 여럿입니다 — 코드를 적어 주세요',badNum:'숫자가 아닙니다',badVenue:'장소를 알 수 없습니다',badCat:'구분을 알 수 없습니다',badStation:'조리(kitchen/bar/none)를 알 수 없습니다',badTax:'세율을 알 수 없습니다',badActive:'활성(1/0)을 알 수 없습니다'},
     addNeedJa:'日本語名을 입력하세요', addDupCode:c=>`코드 「${c}」 는 이미 쓰고 있습니다. 다른 코드로 넣어 주세요`, addDupCodeDb:c=>`코드 「${c}」 는 이미 등록되어 있습니다(다른 기기에서 같은 코드를 먼저 추가했을 수 있습니다). 목록을 다시 읽었으니 코드를 확인하고 다시 추가해 주세요`, addFail:'추가 실패: ', added:'메뉴 추가됨',
     actInsert:'추가', actUpdate:'수정', actDelete:'삭제',
-    flCode:'코드', flNameJa:'日本語名', flNameKo:'한국어명', flCat:'구분', flVenue:'장소', flStation:'station', flGrp:'큰 구분', flSub:'소분류', phSearch:'🔎 코드·이름(일/한)·구분·장소', qCnt:n=>n+'건', flPrice:'단가', flSort:'정렬', flActive:'활성',
+    flCode:'코드', flNameJa:'日本語名', flNameKo:'한국어명', flNameEn:'영어명(손님 계산서용)', flCat:'구분', flVenue:'장소', flStation:'station', flGrp:'큰 구분', flSub:'소분류', phSearch:'🔎 코드·이름(일/한)·구분·장소', qCnt:n=>n+'건', flPrice:'단가', flSort:'정렬', flActive:'활성',
     catRound:'라운딩', catFb:'식음', catRoom:'룸', catProshop:'골프샵', catEtc:'기타',
     venRestaurant:'레스토랑', venFront:'프론트 매점', venGolf:'골프장 플레이 요금', venProshop:'프로샵(상품)', venBanquet:'컨벤션 홀', venEtc:'기타', all:'전체' },
   en:{ thTax:'Tax rate', tax10:'10%', tax8:'8% (reduced)', taxEx:'Tax-exempt', taxOut:'Non-taxable', flTax:'Tax rate', flTaxCls:'Tax class', taxNoCol:'Tax rates are not available yet — please contact the administrator (code 158)',
@@ -263,7 +265,7 @@ const L={
     bulkNeedJa:x=>`Missing Japanese name: ${x}`, noRowsToSave:'No rows to save', bulkSaveFail:'Bulk save failed: ',
     bulkSaved:(n,m)=>`${n} saved · ${m} changed`, delFail:'Delete failed: ', deleted:'Deleted', confirmDel:'Delete this menu item? (past billing records are unaffected)',
     xlDown:'Download Excel', xlDownT:'The list for the venue shown = the bulk-import template', xlUp:'Bulk import (Excel)', xlUpT:'Edit the downloaded template or add rows, then upload (same code = change, new code = new item)',
-    xlH:['Code','Japanese name','Korean name','Venue','Category','Group','Sub','Station','Price','Tax','Sort','Active','Barcode'],
+    xlH:['Code','Japanese name','Korean name','Venue','Category','Group','Sub','Station','Price','Tax','Sort','Active','Barcode','English name'],
     invPull:'Import from stock', invPullT:'Creates menu rows for golf-shop stock items that have no menu yet (name, barcode, stock link). They arrive with price 0 and not on sale', invPullEmpty:'No golf-shop stock items (or no permission to read stock)', invPullNone:n=>`All ${n} stock items already have a menu row`, invPullAsk:(n,m)=>`Import ${n} golf-shop stock items into the menu (${m} already there are skipped).\nThey arrive with price 0 and not on sale — download the Excel, fill in prices, set Active to 1 and upload to show them on the POS.`, invPullDone:n=>`Imported ${n} items — fill in prices via Excel`,
     xlNote:'Same code = only filled cells change (blank = keep) / blank or new code = new item (code assigned) / Venue: front·restaurant·banquet·golf·proshop·etc / Tax: taxable:10·taxable:8·exempt:0·outside:0 / Active: 1=on sale 0=stopped / nothing is deleted',
     xlLibFail:'Could not load the Excel component — check the connection', xlReadFail:'Could not read the file: ', xlNoHeader:'Header row (Japanese name column) not found — use the downloaded template',
@@ -272,7 +274,7 @@ const L={
     xlErr:{needJa:'Japanese name missing',dupCode:'Code repeated in the file',dupBarcode:'Barcode repeated (in the file, or used by another item)',dupNoCode:'Several items without a code share this name — write the code',badNum:'Not a number',badVenue:'Unknown venue',badCat:'Unknown category',badStation:'Unknown station (kitchen/bar/none)',badTax:'Unknown tax',badActive:'Unknown active value (1/0)'},
     addNeedJa:'Enter a Japanese name', addDupCode:c=>`Code "${c}" is already in use — choose another code`, addDupCodeDb:c=>`Code "${c}" is already registered (another device may have just added the same code). The list was reloaded — check the code and add again`, addFail:'Add failed: ', added:'Menu item added',
     actInsert:'Add', actUpdate:'Edit', actDelete:'Delete',
-    flCode:'Code', flNameJa:'Name (JA)', flNameKo:'Name (KO)', flCat:'Category', flVenue:'Venue', flStation:'station', flGrp:'Group', flSub:'Sub', phSearch:'🔎 Code / name (JA/KO) / category / venue', qCnt:n=>n+' found', flPrice:'Price', flSort:'Sort', flActive:'Active',
+    flCode:'Code', flNameJa:'Name (JA)', flNameKo:'Name (KO)', flNameEn:'Name (EN, guest bill)', flCat:'Category', flVenue:'Venue', flStation:'station', flGrp:'Group', flSub:'Sub', phSearch:'🔎 Code / name (JA/KO) / category / venue', qCnt:n=>n+' found', flPrice:'Price', flSort:'Sort', flActive:'Active',
     catRound:'Round', catFb:'F&B', catRoom:'Room', catProshop:'Pro shop', catEtc:'Other',
     venRestaurant:'Restaurant', venFront:'Front shop', venGolf:'Golf play fees', venProshop:'Pro shop (goods)', venBanquet:'Convention hall', venEtc:'Other', all:'All' }
 };
@@ -370,6 +372,7 @@ function applyStatic(){
   if(_connKey) setConn(_connKey,_connCls);   // 연결 상태 칩을 지금 언어로
   const cd=$('#n-code'); if(cd) cd.placeholder=tx('phCode');
   const nc=$('#btn-nextcode'); if(nc) nc.title=tx('tipNextCode');
+  const en=$('#t-nen'); if(en) en.textContent=tx('flNameEn');
   const ko=$('#n-ko'); if(ko) ko.placeholder=tx('phNameKo');
   const mq=$('#menu-q'); if(mq) mq.placeholder=tx('phSearch');
   const sa=$('#btn-saveall'); if(sa) sa.textContent=tx('saveAll');
@@ -405,6 +408,7 @@ async function connect(){
     supa=window.supabase.createClient(url,key);
     const {error}=await supa.from('menu_items').select('id',{count:'exact',head:true});
     if(error) throw error;
+    { const {error:ee}=await supa.from('menu_items').select('name_en').limit(1); HAS_EN=!ee; document.body.classList.toggle('noen',!HAS_EN); }
     { const {error:te}=await supa.from('menu_items').select('tax_rate').limit(1); HAS_TAX=!te; document.body.classList.toggle('notax',!HAS_TAX); if(!HAS_TAX) console.warn('menu_items.tax_rate 없음 — SQL 158 미적용:', te.message); }
     setConn('connOk','ok'); toast(tx('connectedToast'),'ok');
     btn.textContent=tx('connectedBtn'); btn.classList.add('connected'); btn.disabled=false;
@@ -504,6 +508,7 @@ function render(){
     const xr=document.createElement('tr');
     xr.className='mx'+(m.active?'':' inactive'); xr.dataset.xid=m.id;
     xr.innerHTML=`<td colspan="9"><div class="mxgrid">
+      <label class="encol"><span>${esc(tx('flNameEn'))}</span><input class="inp" data-f="name_en" value="${esc(m.name_en)}" style="width:240px"></label>
       <label><span data-i18n="me_grp"></span><select class="inp" data-f="menu_group">${grpOpts(m.menu_group)}</select></label>
       <label><span data-i18n="me_sub"></span><select class="inp" data-f="sub">${subOpts(m.menu_group,m.sub)}</select></label>
       <label><span data-i18n="me_station"></span><select class="inp" data-f="station">${stOpts}</select></label>
@@ -559,6 +564,7 @@ function applyDraft(tr,m,d){
   ['name_ja','name_ko','category','menu_group','venue','station','unit_price','sort_order'].forEach(f=>{ if(f in d) g(f).value=d[f]==null?'':d[f]; });
   if('menu_group' in d||'sub' in d) g('sub').innerHTML=subOpts(v('menu_group'),v('sub'));
   if('active' in d) g('active').checked=!!d.active;
+  if(HAS_EN&&'name_en' in d) g('name_en').value=d.name_en==null?'':d.name_en;
   if(HAS_TAX&&g('tax')&&('tax_rate' in d||'tax_class' in d)) g('tax').value=SZCore.taxKey(v('tax_rate'),v('tax_class'));
 }
 function rowPatch(tr){
@@ -576,11 +582,12 @@ function rowPatch(tr){
     sort_order:Math.round(Number(g('sort_order').value||0)),
     active:g('active').checked,
   };
+  if(HAS_EN) o.name_en=g('name_en').value.trim()||null;
   if(HAS_TAX){ const t=SZCore.taxParse(g('tax')?g('tax').value:'taxable:10'); o.tax_rate=t.rate; o.tax_class=t.cls; }
   return o;
 }
 // ── 변경이력(change_log) 기록 — best-effort(테이블 없거나 실패해도 저장은 진행) ──
-const LOG_FIELDS=['code','name_ja','name_ko','category','menu_group','sub','venue','station','unit_price','tax_rate','tax_class','sort_order','active'];
+const LOG_FIELDS=['code','name_ja','name_ko','name_en','category','menu_group','sub','venue','station','unit_price','tax_rate','tax_class','sort_order','active'];
 function norm(v){ return (v===true||v===false)?v:(v==null?'':String(v)); }
 function diffItem(before,after){
   const ch={};
@@ -663,6 +670,7 @@ async function addOne(){
     unit_price:Math.round(Number($('#n-price').value||0)),
     sort_order:Math.round(Number($('#n-sort').value||0)),
   };
+  if(HAS_EN) row.name_en=$('#n-en').value.trim()||null;
   if(HAS_TAX){ const t=SZCore.taxParse($('#n-tax')?$('#n-tax').value:'taxable:10'); row.tax_rate=t.rate; row.tax_class=t.cls; }
   if(!row.name_ja){toast(tx('addNeedJa'),'warn');return;}
   // 코드 중복 금지(대소문자 무시) — 석식 별주 목록 등이 코드로 품목을 찾는다
@@ -675,7 +683,7 @@ async function addOne(){
     toast(tx('addFail')+error.message,'err');return;}
   await logChange('insert',{id:ins&&ins.id,label:row.code||row.name_ja,changes:diffItem({},row)});
   toast(tx('added'),'ok');
-  ['n-code','n-ja','n-ko'].forEach(id=>$('#'+id).value=''); $('#n-price').value=0; lastAuto='';
+  ['n-code','n-ja','n-ko','n-en'].forEach(id=>$('#'+id).value=''); $('#n-price').value=0; lastAuto='';
   await load();   // load()가 다음 코드 자동 채움
   }finally{ addOne._busy=false; $('#btn-add').disabled=false; }
 }
@@ -689,7 +697,7 @@ async function loadHistory(){
   if(error){ body.innerHTML='<div class="empty-hint">'+esc(tx('histTblMissing'))+'</div>'; $('#hist-cnt').textContent=''; return; }
   renderHistory(data||[]);
 }
-const HIST_FKEY={code:'flCode',name_ja:'flNameJa',name_ko:'flNameKo',category:'flCat',menu_group:'flGrp',sub:'flSub',venue:'flVenue',station:'flStation',unit_price:'flPrice',tax_rate:'flTax',tax_class:'flTaxCls',sort_order:'flSort',active:'flActive'};
+const HIST_FKEY={code:'flCode',name_ja:'flNameJa',name_ko:'flNameKo',name_en:'flNameEn',category:'flCat',menu_group:'flGrp',sub:'flSub',venue:'flVenue',station:'flStation',unit_price:'flPrice',tax_rate:'flTax',tax_class:'flTaxCls',sort_order:'flSort',active:'flActive'};
 function histFLabel(f){ const k=HIST_FKEY[f]; return k?tx(k):esc(f); }   // 사전에 없는 필드명은 DB 값 그대로 → 이스케이프
 function renderHistory(list){
   $('#hist-cnt').textContent=list.length?tx('histRecent')(list.length):'';
@@ -724,11 +732,11 @@ function xlItems(){ const v=state.venueFilter; return state.items.filter(m=>v===
 async function xlDownload(){
   try{ if(!window.ExcelJS) await loadScript(EXCELJS_SRC); }catch(e){ toast(tx('xlLibFail'),'err'); return; }
   const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('menu');
-  ws.addRow([tx('xlNote')]); ws.addRow(tx('xlH')); ws.getRow(2).font={bold:true};
+  ws.addRow([tx('xlNote')]); ws.addRow(HAS_EN?tx('xlH'):tx('xlH').slice(0,13)); ws.getRow(2).font={bold:true};
   xlItems().forEach(m=>ws.addRow([m.code||'', m.name_ja||'', m.name_ko||'', m.venue||'etc', m.category||'', m.menu_group||'', m.sub||'', m.station||'', Number(m.unit_price)||0,
-    HAS_TAX?SZCore.taxKey(m.tax_rate,m.tax_class):'', Number(m.sort_order)||0, m.active===false?0:1, m.barcode||'']));
-  ws.getColumn(1).numFmt='@'; ws.getColumn(13).numFmt='@'; ws.getColumn(13).width=16; [2,3].forEach(c=>ws.getColumn(c).width=28); [4,5,6,7,8].forEach(c=>ws.getColumn(c).width=13); ws.getColumn(1).width=12; ws.getColumn(9).width=9; ws.getColumn(10).width=13; [11,12].forEach(c=>ws.getColumn(c).width=8);
-  __so_xlTable(ws,{head:2,cols:13,land:true,noteRow:1,noteH:32,num:[9],center:[4,5,6,7,8,10,11,12],filter:true});
+    HAS_TAX?SZCore.taxKey(m.tax_rate,m.tax_class):'', Number(m.sort_order)||0, m.active===false?0:1, m.barcode||''].concat(HAS_EN?[m.name_en||'']:[])));
+  ws.getColumn(1).numFmt='@'; ws.getColumn(13).numFmt='@'; ws.getColumn(13).width=16; [2,3].concat(HAS_EN?[14]:[]).forEach(c=>ws.getColumn(c).width=28); [4,5,6,7,8].forEach(c=>ws.getColumn(c).width=13); ws.getColumn(1).width=12; ws.getColumn(9).width=9; ws.getColumn(10).width=13; [11,12].forEach(c=>ws.getColumn(c).width=8);
+  __so_xlTable(ws,{head:2,cols:HAS_EN?14:13,land:true,noteRow:1,noteH:32,num:[9],center:[4,5,6,7,8,10,11,12],filter:true});
   const buf=await wb.xlsx.writeBuffer(), d=new Date(Date.now()+9*3600*1000).toISOString().slice(0,10).replace(/-/g,'');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   a.download=`menu_${state.venueFilter==='__all'?'all':state.venueFilter}_${d}.xlsx`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
@@ -736,7 +744,7 @@ async function xlDownload(){
 function xlOpts(){
   const venueAlias={}, catAlias={};
   ['ja','ko','en'].forEach(k=>{ VENUES.forEach(v=>{ if(L[k][v.txkey]) venueAlias[L[k][v.txkey]]=v.key; }); CATS.forEach(c=>{ const t=L[k][CAT_TXKEY[c]]; if(t) catAlias[t]=c; }); });
-  return { venues:VENUES.map(v=>({key:v.key,prefix:v.prefix})), cats:CATS, stations:STATIONS, hasTax:HAS_TAX, venueAlias, catAlias, defVenue:state.venueFilter==='__all'?'etc':state.venueFilter };
+  return { venues:VENUES.map(v=>({key:v.key,prefix:v.prefix})), cats:CATS, stations:STATIONS, hasTax:HAS_TAX, hasEn:HAS_EN, venueAlias, catAlias, defVenue:state.venueFilter==='__all'?'etc':state.venueFilter };
 }
 async function xlPick(f){
   if(!f) return;
@@ -749,7 +757,7 @@ async function xlPick(f){
   xlPreview(plan, f.name);
 }
 function xlPreview(plan, fname){
-  const H=tx('xlH'), FL={code:H[0],name_ja:H[1],name_ko:H[2],venue:H[3],category:H[4],menu_group:H[5],sub:H[6],station:H[7],unit_price:H[8],tax_rate:H[9],tax_class:H[9],sort_order:H[10],active:H[11],barcode:H[12]};
+  const H=tx('xlH'), FL={code:H[0],name_ja:H[1],name_ko:H[2],venue:H[3],category:H[4],menu_group:H[5],sub:H[6],station:H[7],unit_price:H[8],tax_rate:H[9],tax_class:H[9],sort_order:H[10],active:H[11],barcode:H[12],name_en:H[13]};
   const errT=tx('xlErr'), n=plan.add.length+plan.update.length, ok=!plan.errors.length&&n>0;
   const rowsU=plan.update.slice(0,200).map(u=>`<tr><td>${u.line}</td><td><b>${esc(u.code||'')}</b></td><td>${Object.keys(u.diff).map(f=>`${esc(FL[f]||f)}: <s style="color:var(--muted)">${esc(u.diff[f].from==null?'':u.diff[f].from)}</s> → <b>${esc(u.diff[f].to)}</b>`).join(' · ')}</td></tr>`).join('');
   const rowsA=plan.add.slice(0,200).map(a=>`<tr><td>${a.line}</td><td><b>${esc(a.code)}</b></td><td>${esc(a.name_ja)}${a.name_ko?' / '+esc(a.name_ko):''} · ${esc(venueLabel(a.venue))} · ¥${Number(a.unit_price||0).toLocaleString()}</td></tr>`).join('');

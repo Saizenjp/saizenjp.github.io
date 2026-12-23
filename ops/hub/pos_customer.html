@@ -7,6 +7,7 @@
 <title>SaiZen · 御精算 / 계산 확인</title>
 <link rel="icon" type="image/svg+xml" href="/assets/logo-saizen-vertical.svg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="../assets/saizen-core.js?v=127"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root{
@@ -112,6 +113,11 @@ const T={
 let lang=localStorage.getItem('saizen_lang')||'ko'; if(!T[lang]) lang='ko';
 const station=new URLSearchParams(location.search).get('station')||'main';
 let supa=null, pollTimer=null, lastRender='', lastSeq=null;
+let MENU=[], menuSeq=null;   // 품목 이름의 한국어·영어(메뉴 관리에 적은 것) — 팀이 바뀔 때마다 새로 읽는다
+async function loadMenu(seq){
+  if(menuSeq===seq) return;
+  try{ const {data,error}=await supa.from('menu_items').select('*').order('active',{ascending:false}).order('id').limit(1000); if(error) throw error; MENU=data||[]; menuSeq=seq; }catch(_){ /* 못 읽으면 적힌 이름 그대로 보이고, 다음 주기에 다시 읽는다 */ }
+}
 
 function yen(n){ return '¥'+Number(n||0).toLocaleString('ja-JP'); }
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -160,7 +166,7 @@ function renderBill(seq, bal, lines){
   const rows = lines.length ? lines.map(l=>{
     const amt=Number(l.amount||0)+Number(l.tax||0)+Number(l.service_charge||0);
     const q=Number(l.qty||1);
-    return `<tr><td>${esc(l.description||'')}</td><td class="c">${q%1===0?q:q}</td><td class="r amt">${yen(amt)}</td></tr>`;
+    return `<tr><td>${esc(SZCore.chargeName(l.description,lang,MENU))}</td><td class="c">${q%1===0?q:q}</td><td class="r amt">${yen(amt)}</td></tr>`;
   }).join('') : `<tr><td colspan="3" class="nolines">${esc(d.noLines)}</td></tr>`;
   const top=lastSeq===seq?$('#body').scrollTop:0; lastSeq=seq;   // 같은 팀이면 보던 자리를 지킨다
   $('#body').innerHTML=`<div class="bill">
@@ -190,10 +196,13 @@ async function tick(){
     if(dispErr) throw dispErr;   // 통신이 끊긴 동안은 보이던 화면을 그대로 둔다(대기 화면·¥0 계산서로 바뀌던 것)
     const seq=disp?disp.event_seq:null;
     if(!seq){ if(lastRender!=='idle'){ showIdle(); lastRender='idle'; } return; }
+    const had=menuSeq;
     const [balRes, lineRes]=await Promise.all([
       supa.from('v_folio_balance').select('rep_name,team_tag,group_code,gross_total,paid_total,balance').eq('event_seq',seq),
-      supa.from('charges').select('description,qty,amount,tax,service_charge,charged_at').eq('event_seq',seq).eq('voided',false).order('charged_at')
+      supa.from('charges').select('description,qty,amount,tax,service_charge,charged_at').eq('event_seq',seq).eq('voided',false).order('charged_at'),
+      loadMenu(seq)
     ]);
+    if(menuSeq!==had) lastRender='';
     if(balRes.error||lineRes.error) throw (balRes.error||lineRes.error);
     const bal=balRes.data||[], lines=lineRes.data||[];
     // 변경 없으면 재렌더 안 함(언어변경 시 lastRender='' 로 강제)
