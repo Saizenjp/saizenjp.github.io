@@ -65,6 +65,9 @@
   .yrs button{font-family:inherit;font-size:13px;font-weight:700;padding:7px 15px;border-radius:99px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer;white-space:nowrap}
   .yrs button.on{background:var(--accent);color:#fff;border-color:var(--accent)} .yrs button small{font-weight:700;opacity:.8;margin-left:5px}
   .yinfo{font-size:12px;color:var(--text2);line-height:1.6;margin:0 0 12px}
+  .cs .sub.tm{font-family:inherit;font-size:12px;line-height:1.6;overflow-wrap:anywhere} .cs .why{margin-top:4px;font-size:11.5px;color:var(--text2);line-height:1.55;padding-left:9px;border-left:2px solid var(--border2)}
+  .cs .mk{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 7px;background:var(--surface3);color:var(--text2);border:1px solid var(--border);white-space:nowrap} .cs .mk.shift,.cs .mk.near{background:#f7e6e2;color:var(--err);border-color:#e3bdb4}
+  .yrs.mks{margin:9px 0 0} .yrs.mks button{font-size:12px;padding:5px 11px} .gchk{font-size:12px;font-weight:600;color:var(--text2);display:inline-flex;align-items:center;gap:5px;cursor:pointer} .btn.more{align-self:flex-start;color:#fff;font-size:12px;margin-top:2px}
   .cs .yb{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;background:var(--surface3);color:var(--text2);border:1px solid var(--border)}
   .cs .pb{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;background:var(--surface);color:var(--err);border:1px solid var(--err)}
   .more{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:6px}
@@ -73,7 +76,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.3">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.4">
 </head>
 <body data-so-area="watch">
 <div class="topbar so-bar">
@@ -114,15 +117,16 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=127"></script>
-<script src="../assets/saizen-ops.js?v=56.3"></script>
+<script src="../assets/saizen-core.js?v=128"></script>
+<script src="../assets/saizen-ops.js?v=56.4"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 特異予約 監視(마스터 전용). 임포트된 전체 예약을 신원(이름+생년) 기준
 //    으로 스캔해 편법·이상 패턴을 잡는다. 서버 변경 없음(읽기 전용 클라이언트 집계).
 //  · 여러 연도가 한 테이블에 쌓이므로, 같은 신원이 작년에도 그랬는지 자동으로 드러남.
 //  · 감지: ①장기 체류(7+7 병합 의심) ②연속 예약·다른 명단(체이닝 편법 의심)
-//          ③연속 예약·동일 명단(명단 등록 오류) ④빈번 묶음 신원 ⑤며칠 띄운 예약 ⑥기간이 겹친 예약.
+//          ③연속 예약·동일 명단(명단 등록 오류) ④빈번 묶음 신원 ⑤며칠 띄운 예약 ⑥기간이 겹친 예약
+//          ⑦함께 다니는 사람들이 따로 잡은 예약(동행 기록·같은 회원권·비고의 팀 표기) ⑧묶인 팀인데 일정이 떨어진 것.
 // ════════════════════════════════════════════════════════════════════════
 const $=s=>document.querySelector(s);
 let supa=null, myRole=null, RESULT=null;
@@ -135,10 +139,14 @@ const FREQ_GROUP=3;    // 이 횟수 이상 묶음 예약에 등장 = 빈번 묶
 const DUP_JAC=0.6;     // 연속 예약 두 명단의 자카드 유사도 ≥ 이 값 = 동일 명단(등록 오류).
 const CAP=40;          // 카드별 표시 상한.
 
-const CATS=['long_stay','chaining','dup_roster','near_gap','overlap','freq_group'];
+const CATS=['mates','far_group','long_stay','chaining','dup_roster','near_gap','overlap','freq_group'];
 const NEAR_MAX=7;      // 띄운 예약은 이 날수까지 계산해 두고, 화면에서 1~2·1~4·1~7일을 고른다
 let GAP=2;             // 며칠 띄운 것까지 볼지(기본 2일 — Min 2026-12-24 「하루 이틀 텀만 두고 예약된 것도」)
-function shown(c){ return c.kind!=='near'||c.gap<=GAP; }
+let MKIND='', MGRP=false;                 // 동행 카드: 볼 유형('' = 전체) · 이미 한 팀으로 묶인 것도 볼지
+const MK=['shift','near','join','same','over'];   // 하루 이틀 어긋남 → 띄움 → 이어짐 → 같은 일정 → 그 밖의 겹침(확인이 급한 순서)
+const OPEN=new Set();                     // [더 보기]를 누른 카드
+let CODE_OK=true;                         // 회원 마스터를 읽었는가(그룹코드 권한이 없으면 0행)
+function shown(c){ return c.kind==='near'?c.gap<=GAP:c.kind==='mate'?(MGRP||!c.grouped):true; }
 
 const L={
   ja:{
@@ -154,9 +162,15 @@ const L={
     emptyHint:'接続後、[再スキャン]で実行します。',
     runBtn:'再スキャン', running:'スキャン中…', ranAt:d=>`最終スキャン ${d}`, loading:n=>`読込中… ${n}件`,
     allClear:'✓ 特異な予約は見つかりませんでした', issuesN:n=>`検出 ${n}件`,
-    okNone:'なし ✓', casesUnit:'件', peopleUnit:'名', moreN:n=>`… ほか ${n}件`,
+    okNone:'なし ✓', casesUnit:'件', peopleUnit:'名',
     connFailHint:' (ログイン確認)',
     nightsU:n=>`${n}泊`, memBadge:'会員', genBadge:'一般',
+    n_mates:'一緒に回る方々の別々の予約', mAll:'すべて', mShift:'1〜2日ずれ', mNear:'1〜2日あけ', mJoin:'連泊でつながる', mSame:'同じ日程', mOver:'その他の重なり', mGrpShow:'チーム指定済みも表示', moreBtn:n=>`あと ${n}件を表示`,
+    d_mates:'以前一緒に来た方、同じ会員権の方、または備考にチームと書かれた方が、<b>別々の予約</b>で同じ時期に来るもの。ホテルは水〜水、一棟貸しは木〜木が多いため、日程を合わせようとして<b>1〜2日ずれた</b>予約が一番上に出ます。一緒に動くチームなら<b>現地手配書</b>でまとめてください。',
+    rRide:'以前同じ予約', rCode:'同じ会員権', rField:'現場でチーム指定', rTeam:'以前同じチーム', rNote:'備考にチーム表記', rGrouped:'チーム指定済み',
+    evRide:e=>`${e.x} · ${e.y} — ${e.d} 同じ予約 #${e.no}`, evTeam:e=>`${e.x} · ${e.y} — ${e.d} 同じチームに指定(備考に記載あり)`, evField:e=>`${e.x} · ${e.y} — ${e.d} 備考になく現場でチーム指定`, evCode:e=>`${e.x} · ${e.y} — 会員コード ${e.no}`, evNote:e=>`#${e.no} の備考に「${e.x}」`, evMore:n=>`ほか ${n}件`,
+    codeNo:'同じ会員権の方は、グループコード管理の権限があるアカウントで開いたときだけ一緒に確認します。', tmLine:b=>`#${b.no} ${b.rep}様 · ${b.dep}〜${b.arr} · ${b.n}泊 · ${b.acc} · ${b.pax}名`, wd:'日月火水木金土',
+    n_far_group:'チーム指定されているのに日程が離れている予約', d_far_group:'同じチームにまとめられた予約のうち、日程が3日以上離れているもの。代表者が同じ月にもう一度来る別の予約まで一緒にまとめられた可能性があります。違っていれば<b>現地手配書</b>で外してください。',
     n_long_stay:`長期滞在(${LONG_NIGHTS}泊以上 · 併合の疑い)`,
     d_long_stay:'7泊+7泊を14泊に併合するなど、通常(最大7泊)を超える長期滞在。名簿提出時に2件を1件へまとめた形跡。',
     n_chaining:'連続予約・別名簿(裏技の疑い)',
@@ -189,9 +203,15 @@ const L={
     emptyHint:'연결 후 [재스캔]으로 실행합니다.',
     runBtn:'재스캔', running:'스캔 중…', ranAt:d=>`최종 스캔 ${d}`, loading:n=>`불러오는 중… ${n}건`,
     allClear:'✓ 특이한 예약이 없습니다', issuesN:n=>`검출 ${n}건`,
-    okNone:'없음 ✓', casesUnit:'건', peopleUnit:'명', moreN:n=>`… 외 ${n}건`,
+    okNone:'없음 ✓', casesUnit:'건', peopleUnit:'명',
     connFailHint:' (로그인 확인)',
     nightsU:n=>`${n}박`, memBadge:'회원', genBadge:'일반',
+    n_mates:'함께 다니는 분들이 따로 잡은 예약', mAll:'전체', mShift:'하루 이틀 어긋남', mNear:'1~2일 띄움', mJoin:'연박으로 이어짐', mSame:'같은 일정', mOver:'그 밖의 겹침', mGrpShow:'팀 지정된 것도 보기', moreBtn:n=>`${n}건 더 보기`,
+    d_mates:'전에 함께 왔던 분들, 같은 회원권인 분들, 비고에 팀이라고 적힌 분들이 <b>따로 잡은 예약</b>으로 비슷한 때에 오는 경우. 호텔은 수~수, 독채는 목~목이 많아 일정을 맞추려다 <b>하루 이틀 어긋난</b> 예약이 맨 위에 나옵니다. 함께 다니는 팀이면 <b>현지 수배서</b>에서 묶어 주세요.',
+    rRide:'전에 같은 예약', rCode:'같은 회원권', rField:'현장에서 팀 지정', rTeam:'전에 같은 팀', rNote:'비고에 팀 표기', rGrouped:'팀 지정됨',
+    evRide:e=>`${e.x} · ${e.y} — ${e.d} 같은 예약 #${e.no}`, evTeam:e=>`${e.x} · ${e.y} — ${e.d} 같은 팀으로 지정(비고에 있음)`, evField:e=>`${e.x} · ${e.y} — ${e.d} 비고에 없었는데 현장에서 팀 지정`, evCode:e=>`${e.x} · ${e.y} — 회원코드 ${e.no}`, evNote:e=>`#${e.no} 비고에 「${e.x}」`, evMore:n=>`외 ${n}건`,
+    codeNo:'같은 회원권인 분들은 그룹코드 관리 권한이 있는 계정으로 열 때만 함께 확인합니다.', tmLine:b=>`#${b.no} ${b.rep}님 · ${b.dep}~${b.arr} · ${b.n}박 · ${b.acc} · ${b.pax}명`, wd:'일월화수목금토',
+    n_far_group:'팀 지정됐는데 일정이 떨어진 예약', d_far_group:'한 팀으로 묶인 예약 중 일정이 3일 이상 떨어진 것. 대표자가 같은 달에 다시 오는 다른 예약까지 함께 묶였을 수 있습니다. 잘못이면 <b>현지 수배서</b>에서 풀어 주세요.',
     n_long_stay:`장기 체류(${LONG_NIGHTS}박 이상 · 병합 의심)`,
     d_long_stay:'7박+7박을 14박으로 합치는 등, 통상(최대 7박)을 넘는 장기 체류. 명단 보낼 때 두 건을 한 건으로 합친 흔적.',
     n_chaining:'연속 예약·다른 명단(편법 의심)',
@@ -224,9 +244,15 @@ const L={
     emptyHint:'After connecting, run with [Re-scan].',
     runBtn:'Re-scan', running:'Scanning…', ranAt:d=>`Last scan ${d}`, loading:n=>`Loading… ${n} rows`,
     allClear:'✓ No anomalous bookings found', issuesN:n=>`${n} found`,
-    okNone:'None ✓', casesUnit:'cases', peopleUnit:'people', moreN:n=>`… +${n} more`,
+    okNone:'None ✓', casesUnit:'cases', peopleUnit:'people',
     connFailHint:' (check login)',
     nightsU:n=>`${n}n`, memBadge:'Member', genBadge:'General',
+    n_mates:'Companions on separate bookings', mAll:'All', mShift:'Off by 1–2 days', mNear:'1–2 days apart', mJoin:'Back to back', mSame:'Same dates', mOver:'Other overlap', mGrpShow:'Show teams already grouped', moreBtn:n=>`Show ${n} more`,
+    d_mates:'People who came together before, share a membership, or are noted as a team in the remarks, coming at about the same time on <b>separate bookings</b>. Hotels mostly run Wed–Wed and private lodges Thu–Thu, so bookings that are <b>off by a day or two</b> are listed first. If they travel together, group them in the <b>local arrangement sheet</b>.',
+    rRide:'Same booking before', rCode:'Same membership', rField:'Grouped on site', rTeam:'Same team before', rNote:'Team noted in remarks', rGrouped:'Grouped',
+    evRide:e=>`${e.x} · ${e.y} — ${e.d} same booking #${e.no}`, evTeam:e=>`${e.x} · ${e.y} — ${e.d} grouped as a team (noted in remarks)`, evField:e=>`${e.x} · ${e.y} — ${e.d} not in remarks, grouped on site`, evCode:e=>`${e.x} · ${e.y} — member code ${e.no}`, evNote:e=>`#${e.no} remarks: “${e.x}”`, evMore:n=>`+${n} more`,
+    codeNo:'People sharing a membership are checked only when the page is opened with an account that can view group codes.', tmLine:b=>`#${b.no} ${b.rep} · ${b.dep}–${b.arr} · ${b.n} night(s) · ${b.acc} · ${b.pax} pax`, wd:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+    n_far_group:'Grouped teams with dates far apart', d_far_group:'Bookings grouped as one team although their dates are three or more days apart. Another visit by the same lead in that month may have been grouped by mistake. If so, ungroup it in the <b>local arrangement sheet</b>.',
     n_long_stay:`Long stay (≥${LONG_NIGHTS} nights · merge suspected)`,
     d_long_stay:'Stays beyond the usual max of 7 nights (e.g., 7+7 merged into 14). A trace of two bookings combined into one at roster submission.',
     n_chaining:'Consecutive · different roster (loophole suspected)',
@@ -304,10 +330,10 @@ async function connect(){
 }
 
 // 전체 테이블 페이지네이션 로드
-async function loadAll(mk){   // mk = 쪽마다 조회를 새로 만드는 함수 — 표·열·조건(대기 예약 필터)은 부르는 자리의 조회 체인에 적는다
+async function loadAll(mk,by='event_seq'){   // mk = 쪽마다 조회를 새로 만드는 함수 — 표·열·조건(대기 예약 필터)은 부르는 자리의 조회 체인에 적는다
   const out=[]; let pg=0;
   for(;;){
-    const {data,error}=await mk().order('event_seq').range(pg,pg+999);
+    const {data,error}=await mk().order(by).range(pg,pg+999);
     if(error) throw error;
     (data||[]).forEach(r=>out.push(r));
     $('#run-meta').textContent=tx('loading')(out.length);
@@ -320,11 +346,13 @@ async function runScan(){
   if(!supa) return;
   const btn=$('#btn-run'); btn.disabled=true; btn.textContent=tx('running');
   try{
-    const bookings=await loadAll(()=>supa.from('bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,product_name,pax,session_ym').neq('status','대기'));   // 대기 예약은 판정에 넣지 않는다(Min 2026-11-20). 명단·묶음은 예약의 event_seq 로만 찾으므로 여기서 빼면 함께 빠진다
+    const bookings=await loadAll(()=>supa.from('bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,product_name,pax,session_ym,remark_local,remark,remark_etc,team_label').neq('status','대기'));   // 대기 예약은 판정에 넣지 않는다(Min 2026-11-20). 명단·묶음은 예약의 event_seq 로만 찾으므로 여기서 빼면 함께 빠진다
     const pax=await loadAll(()=>supa.from('passengers').select('event_seq,name_kr,birth_yymmdd,member_grade,member_class,member_div'));
     const ovr=await loadAll(()=>supa.from('print_overrides').select('event_seq,team_group'));
+    let codes=[]; try{ codes=await loadAll(()=>supa.from('member_codes').select('member_key,code'),'member_key'); }catch(_){ /* 권한이 없으면 같은 회원권만 빼고 본다 */ }
+    CODE_OK=codes.length>0;
     yearStat(bookings,pax);
-    RESULT=analyze(bookings.filter(b=>!isBlock(b)),pax,ovr);
+    RESULT=analyze(bookings.filter(b=>!isBlock(b)),pax,ovr,codes);
     markPrev(RESULT);
     const now=new Date();
     const stamp=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
@@ -352,7 +380,9 @@ function yearStat(bookings,pax){
   if(!YEAR||(YEAR!=='all'&&!YSTAT[YEAR])) YEAR=ys.slice().sort((a,b)=>(ahead[b]||0)-(ahead[a]||0)||(a<b?1:-1))[0]||'all';   // 앞으로 올 예약이 가장 많은 해(연말에 며칠 남은 올해가 먼저 열리지 않게)
 }
 //  같은 사람(이름+생년)이 지난 해에도 걸렸는지 — 카드 종류와 상관없이 건수만 센다
+const PREV_CATS=CATS.filter(k=>k!=='mates'&&k!=='far_group');
 function markPrev(res){
+  const CATS=PREV_CATS;   // 함께 다니는 것 자체는 이상이 아니므로 지난 해 표시에 넣지 않는다
   const byKey={}; CATS.forEach(k=>(res[k]||[]).filter(shown).forEach(c=>{ (c.keys||[]).forEach(x=>{ (byKey[x]=byKey[x]||new Set()).add(c); }); }));
   CATS.forEach(k=>(res[k]||[]).forEach(c=>{ const hit=new Set(), ys=new Set();
     (c.keys||[]).forEach(x=>(byKey[x]||[]).forEach(o=>{ if(o.year<c.year){ hit.add(o); ys.add(o.year); } }));
@@ -366,7 +396,43 @@ function renderYears(){
 }
 
 // ── 핵심 분석(순수 함수) ────────────────────────────────────────────────
-function analyze(bookings,pax,ovr){
+//  함께 다니는 사람 = ① 전에 같은 예약 ② 전에 같은 팀으로 묶인 두 예약(비고에 팀 표기가 없으면 「현장에서 팀 지정」) ③ 같은 회원코드 ④ 비고의 팀 표기.
+//  그런 두 사람이 서로 다른 예약으로 겹치거나 이틀 안으로 붙어 오면 짝으로 만든다. 같은 사람이 두 예약에 있는 경우는 다른 카드(연속·띄움·겹침)가 본다.
+function mates(bookings,keysOf,tgOf,codes,teamHasMember,keep){
+  const ok=bookings.filter(b=>ymd(b.dep_date)&&ymd(b.arr_date)), K={}, bkOf={}, byTg={}, mark={}, BK={}, pair={};
+  const real=k=>/^[^|]+\|.+/.test(k), nameOf=k=>k.split('|')[0], no=b=>b.event_no||b.event_seq, dep=b=>ymd(b.dep_date), day=b=>dep(b).replace(/-/g,'/');
+  ok.forEach(b=>{ BK[b.event_seq]=b; mark[b.event_seq]=SZCore.teamMarks(b.remark_local); (K[b.event_seq]=[...keysOf(b.event_seq)].filter(real)).forEach(k=>(bkOf[k]=bkOf[k]||[]).push(b)); const g=tgOf[b.event_seq]; if(g)(byTg[g]=byTg[g]||[]).push(b); });
+  const put=(A,B,t,ev)=>{ if(A.event_seq===B.event_seq) return; const g=SZCore.stayGap(A.dep_date,A.arr_date,B.dep_date,B.arr_date); if(g==null||g>SZCore.TEAM_NEAR) return;
+    if(A.event_seq>B.event_seq) [A,B]=[B,A]; const id=A.event_seq+'-'+B.event_seq; let e=pair[id];
+    if(!e){ const kb=new Set(K[B.event_seq]); e=pair[id]={A,B,gap:g,share:K[A.event_seq].some(k=>kb.has(k)),rel:new Set(),ev:[],seen:new Set(),who:new Set()}; }
+    if(e.share&&t!=='note') return; e.rel.add(t); const u=[t,ev.x,ev.y,t==='code'?'':ev.no].sort().join('#'); if(e.seen.has(u)) return; e.seen.add(u); e.ev.push(Object.assign({t},ev)); (ev.k||[]).forEach(k=>e.who.add(k)); };
+  const link=(x,y,after,t,ev)=>(bkOf[x]||[]).forEach(A=>{ if(dep(A)<=after) return; (bkOf[y]||[]).forEach(B=>{ if(dep(B)>after) put(A,B,t,Object.assign({x:nameOf(x),y:nameOf(y),k:[x,y]},ev)); }); });
+  ok.forEach(P=>{ const ks=K[P.event_seq]; for(let i=0;i<ks.length;i++) for(let j=i+1;j<ks.length;j++) if(bkOf[ks[i]].length>1&&bkOf[ks[j]].length>1) link(ks[i],ks[j],dep(P),'ride',{no:no(P),d:day(P)}); });
+  Object.keys(byTg).forEach(g=>{ const l=byTg[g]; if(l.length<2) return; const t=l.some(b=>/팀(?!장)/.test([b.remark_local,b.remark,b.remark_etc].join(' '))||b.team_label)?'team':'field';   /* 2026년 앞쪽 예약은 팀 표기가 「비고」 열에 있었다 — 세 칸 어디에도 없을 때만 현장 지정 */
+    for(let i=0;i<l.length;i++) for(let j=i+1;j<l.length;j++){ const after=dep(l[i])>dep(l[j])?dep(l[i]):dep(l[j]); K[l[i].event_seq].forEach(x=>{ if(bkOf[x].length>1) K[l[j].event_seq].forEach(y=>{ if(x!==y&&bkOf[y].length>1) link(x,y,after,t,{no:g,d:day(l[i])}); }); }); } });
+  const byCode={}; codes.forEach(c=>{ const m=/^(.+?)(\d{6})$/.exec(String(c.member_key||'')); if(!c.code||!m) return; const k=m[1]+'|'+m[2]; if(bkOf[k])(byCode[c.code]=byCode[c.code]||[]).push(k); });
+  Object.keys(byCode).forEach(c=>{ const l=[...new Set(byCode[c])]; for(let i=0;i<l.length;i++) for(let j=i+1;j<l.length;j++) link(l[i],l[j],'','code',{no:c}); });
+  const repIdx={}, noIdx={}; ok.forEach(b=>{ noIdx[b.event_no]=b; const k=b.session_ym+'|'+String(b.rep_name||'').trim(); (repIdx[k]=repIdx[k]||[]).push(b); });
+  ok.forEach(b=>{ const m=mark[b.event_seq]; (m.nos.length?m.nos.map(n=>noIdx[n]).filter(Boolean):[].concat(...m.names.map(n=>repIdx[b.session_ym+'|'+n]||[]))).forEach(o=>put(b,o,'note',{x:m.label,y:'',no:no(b)})); });
+  const out=[], P=Object.values(pair).filter(e=>e.rel.size), kindOf=e=>{ const A=e.A,B=e.B; if(e.gap>0) return 'near'; if(e.gap===0) return 'join'; const a=nightsBetween(A.dep_date,B.dep_date)||nightsBetween(B.dep_date,A.dep_date), z=nightsBetween(A.arr_date,B.arr_date)||nightsBetween(B.arr_date,A.arr_date); return a+z===0?'same':(a<=SZCore.TEAM_NEAR&&z<=SZCore.TEAM_NEAR)?'shift':'over'; };
+  const make=(mk,seqs,es)=>{ const l=seqs.map(q=>BK[q]).sort((a,b)=>dep(a).localeCompare(dep(b))||a.event_seq-b.event_seq), g=tgOf[l[0].event_seq], who=new Set(), ev=[], rel=new Set(); es.forEach(e=>{ e.who.forEach(k=>who.add(k)); e.rel.forEach(t=>rel.add(t)); e.ev.forEach(x=>{ if(!ev.some(y=>y.t===x.t&&y.x===x.x&&y.y===x.y&&y.no===x.no)) ev.push(x); }); });
+    out.push({ kind:'mate', mk, teams:l, rel, ev, grouped:!!g&&l.every(b=>tgOf[b.event_seq]===g), tg:l.map(b=>tgOf[b.event_seq]||''), names:[...who].map(nameOf).concat(l.map(b=>String(b.rep_name||''))), member:l.some(b=>teamHasMember(b.event_seq)), head:l.map(b=>String(b.rep_name||'-')).join(' · '), seqs:l.map(no), year:yearOf(l[l.length-1]), keys:keep([...who]), prev:0, prevY:[] }); };
+  //  같은 일정은 여러 팀을 한 줄로 모은다(3팀이면 짝이 3개라 같은 이야기가 세 번 나온다)
+  const par={}, find=x=>{ while(par[x]!==x) x=par[x]=par[par[x]]; return x; }, same=P.filter(e=>kindOf(e)==='same'); same.forEach(e=>[e.A,e.B].forEach(b=>{ if(par[b.event_seq]==null) par[b.event_seq]=b.event_seq; })); same.forEach(e=>{ par[find(e.A.event_seq)]=find(e.B.event_seq); });
+  const comp={}; Object.keys(par).forEach(q=>{ const c=find(+q); (comp[c]=comp[c]||[]).push(+q); }); Object.keys(comp).forEach(c=>make('same',comp[c],same.filter(e=>String(find(e.A.event_seq))===c)));
+  P.forEach(e=>{ const k=kindOf(e); if(k!=='same') make(k,[e.A.event_seq,e.B.event_seq],[e]); });
+  return out.sort((a,b)=>MK.indexOf(a.mk)-MK.indexOf(b.mk)||dep(a.teams[0]).localeCompare(dep(b.teams[0])));
+}
+//  한 팀으로 묶였는데 서로 이틀 넘게 떨어진 예약 — 붙어 있는 것끼리 모아 두 덩어리 이상이면 알린다
+function farGroups(bookings,tgOf,teamHasMember){
+  const by={}, out=[]; bookings.forEach(b=>{ const g=tgOf[b.event_seq]; if(g&&ymd(b.dep_date)&&ymd(b.arr_date)) (by[g]=by[g]||[]).push(b); });
+  Object.keys(by).forEach(g=>{ const l=by[g].sort((a,b)=>ymd(a.dep_date).localeCompare(ymd(b.dep_date))); let end=l[0].arr_date, far=false;
+    l.forEach(b=>{ const x=SZCore.stayGap(l[0].dep_date,end,b.dep_date,b.arr_date); if(x!=null&&x>SZCore.TEAM_NEAR) far=true; if(ymd(b.arr_date)>ymd(end)) end=b.arr_date; });
+    if(far) out.push({ kind:'farg', teams:l, tg:l.map(()=>g), rel:new Set(), ev:[], names:l.map(b=>String(b.rep_name||'')), member:l.some(b=>teamHasMember(b.event_seq)), head:g.split('#')[0]+' · '+l.map(b=>String(b.rep_name||'-')).join(' · '), seqs:l.map(b=>b.event_no||b.event_seq), year:yearOf(l[l.length-1]), keys:[], prev:0, prevY:[] }); });
+  return out.sort((a,b)=>ymd(a.teams[0].dep_date).localeCompare(ymd(b.teams[0].dep_date)));
+}
+
+function analyze(bookings,pax,ovr,codes){
   const BK={}; bookings.forEach(b=>{ BK[b.event_seq]=b; });
   const roster={}; pax.forEach(p=>{ (roster[p.event_seq]=roster[p.event_seq]||[]).push(p); });
   const tgOf={}; ovr.forEach(o=>{ if(o.team_group) tgOf[o.event_seq]=o.team_group; });
@@ -379,7 +445,7 @@ function analyze(bookings,pax,ovr){
   const repKey=b=>{ const rn=String(b.rep_name||'').trim(), rp=(roster[b.event_seq]||[]).find(p=>String(p.name_kr||'').trim()===rn&&String(p.birth_yymmdd||'').trim()); return rp?pkey(rp):null; };
   const keep=a=>[...new Set(a.filter(k=>k&&/\|.+/.test(k)&&!/^\|/.test(k)))];
 
-  const cats={ long_stay:[], chaining:[], dup_roster:[], near_gap:[], overlap:[], freq_group:[] };
+  const cats={ mates:mates(bookings,keysOf,tgOf,codes||[],teamHasMember,keep), far_group:farGroups(bookings,tgOf,teamHasMember), long_stay:[], chaining:[], dup_roster:[], near_gap:[], overlap:[], freq_group:[] };
 
   // ① 장기 체류(병합 의심)
   bookings.forEach(b=>{
@@ -474,13 +540,20 @@ function caseLabel(c){
   if(c.kind==='freq') return tx('lblFreq')(d);
   return '';
 }
+const RELK={ride:'rRide',team:'rTeam',field:'rField',code:'rCode',note:'rNote'}, EVK={ride:'evRide',team:'evTeam',field:'evField',code:'evCode',note:'evNote'}, MKK={shift:'mShift',near:'mNear',join:'mJoin',same:'mSame',over:'mOver'};
+function dayW(s){ const d=parseD(s); return d?mmdd(s)+'('+tx('wd')[d.getDay()]+')':''; }
+function teamsHTML(c){
+  const line=c.teams.map((b,i)=>`<div class="sub tm">${esc(tx('tmLine')({no:b.event_no||b.event_seq,rep:String(b.rep_name||'-'),dep:dayW(b.dep_date),arr:dayW(b.arr_date),n:nightsBetween(b.dep_date,b.arr_date),acc:accomL(accomOf(b.product_name)),pax:b.pax==null?'-':b.pax}))}${c.kind==='mate'&&c.tg[i]?` <span class="yb">${esc(tx('rGrouped'))} ${esc(c.tg[i].split('#')[0])}</span>`:''}</div>`).join('');
+  const ev=c.ev.slice(0,3).map(e=>esc(tx(EVK[e.t])(e))).join('<br>')+(c.ev.length>3?`<br>${esc(tx('evMore')(c.ev.length-3))}`:'');
+  return line+(ev?`<div class="why">${ev}</div>`:'');
+}
 function matchQ(c,q){ if(!q) return true; const hay=(c.names||[]).join(' ')+' '+(c.head||''); return hay.toLowerCase().includes(q); }
 
 function render(){
   if(!RESULT) return;
   const q=String($('#search').value||'').trim().toLowerCase();
   const box=$('#result');
-  const sev={ long_stay:'warn', chaining:'error', dup_roster:'warn', near_gap:'warn', overlap:'error', freq_group:'warn' };
+  const sev={ long_stay:'warn', chaining:'error', dup_roster:'warn', near_gap:'warn', overlap:'error', freq_group:'warn', mates:'warn', far_group:'error' };
   let total=0; renderYears();
   const cards=CATS.map(k=>{
     const all=(RESULT[k]||[]).filter(c=>shown(c)&&(YEAR==='all'||c.year===YEAR)&&matchQ(c,q));
@@ -492,16 +565,17 @@ function render(){
     const cntTxt=n===0?tx('okNone'):`${n} ${unit}`;
     let body='';
     if(n>0){
-      const shown=all.slice(0,CAP);
+      const list=k==='mates'&&MKIND?all.filter(c=>c.mk===MKIND):all, shown=OPEN.has(k)?list:list.slice(0,CAP);
       const rows=shown.map(c=>{
         const mb=c.member?`<span class="mb mem">${esc(tx('memBadge'))}</span>`:`<span class="mb gen">${esc(tx('genBadge'))}</span>`;
-        return `<div class="cs"><div class="h">${mb}${YEAR==='all'?`<span class="yb">${esc(c.year)}</span>`:''}<span>${esc(c.head)}</span>${c.prev?`<span class="pb">${esc(tx('yPrev')(c.prevY.map(y=>tx('yName')(y)).join('·'),c.prev))}</span>`:''}</div><div class="sub">${esc(caseLabel(c))}</div></div>`;
+        return `<div class="cs"><div class="h">${mb}${YEAR==='all'?`<span class="yb">${esc(c.year)}</span>`:''}<span>${esc(c.head)}</span>${c.prev?`<span class="pb">${esc(tx('yPrev')(c.prevY.map(y=>tx('yName')(y)).join('·'),c.prev))}</span>`:''}${c.kind==='mate'?`<span class="mk ${c.mk}">${esc(tx(MKK[c.mk]))}</span>`+[...c.rel].map(t=>`<span class="yb">${esc(tx(RELK[t]))}</span>`).join(''):''}</div>${c.teams?teamsHTML(c):`<div class="sub">${esc(caseLabel(c))}</div>`}</div>`;
       }).join('');
-      const more=(n>shown.length)?`<div class="more">${esc(tx('moreN')(n-shown.length))}</div>`:'';
-      body=`<div class="ds">${tx('d_'+k)}</div><div class="cases">${rows}${more}</div>`;
+      const more=(list.length>shown.length)?`<button type="button" class="btn sm more" data-more="${k}">${esc(tx('moreBtn')(list.length-shown.length))}</button>`:'';
+      const kb=k==='mates'?`<div class="yrs mks">${[''].concat(MK.filter(m=>all.some(c=>c.mk===m))).map(m=>`<button type="button" data-mk="${m}" class="${m===MKIND?'on':''}">${esc(tx(m?MKK[m]:'mAll'))} <small>${m?all.filter(c=>c.mk===m).length:n}</small></button>`).join('')}</div>`:'';
+      body=`<div class="ds">${tx('d_'+k)}${k==='mates'&&!CODE_OK?' '+esc(tx('codeNo')):''}</div>${kb}<div class="cases">${rows}${more}</div>`;
     }
     return `<div class="card ${cls}">
-      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span>${k==='near_gap'?`<select class="inp" id="gap-sel" style="padding:4px 8px;font-size:12.5px">${[2,4,7].map(v=>`<option value="${v}"${v===GAP?' selected':''}>${esc(tx('gapOpt')(v))}</option>`).join('')}</select>`:''}</div>
+      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span>${k==='near_gap'?`<select class="inp" id="gap-sel" style="padding:4px 8px;font-size:12.5px">${[2,4,7].map(v=>`<option value="${v}"${v===GAP?' selected':''}>${esc(tx('gapOpt')(v))}</option>`).join('')}</select>`:''}${k==='mates'?`<label class="gchk"><input type="checkbox" id="m-grp"${MGRP?' checked':''}> ${esc(tx('mGrpShow'))}</label>`:''}</div>
       ${body}
     </div>`;
   }).join('');
@@ -515,8 +589,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   applyStatic(); loadCreds();
   $('#btn-connect').addEventListener('click',connect);
   $('#btn-run').addEventListener('click',runScan);
-  $('#yrs').addEventListener('click',e=>{ const b=e.target.closest('[data-y]'); if(!b||!RESULT) return; YEAR=b.dataset.y; render(); });
-  $('#result').addEventListener('change',e=>{ if(e.target.id!=='gap-sel'||!RESULT) return; GAP=Number(e.target.value)||2; markPrev(RESULT); render(); });
+  $('#yrs').addEventListener('click',e=>{ const b=e.target.closest('[data-y]'); if(!b||!RESULT) return; YEAR=b.dataset.y; MKIND=''; OPEN.clear(); render(); });
+  $('#result').addEventListener('click',e=>{ const m=e.target.closest('[data-more]'), k=e.target.closest('[data-mk]'); if(!RESULT||(!m&&!k)) return; if(m) OPEN.add(m.dataset.more); else MKIND=k.dataset.mk; render(); });
+  $('#result').addEventListener('change',e=>{ if(e.target.id==='m-grp'&&RESULT){ MGRP=e.target.checked; render(); return; } if(e.target.id!=='gap-sel'||!RESULT) return; GAP=Number(e.target.value)||2; markPrev(RESULT); render(); });
   $('#search').addEventListener('input',()=>{ if(RESULT) render(); });
   if(($('#sb-url').value||'').trim() && ($('#sb-key').value||'').trim()){ connect(); }
 });

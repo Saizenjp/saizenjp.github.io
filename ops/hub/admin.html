@@ -72,6 +72,8 @@
   .areas .lw input,.areas .lr input{margin-right:3px;vertical-align:-1px}
   .areas.dim{opacity:.4;pointer-events:none}
   .areas .allnote{font-size:11.5px;color:var(--accent2);font-weight:700}
+  #users{overflow-x:auto}
+  table.users tr.dsep td{background:var(--accentSoft);color:var(--accentDeep);font-size:13px;font-weight:800;padding:7px 12px} table.users tr.dsep small{font-weight:700;color:var(--text2);margin-left:5px}
   .deptgrp{border:1px solid var(--border);border-radius:8px;padding:7px 9px;background:var(--surface2)}
   .depthead{font-size:12px;color:var(--text);margin-bottom:5px;border-bottom:1px dashed var(--border2);padding-bottom:4px}
   .depthead .dnote{font-size:10.5px;color:var(--muted);font-weight:600}
@@ -92,12 +94,12 @@
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fbf3e2;color:#7a5a16}
   @media screen and (max-width:640px){   /* 휴대폰 — 사람마다 카드 한 장으로 */
-    table.users thead{display:none} table.users,table.users tbody{display:block} table.users tr{display:block;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:10px} table.users td{display:block;border:0;padding:4px 0;max-width:none!important} table.users td .inp{max-width:100%}
+    table.users thead{display:none} table.users,table.users tbody{display:block} table.users tr{display:block;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:10px} table.users td{display:block;border:0;padding:4px 0;max-width:none!important} table.users td .inp{max-width:100%} table.users tr.dsep{border:0;padding:0;margin:14px 0 8px} table.users tr.dsep td{border-radius:8px}
     #yy-form{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)!important;overflow-wrap:anywhere}
     #sgk-list table{display:block;overflow-x:auto} #sgk-list td,#sgk-list th{white-space:nowrap;padding-right:10px}
   }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.3">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.4">
 </head>
 <body data-so-area="admin">
 <div class="topbar so-bar">
@@ -172,8 +174,8 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=127"></script>
-<script src="../assets/saizen-ops.js?v=56.3"></script>
+<script src="../assets/saizen-core.js?v=128"></script>
+<script src="../assets/saizen-ops.js?v=56.4"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 권한 관리(마스터 전용). 18_access_control.sql 의 RPC를 호출.
@@ -512,7 +514,11 @@ function render(){
   if(!rows.length){ box.innerHTML='<div class="deny" style="color:var(--muted)">'+esc(tx('noAccounts'))+'</div>'; return; }
   //  승인 대기 = 직접 가입한 계정(일반·영역 없음·차단 아님) — 맨 위로 모으고 영역 칸을 펼쳐 둔다(Min 2026-12-04 「계정 직접 가입」)
   const isPend=u=>u.role==='staff' && u.active!==false && !(u.areas||[]).length && !(u.read_areas||[]).length;
-  rows=rows.filter(isPend).concat(rows.filter(u=>!isPend(u)));
+  //  그 아래는 부서 차례(부서 목록 순서, 부서 없음은 맨 끝) → 역할(마스터·관리담당·일반) → 이름. 승인 대기는 부서가 정해지기 전이라 따로 둔다(Min 2026-12-24)
+  const dIdx=u=>{ const i=PROF_DEPTS.findIndex(d=>d[0]===u.dept); return i<0?PROF_DEPTS.length:i; }, rIdx=u=>{ const i=ROLE_KEYS.indexOf(u.role); return i<0?9:i; };
+  const byDept=(a,b)=>dIdx(a)-dIdx(b)||rIdx(a)-rIdx(b)||String(a.name||a.email||'').localeCompare(String(b.name||b.email||''),'ko');
+  rows=rows.filter(isPend).concat(rows.filter(u=>!isPend(u)).sort(byDept));
+  let curD=null; const nDept={}; rows.forEach(u=>{ if(!isPend(u)){ const k=dIdx(u); nDept[k]=(nDept[k]||0)+1; } });
   const nPend=rows.filter(isPend).length;
   let html=(nPend?`<div style="margin:0 0 10px;padding:10px 14px;border:1px solid var(--warn);border-left:4px solid var(--warn);border-radius:9px;background:#fbf3e2;color:#7a5a16;font-size:13px;font-weight:700">${esc(tx('pendBar')(nPend))}</div>`:'')+'<table class="users"><thead><tr><th>'+esc(tx('thAccount'))+'</th><th>'+esc(tx('thProfile'))+'</th><th>'+esc(tx('thRole'))+'</th><th>'+esc(tx('thCards'))+'(<span style="color:#d8e7c2">'+esc(tx('thEdit'))+'</span> / <span style="color:#f0cd7a">'+esc(tx('thView'))+'</span>)</th><th></th></tr></thead><tbody>';
   rows.forEach(u=>{
@@ -523,6 +529,7 @@ function render(){
     // 마스터는 차단 불가(서버에서도 거부). 일반·관리담당만 차단/해제 버튼.
     const blockBtn = u.role==='admin' ? '' :
       `<button class="btn sm" data-block style="margin-top:5px;${blocked?'background:var(--ok);border-color:var(--ok);color:#fff':'background:transparent;color:var(--err);border-color:#e3bdb4'}">${esc(blocked?tx('btnUnblock'):tx('btnBlock'))}</button>`;
+    if(!isPend(u)&&curD!==dIdx(u)){ curD=dIdx(u); html+=`<tr class="dsep"><td colspan="5">${esc(PROF_DEPTS[curD]?profDeptLabel(PROF_DEPTS[curD][0]):tx('deptNone'))} <small>${nDept[curD]}</small></td></tr>`; }
     html+=`<tr data-id="${u.user_id}" data-active="${!blocked}"${isPend(u)?' data-pend="1"':''}${blocked?' style="background:#fbeeeb"':(isPend(u)?' style="background:#fbf3e2"':'')}>
       <td><div class="uemail">${esc(u.email||'')}</div>${isPend(u)?` <span class="rbadge" style="background:var(--warn);color:#fff;margin-top:4px;display:inline-block">${esc(tx('pendBadge'))}</span>`:''}${blocked?` <span class="rbadge" style="background:var(--err);color:#fff;margin-top:4px;display:inline-block">🚫 ${esc(tx('blockedBadge'))}</span>`:''}</td>
       <td><div class="prof">

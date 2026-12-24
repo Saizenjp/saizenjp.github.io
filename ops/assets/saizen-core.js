@@ -3124,6 +3124,53 @@
     return String(tag == null ? '' : tag).replace(/-(\d+)([A-Za-z]*)$/, function (m, n, s) { return s ? '-' + s : ''; });
   }
 
+  // ── 두 예약 사이의 날수 — 앞 예약 퇴실부터 뒤 예약 입실까지(0 = 퇴실일에 이어짐, 음수 = 겹침). 날짜가 없으면 null ──
+  var TEAM_NEAR = 2;   // 이 날수까지 떨어진 두 예약만 같은 일정의 팀으로 본다(호텔 수~수 · 독채 목~목처럼 하루 이틀 어긋나는 것까지)
+  function stayGap(dep1, arr1, dep2, arr2) {
+    var d = function (x) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };
+    var a1 = d(dep1), b1 = d(arr1), a2 = d(dep2), b2 = d(arr2);
+    if (a1 == null || b1 == null || a2 == null || b2 == null) return null;
+    return Math.max(a1, a2) - (a1 <= a2 ? b1 : b2);
+  }
+
+  // ── 현지비고의 팀 표기 읽기 — 「팀:A,B」「팀 A+B」「A, B 팀」「A팀+B팀」「270415-51 A 팀」 ──
+  //   돌려주는 이름은 「이름처럼 생긴 말」일 뿐이다 — 쓰는 쪽이 같은 때의 대표자 이름과 대조해서만 묶는다.
+  //   팀장·한팀·두팀·「팀에 블럭」처럼 팀이 다른 뜻인 줄은 읽지 않는다.
+  var TM_SEP = /[,，、·・\/+＋&.\s_]+/;
+  var TM_CUT = /\s*\/\s*(?=[^\/]*(?:신청|요청|희망|카트|사용|배정))/;   // 「A,B / 전동카트 신청」 — 뒤쪽 요청은 이름이 아니다
+  function tmNames(txt, all) {   // all=true: 한 마디라도 이름이 아니면 버린다 · false: 이름이 아닌 말이 나오는 데까지만
+    var out = [], ws = String(txt || '').split(TM_CUT)[0].replace(/[(（][^)）]*[)）]?/g, ' ').split(TM_SEP).filter(function (x) { return x && x !== '팀' && x !== '님'; });
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i].replace(/(님|씨)?팀?$/, '');
+      if (!/^[가-힣]{2,4}$/.test(w)) { if (all) return []; break; }
+      if (out.indexOf(w) < 0) out.push(w);
+    }
+    return out;
+  }
+  function teamMarks(remark) {
+    var none = { names: [], nos: [], label: null }, s = String(remark == null ? '' : remark);
+    if (s.indexOf('팀') < 0) return none;
+    var ls = s.split(/\r?\n/), i, m, nm;
+    for (i = 0; i < ls.length; i++) {   // ① 팀: … · 팀( … )
+      m = ls[i].match(/팀\s*([:：(（])\s*(.+)/); if (!m) continue;
+      var rest = (m[1] === '(' || m[1] === '（') ? m[2].split(/[)）]/)[0] : m[2];
+      nm = tmNames(rest, false);
+      var raw = rest.split(/[)）\/]/)[0].trim();
+      if (nm.length || raw) return { names: nm, nos: [], label: nm.length ? nm.join(', ') : raw };
+    }
+    for (i = 0; i < ls.length; i++) {
+      var l = ls[i].trim(); if (l.indexOf('팀') < 0) continue;
+      m = l.match(/^팀\s+(.+)$/);        // ② 줄이 「팀 이름, 이름」
+      if (m) { nm = tmNames(m[1], false); if (nm.length >= 2) return { names: nm, nos: [], label: nm.join(', ') }; }
+      m = l.match(/^#?(\d{6}-\d+)\s*(.*?)팀(?:\s*입니다)?\s*\.?$/);   // ③ 행사번호 + 이름 + 팀
+      if (m) { nm = tmNames(m[2], true); return { names: nm, nos: [m[1]], label: nm.join(', ') || m[1] }; }
+      if (/팀\s*(?:입니다)?\s*\.?$/.test(l)) {   // ④ 줄이 「이름, 이름 팀」
+        nm = tmNames(l.replace(/\s*(?:입니다)?\s*\.?$/, ''), true); if (nm.length >= 2) return { names: nm, nos: [], label: nm.join(', ') };
+      }
+    }
+    return none;
+  }
+
   // ── 운영팀 묶음 태그(대표코드 기준) ──────────────────────────────────
   //  base = 대표팀 tagStripSeq (예 "DRな-Y"). 묶은 팀은 대표코드를 공유하고 번호만 다르게.
   //   · 팀단위(手配書·夕食·航空カバー): 시설문자 '뒤' 번호  base+"1" → "DRな-Y1"
@@ -3517,6 +3564,9 @@
     teamTagN: teamTagN,
     personTagN: personTagN,
     orderGroup: orderGroup,
+    teamMarks: teamMarks,
+    stayGap: stayGap,
+    TEAM_NEAR: TEAM_NEAR,
     groupClusters: groupClusters,
     splitByReps: splitByReps,
     clusterOf: clusterOf
