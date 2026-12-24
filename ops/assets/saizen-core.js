@@ -824,6 +824,12 @@
     if (a && d && rp) for (i = 0; i < list.length; i++) if (norm(list[i].agency) === a && String(list[i].dep || '') === d && norm(list[i].rep) === rp) return list[i].seq;
     return null;
   }
+  //  화면·인쇄에 적는 여행사 이름(Min 2026-12-24 「메리트투어 전체 적지말고 merit 로 · 연계 여행사도 너무 길어」) — 저장값은 그대로 두고 표시만 줄인다.
+  //   MERIT = 메리트투어 직접 판매 · MERIT AGT = 메리트와 연계된 여행사(이름 미기재). 그 밖의 여행사는 적힌 그대로.
+  function agencyLabel(a) {
+    var t = String(a == null ? '' : a).trim(), k = t.replace(/\s+/g, '');
+    return k === '메리트연계여행사' ? 'MERIT AGT' : /^(㈜|\(주\))?메리트(투어)?$/.test(k) || /^merit(tour)?$/i.test(k) ? 'MERIT' : t;
+  }
   function partnerAgency(o) {
     o = o || {};
     var ex = String(o.explicit == null ? '' : o.explicit).trim(); if (ex) return ex;
@@ -1128,7 +1134,7 @@
       ['団体名', (team.rep ? team.rep + ' 様 ご一行' : '') + (team.seq ? '（予約番号 ' + team.seq + '）' : '')],
       ['人数', pax + '名' + (male || female ? '（男' + male + '・女' + female + (unknown ? '・不明' + unknown : '') + '）' : '')],
       ['部屋構成', roomParts.join('・')],
-      ['旅行会社', String(team.agency || '')],
+      ['旅行会社', agencyLabel(team.agency)],
       ['手配担当', [opts.company, opts.staff].filter(Boolean).join(' / ')],
       ['提出日', _hlDate(opts.today || fmtDate(new Date()))],
       ['備考', '※ 事前提出用。旅券情報は旅行会社の登録データ（旅券記載どおり）です。']
@@ -3759,6 +3765,7 @@
     partnerBrandDef: partnerBrandDef, partnerBrandRef: partnerBrandRef,
     partnerFormParse: partnerFormParse, partnerLgcParse: partnerLgcParse, partnerLgcIsSheet: partnerLgcIsSheet, partnerFormMatch: partnerFormMatch,
     partnerLabel: partnerLabel,
+    agencyLabel: agencyLabel,
     partnerSegment: partnerSegment,
     partnerAgency: partnerAgency,
     lgcNo: lgcNo, partnerLgcNorm: partnerLgcNorm,

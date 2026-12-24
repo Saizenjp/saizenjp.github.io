@@ -926,3 +926,10 @@ test('partnerDispDiff — 고친 줄만 저장, 같은 구간의 다른 차도 �
   r = C.partnerDispDiff([{ trip_date: D, leg: 'in' }], { off: [D + '|in'], ch: [D + '|in'] }); assert.deepEqual(r.off, []); assert.equal(r.save.length, 1);   // 지운 구간을 새로 추가
   r = C.partnerDispDiff([A(D + '|golf_back', { dirty: true, fill: true })]); assert.deepEqual(r.ch, []); assert.equal(r.save.length, 1);   // 빈 시각을 채운 것은 변경 아님
 });
+
+test('agencyLabel — 화면에 적는 여행사 이름: 메리트투어 → MERIT, 메리트 연계 여행사 → MERIT AGT, 그 밖은 그대로', () => {
+  for (const a of ['메리트투어', '메리트 투어', ' 메리트 ', 'Merit Tour', '(주)메리트투어']) assert.equal(C.agencyLabel(a), 'MERIT', a);
+  assert.equal(C.agencyLabel('메리트 연계 여행사'), 'MERIT AGT');
+  for (const a of ['가나다투어', 'ABC TOUR', '여행사(미기재)', '메리트항공여행', 'MERITZ TOUR']) assert.equal(C.agencyLabel(a), a);
+  assert.equal(C.agencyLabel(null), ''); assert.equal(C.agencyLabel(''), '');
+});
