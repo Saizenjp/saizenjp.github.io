@@ -521,7 +521,7 @@
   .tl-legend .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:middle}
   @media screen and (max-width:640px){ .stage{grid-template-columns:minmax(0,1fr)} .ctrlbar{position:static} .col > h2{flex-wrap:wrap} .col-body{padding:9px;overflow-x:auto} .rtbl th,.rtbl td{padding-left:6px;padding-right:6px} .rtbl .c-ty{white-space:normal;font-size:10.5px;min-width:62px} .rtbl .c-cap{width:34px} .rtbl .c-gu{min-width:215px} }   /* 휴대폰 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.4">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.5">
 </head>
 <body data-so-area="room_assign">
 <div class="topbar so-bar">
@@ -650,8 +650,8 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-core.js?v=128"></script>
-<script src="../assets/saizen-ops.js?v=56.4"></script>
+<script src="../assets/saizen-core.js?v=129"></script>
+<script src="../assets/saizen-ops.js?v=56.5"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — STEP 2 호텔 방배정 모듈
@@ -704,7 +704,7 @@ const L={
     mmMoved:(n,r)=>`${n} → ${r} 移動`, mmMoveFail:m=>`移動失敗: ${m}`, mmBadDate:'日付を確認してください。',
     mmOpenT:'名前を押すと操作パネル',
     optSingleRemark:'備考に「シングル」とあるチームも自動で2人ずつ割り当てる(誰がシングル希望かは特定できません)',
-    autoRunNote:n=>`未割当 ${n}名 → 自動割当を実行しました`,
+    autoRunGrp:n=>`チーム指定されたチーム ${n}組の部屋を同じ階にまとめます…`, autoRunNote:n=>`未割当 ${n}名 → 自動割当を実行しました`,
     uaBtn:(t,p)=>`未割当 ${t}チーム · ${p}名`, uaBtnNone:'未割当なし', uaOpenT:'未割当チームを開く（選んで客室をクリック）',
     uaClose:'閉じる', uaDrawerT:'未割当チーム',
     pinT:'直接割当（固定 — 自動割当で動きません）', pinMark:'📌',
@@ -968,7 +968,7 @@ const L={
     mmMoved:(n,r)=>`${n} → ${r} 이동`, mmMoveFail:m=>`이동 실패: ${m}`, mmBadDate:'날짜를 확인해 주세요.',
     mmOpenT:'이름을 누르면 작업 패널',
     optSingleRemark:'비고에 「싱글」이라 적힌 팀도 자동으로 2명씩 배정(누가 싱글인지는 특정할 수 없습니다)',
-    autoRunNote:n=>`미배정 ${n}명 → 자동배정을 실행했습니다`,
+    autoRunGrp:n=>`팀 지정된 묶음 ${n}개의 방을 한 층으로 모읍니다…`, autoRunNote:n=>`미배정 ${n}명 → 자동배정을 실행했습니다`,
     uaBtn:(t,p)=>`미배정 ${t}팀 · ${p}명`, uaBtnNone:'미배정 없음', uaOpenT:'미배정 팀 열기(선택 후 객실 클릭)',
     uaClose:'닫기', uaDrawerT:'미배정 팀',
     pinT:'직접 배정(고정 — 자동배정이 건드리지 않음)', pinMark:'📌',
@@ -1225,7 +1225,7 @@ const L={
     mmMoved:(n,r)=>`${n} → ${r}`, mmMoveFail:m=>`Move failed: ${m}`, mmBadDate:'Check the date.',
     mmOpenT:'Click the name for actions',
     optSingleRemark:'Also auto-pair teams whose remarks mention a single room (we cannot tell who wants it)',
-    autoRunNote:n=>`${n} unassigned → auto-assign ran`,
+    autoRunGrp:n=>`Moving ${n} grouped team set(s) onto one floor…`, autoRunNote:n=>`${n} unassigned → auto-assign ran`,
     uaBtn:(t,p)=>`Unassigned ${t} teams · ${p}`, uaBtnNone:'None unassigned', uaOpenT:'Open unassigned teams (select, then click a room)',
     uaClose:'Close', uaDrawerT:'Unassigned teams',
     pinT:'Direct assignment (pinned — auto-assign will not move it)', pinMark:'📌',
@@ -1944,9 +1944,11 @@ async function loadDay(){
   //  · [되돌리기] 로 직전 상태 복원 가능. 사용자가 이미 무언가 하고 있으면 건너뛴다.
   try{
     const left=state.guests.reduce((n,g)=>n+unassignedMembers(g.event_seq).length,0);
-    if(left>0 && autoRunOn() && !_autoRunning && !state.splitPending){
+    //  · 미배정이 없어도 팀 지정된 팀이 여러 층에 흩어져 있고 모을 수 있으면 한 번 돌린다(나중에 묶은 팀 — Min 2026-12-24)
+    const grp=(left===0 && autoRunOn() && !_autoRunning && !state.splitPending) ? gatherGroups(state.rooms.filter(r=>r.assign_source==='auto'&&!frozenRow(r)), state.rooms.filter(r=>!(r.assign_source==='auto'&&!frozenRow(r))), true) : 0;
+    if((left>0||grp>0) && autoRunOn() && !_autoRunning && !state.splitPending){
       if(await isReadOnly()) return;   // 보기 전용 계정은 자동배정을 돌리지 않는다
-      toast(tx('autoRunNote',left),'ok');
+      toast(left>0?tx('autoRunNote',left):tx('autoRunGrp',grp),'ok');
       await autoAssign();
     }
   }catch(e){ console.warn('자동 실행 건너뜀:',e&&e.message); }
@@ -5109,6 +5111,29 @@ function placeLeftovers(g, route, leftovers, flr, pending, holds, occ, floorOrde
   }
 }
 
+// ── 팀 지정(手配書 묶음)된 팀의 방을 한 층으로(Min 2026-12-24 「팀 지정된 팀을 한 층에 모아줘」) ──
+//   누가 어느 등급을 받는지는 위의 배정이 정한 그대로이고, 여기서는 호텔동 안에서 같은 등급의 방 번호만 맞바꾼다(SZCore.gatherTeamFloors).
+//   수기·확정(D-7)·다른 달 배정(occ)은 움직이지 않는다. 묶음의 방이 이미 그렇게 고정돼 있으면 그 층으로 모인다.
+//   dry=true 면 옮기지 않고 층이 줄어들 묶음 수만 돌려준다(달을 열 때 돌릴지 판단).
+function gatherGroups(pending, occ, dry){
+  if(!(window.SZCore&&SZCore.gatherTeamFloors) || !Object.keys(state.tgroup||{}).length) return 0;
+  const rooms=state.inventory.filter(v=>v.facility==='야마나미리조트' && v.active && floorOf(v)>0).slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+  const inv={}; rooms.forEach(v=>{ inv[v.id]=v; });
+  const gOf={}; state.guests.forEach(g=>{ gOf[g.event_seq]=g; });
+  const units=[], uOf={};
+  const add=(r,fixed)=>{ if(!inv[r.inventory_id]) return; const k=[fixed?'f':'p',r.event_seq,r.inventory_id,r.check_in,r.check_out].join('|'); if(uOf[k]){ uOf[k].rows.push(r); return; }
+    const g=gOf[r.event_seq], y27=!!(g&&SZCore.roomTypeOn&&SZCore.roomTypeOn(g.dep));
+    units.push(uOf[k]={ key:k, seq:r.event_seq, grp:teamGroupKey(r.event_seq), room:r.inventory_id, ci:r.check_in, co:r.check_out, floors:g?nightFloors(teamNights(g)):[], y27, fixed:fixed||isSoloRoom(r.inventory_id,r.check_in,r.check_out), rows:[r] }); };
+  (occ||[]).forEach(r=>add(r,true)); pending.forEach(r=>add(r,false));
+  const cls=t=>DELUXE_TYPES.includes(t)?'deluxe':t;   // 디럭스 두 종류는 자동배정에서 같은 등급
+  let res; try{ res=SZCore.gatherTeamFloors({ rooms:rooms.map(v=>({id:v.id,floor:floorOf(v)})), units, typeOf:(x,u)=>cls(effType(inv[x.id],u.y27)), closed:(id,a,b)=>!!roomClosure(id,a,b) }); }
+  catch(e){ console.warn('묶음 층 모으기 건너뜀', e); return 0; }   // 모으지 못해도 배정 자체는 저장한다
+  if(dry) return res.groups;
+  Object.keys(res.moves).forEach(k=>{ const v=inv[res.moves[k]]; uOf[k].rows.forEach(r=>{ r.inventory_id=v.id; r.facility=v.facility; r.room_type=v.room_type; r.room_no=v.room_no; }); });
+  if(res.groups) console.info('묶음 층 모으기', res.groups, Object.keys(res.moves).length);
+  return res.groups;
+}
+
 // ── D-7 확정(freeze) ───────────────────────────────────────────────────────
 //  Min 2026-08: 입국일이 **7일 앞으로** 다가오면 그 팀 방배정은 확정으로 본다.
 //   그 무렵엔 네임택·키택·手配書 같은 현장 준비가 이미 끝나 있어서, 방이 바뀌면
@@ -5449,6 +5474,7 @@ async function autoAssign(){
     for(const plan of plans) placePlan(plan,'member');    // ① 회원 짝 먼저(전 팀, 예약순)
     for(const plan of plans) placePlan(plan,'general');   // ② 일반 짝(전 팀, 예약순)
     placeSobo();                                          // ③ 호텔이 다 차서 전원 미배정인 관내별장 팀만 소보별장(→8명이면 아소별장)로(Min 2026-09)
+    gatherGroups(pending, occ);                           // ④ 팀 지정(手配書 묶음)된 팀을 한 층으로 — 같은 등급끼리 자리만 맞바꾼다(Min 2026-12-24)
 
     // 객실 마스터에 호수(room_no)가 비어 있는 방이 있으면 insert 가 통째로 실패한다
     //   (null value in column "room_no" violates not-null constraint).

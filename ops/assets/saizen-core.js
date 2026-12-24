@@ -3124,6 +3124,127 @@
     return String(tag == null ? '' : tag).replace(/-(\d+)([A-Za-z]*)$/, function (m, n, s) { return s ? '-' + s : ''; });
   }
 
+  // ── 팀 지정(手配書 묶음)된 팀의 방을 한 층으로 모으기 ──
+  //   자동배정이 끝난 결과에서 **자리만 맞바꾼다** — 방 등급은 그대로, 방을 잃는 사람 없음, 수기·확정(fixed) 배정은 움직이지 않는다.
+  //   ① 목표 층의 같은 등급 빈 방으로 옮기고 ② 없으면 그 방의 팀(묶음이 아닌 팀)을 다른 방으로 옮긴 뒤 들어간다.
+  //   비켜 주는 팀은 자기 박수에 맞는 층(floors)에 있었으면 그 층들 안에서만 옮기고, 한 층에 있던 팀은 계속 한 층이다.
+  //   o.rooms=[{id,floor}] · o.units=[{key,seq,grp,room,ci,co,floors:[맞는 층],fixed}] · o.typeOf(room,unit) · o.closed(roomId,ci,co)
+  //   돌려주는 값 = { moves:{unit key: 새 방 id}, groups:n(층이 줄어든 묶음 수) }. 같은 입력이면 늘 같은 결과.
+  function gatherTeamFloors(o) {
+    var R = {}, U = {}, at = {}, byRoom = {}, bySeq = {}, G = {}, floorsAll = [];
+    o.rooms.forEach(function (r) { if (r.floor > 0) { R[r.id] = r; if (floorsAll.indexOf(r.floor) < 0) floorsAll.push(r.floor); } });
+    floorsAll.sort(function (a, b) { return b - a; });
+    var list = o.units.filter(function (u) { return R[u.room]; });
+    var cross = function (a, b) { return a.ci < b.co && b.ci < a.co; };
+    list.forEach(function (u) { U[u.key] = u; at[u.key] = u.room; (byRoom[u.room] = byRoom[u.room] || []).push(u.key); (bySeq[u.seq] = bySeq[u.seq] || []).push(u.key); if (u.grp) (G[u.grp] = G[u.grp] || []).push(u); });
+    // 같은 묶음이라도 이틀 넘게 떨어진 예약(같은 대표의 다른 방문)은 따로 본다
+    Object.keys(G).forEach(function (g) { var l = G[g].slice().sort(function (a, b) { return a.ci < b.ci ? -1 : a.ci > b.ci ? 1 : a.seq - b.seq; }), end = null, n = 0; delete G[g];
+      l.forEach(function (u) { if (end !== null && stayGap(l[0].ci, end, u.ci, u.co) > TEAM_NEAR) n++; if (end === null || u.co > end) end = u.co; (G[g + '#' + n] = G[g + '#' + n] || []).push(u); }); });
+    var need = function (u) { return o.typeOf(R[u.room], u); }, T = {}; list.forEach(function (u) { T[u.key] = need(u); });
+    var hit = function (rid, u, skip) { return (byRoom[rid] || []).filter(function (k) { return k !== u.key && !(skip && skip[k]) && cross(U[k], u); }); };
+    var log = null;
+    var put = function (k, rid) { var from = at[k]; if (from === rid) return; if (log) log.push([k, from]); byRoom[from].splice(byRoom[from].indexOf(k), 1); (byRoom[rid] = byRoom[rid] || []).push(k); at[k] = rid; };
+    var back = function (n) { var L = log; log = null; while (L.length > n) { var e = L.pop(); put(e[0], e[1]); } log = L; };
+    var roomsOf = function (f, u) { return o.rooms.filter(function (r) { return r.floor === f && o.typeOf(r, u) === T[u.key] && !o.closed(r.id, u.ci, u.co); }); };
+    var floorAt = function (k) { return R[at[k]].floor; };
+    var uniq = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
+    //  방 하나를 비우려면 그 방의 팀을 옮기고, 그 팀이 갈 방도 차 있으면 거기 팀을 또 옮긴다(DEPTH 단계까지). 하나라도 안 되면 전부 되돌린다.
+    var DEPTH = o.depth || 3, steps = 0, lock = {};
+    var liftable = function (k) { return !U[k].fixed && !U[k].grp && !lock[k]; };
+    // 층 f 의 같은 등급 방에 u 를 넣는다. 옮긴 묶음 밖의 방 수, 못 넣으면 -1
+    var placeOn = function (u, f, d) {
+      var rs = roomsOf(f, u).filter(function (r) { return r.id !== at[u.key]; }), i, free = rs.filter(function (r) { return !hit(r.id, u).length; })[0];
+      if (free) { put(u.key, free.id); lock[u.key] = 1; return 0; }
+      if (d <= 0) return -1;
+      var opt = rs.map(function (r) { return { r: r, b: hit(r.id, u) }; }).filter(function (x) { return x.b.length <= 3 && x.b.every(liftable); })
+        .sort(function (a, b) { return a.b.length - b.b.length || Math.max.apply(null, b.b.map(function (k) { return U[k].seq; })) - Math.max.apply(null, a.b.map(function (k) { return U[k].seq; })); });   // 비켜 주는 방이 적은 쪽, 같으면 나중에 예약한 팀부터
+      for (i = 0; i < opt.length; i++) {
+        if (++steps > 4000) return -1;
+        var n = log.length, was = Object.assign({}, lock), m = 0, ok = true;
+        put(u.key, opt[i].r.id); lock[u.key] = 1;
+        for (var j = 0; j < opt[i].b.length && ok; j++) { if (lock[opt[i].b[j]]) continue; var c = giveWay(opt[i].b[j], f, d - 1); if (c < 0) ok = false; else m += c; }
+        if (ok) return m;
+        back(n); lock = was;
+      }
+      return -1;
+    };
+    // 비켜 주는 방 k — 같은 팀이 한 층에 있던 팀이면 팀째로, 이미 갈라져 있던 팀이면 그 방만(갈라진 층 수가 늘지 않게) 옮긴다
+    var giveWay = function (k, f, d) {
+      var mates = bySeq[U[k].seq], here = mates.filter(function (x) { return floorAt(x) === f; }), others = uniq(mates.filter(function (x) { return floorAt(x) !== f; }).map(floorAt));
+      var solo = here.length === 1, set = solo ? here : (others.length ? null : here), rule = U[k].floors || [], from = rule.indexOf(f) >= 0;
+      if (!set) set = [k];
+      if (!set.every(liftable)) return -1;
+      var cand = (set.length === 1 && !solo) ? others.concat([f]) : uniq(others.concat(rule, from ? [] : floorsAll));
+      if (from) cand = cand.filter(function (x) { return rule.indexOf(x) >= 0; });
+      if (set.length === 1 && cand.indexOf(f) < 0) cand = [f].concat(cand);   // 같은 층의 다른 방이면 가장 좋다
+      for (var q = 0; q < 2; q++) for (var i = 0; i < cand.length; i++) {   // 빈 방만으로 되는 층을 먼저, 그다음 또 비켜 달라고 한다
+        if (q && d <= 0) break; if (set.length > 1 && cand[i] === f) continue;
+        var n = log.length, was = Object.assign({}, lock), m = 0, ok = set.every(function (x) { var c = placeOn(U[x], cand[i], q ? d : 0); if (c < 0) return false; m += 1 + c; return true; });
+        if (ok) return m; back(n); lock = was;
+      }
+      return -1;
+    };
+    var moveTo = function (u, f) { lock = {}; us0.forEach(function (x) { lock[x.key] = 1; }); steps = 0; return placeOn(u, f, DEPTH); }, us0 = [];
+    var fixedN = 0;
+    Object.keys(G).sort(function (a, b) { return Math.min.apply(null, G[a].map(function (u) { return u.seq; })) - Math.min.apply(null, G[b].map(function (u) { return u.seq; })); }).forEach(function (g) {
+      var us = us0 = G[g], spread = function () { return uniq(us.map(function (u) { return floorAt(u.key); })).length; }, now = spread(); if (now < 2) return;
+      var pin = uniq(us.filter(function (u) { return u.fixed; }).map(function (u) { return floorAt(u.key); }));
+      var rule = uniq([].concat.apply([], us.map(function (u) { return u.floors || []; }))), cur = uniq(us.map(function (u) { return floorAt(u.key); }));
+      var cand = pin.length ? pin : uniq(rule.concat(cur)), best = null;
+      var attempt = function (f) { var moved = 0; us.forEach(function (u) { if (u.fixed || floorAt(u.key) === f) return; var r = moveTo(u, f); if (r > 0) moved += r; }); return moved; };
+      cand.forEach(function (f, i) { log = []; var m = attempt(f), n = spread(), off = us.filter(function (u) { return (u.floors || []).length && u.floors.indexOf(floorAt(u.key)) < 0; }).length; back(0);
+        if (n < now && (!best || n < best.n || (n === best.n && (off < best.off || (off === best.off && m < best.m))))) best = { f: f, n: n, off: off, m: m }; });
+      if (best) { log = []; attempt(best.f); fixedN++; }
+      log = null;
+    });
+    var moves = {}; list.forEach(function (u) { if (at[u.key] !== u.room) moves[u.key] = at[u.key]; });
+    return { moves: moves, groups: fixedN };
+  }
+
+  // ── 출발 임박 취소 — 취소 이력(change_log entity='cancel_log')에서 취소한 날 기준 14일 안에 출발하고 아직 출발하지 않은 것만 ──
+  //   같은 행사는 한 줄로 모은다(개인 취소 여러 명 = 인원 합, 팀 취소가 있으면 팀 취소). at = 가장 최근 취소 시각.
+  var NEAR_CANCEL_DAYS = 14;
+  function _jstDay(ts) { return new Date(+new Date(ts) + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+  function _dayDiff(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
+  function nearCancels(rows, today) {
+    var by = {};
+    (rows || []).forEach(function (r) {
+      var c = r.changes || {}, dep = String(c.dep || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(dep) || !c.no || dep < today) return;
+      var d = _dayDiff(_jstDay(r.changed_at), dep); if (d < 0 || d > NEAR_CANCEL_DAYS) return;
+      var e = by[c.no] || (by[c.no] = { no: c.no, dep: dep, arr: String(c.arr || '').slice(0, 10), rep: c.rep || '', kind: 'person', pax: 0, names: [], rooms: [], at: '' });
+      if (String(r.changed_at) > e.at) e.at = String(r.changed_at);
+      if (c.kind === 'team') { if (e.kind !== 'team') { e.names = []; } e.kind = 'team'; e.pax = +c.pax || 0; if (c.rep) e.rep = c.rep; (c.rooms || []).forEach(function (x) { if (x.room) e.rooms.push(x.room); }); }
+      else { if (e.kind !== 'team') { e.pax++; if (c.name) e.names.push(c.name); } if (c.room) e.rooms.push(c.room); }
+    });
+    return Object.keys(by).map(function (k) { var e = by[k]; e.rooms = e.rooms.filter(function (x, i) { return e.rooms.indexOf(x) === i; }).sort(); return e; })
+      .sort(function (a, b) { return a.dep < b.dep ? -1 : a.dep > b.dep ? 1 : a.no < b.no ? -1 : 1; });
+  }
+
+  // ── 명단이 덜 찬 팀 — 예약 인원보다 들어온 이름이 적은, 오늘 이후 출발 팀(출발 빠른 순). 여행사 블럭·0명 예약은 뺀다 ──
+  function rosterGaps(bookings, pax, today) {
+    var n = {}; (pax || []).forEach(function (p) { if (String(p.name_kr || '').trim()) n[p.event_seq] = (n[p.event_seq] || 0) + 1; });
+    return (bookings || []).filter(function (b) { return b.dep_date && String(b.dep_date).slice(0, 10) >= today && (+b.pax || 0) > 0 && !/블럭|블록|ブロック/.test(String(b.product_name || '')); })
+      .map(function (b) { var h = n[b.event_seq] || 0; return { b: b, have: h, miss: (+b.pax || 0) - h, d: _dayDiff(today, String(b.dep_date).slice(0, 10)) }; })
+      .filter(function (x) { return x.miss > 0; })
+      .sort(function (a, b) { return a.d - b.d || b.miss - a.miss || a.b.event_seq - b.b.event_seq; });
+  }
+
+  // ── 엠클릭 「비고」에만 있고 「현지비고」에는 없는 현장 내용 ──
+  //   비고는 「항공 묶음 번호 / 메모 / 메모」 꼴이다. 항공 묶음 번호·개별 항공·사전 좌석·결제·확인 메모는 메리트 내부 내용이라 돌려주지 않는다.
+  //   cat = team 팀 · room 방 · cart 카트 · golf 골프 · meal 식사 · move 이동. 현지비고에 같은 종류가 이미 있으면 뺀다(팀은 이름이 모두 있어야).
+  var RF_CATS = [['cart', /카트|전동카|전기카/], ['meal', /알레르기|알러지|식사|석식|조식|중식|채식|못\s?드|생일|케이크/], ['room', /싱글|1인실|독실|독방|트윈|더블|트리플|온돌|침대|별관|별채|별장|본관|\d+\s?층|[고저]층|옆방|같은\s?층|방\s?배정|룸\s?배정|객실|소보|아소\s?별장|돔하우스/],
+    ['golf', /티오프|티업|같은\s?조|조\s?편성|앞뒤|라운딩|라운드|코스\s?변경|캐디|여성\s?티|시니어/], ['move', /픽업|샌딩|송영|차량|공항|따로\s?(?:도착|출발|이동)|후발|먼저\s?(?:도착|출발|귀국)|렌트|개별\s?이동/]];
+  function remarkForField(remark, local) {
+    var loc = String(local == null ? '' : local), out = [], nrm = function (x) { return String(x).replace(/[^0-9A-Za-z가-힣]/g, ''); }, lt = teamMarks(loc), ln = nrm(loc);
+    String(remark == null ? '' : remark).split(/\r?\n|\/(?!\s*\d)/).forEach(function (part) {
+      var t = part.trim(); if (!t || (ln && nrm(t) && ln.indexOf(nrm(t)) >= 0)) return;
+      var tm = teamMarks(t);
+      if (tm.names.length || tm.nos.length || tm.label) { if (!(tm.names.length ? tm.names.every(function (n) { return lt.names.indexOf(n) >= 0; }) : tm.nos.every(function (n) { return loc.indexOf(n) >= 0; }) && (tm.nos.length || lt.label))) out.push({ cat: 'team', text: t }); return; }
+      for (var i = 0; i < RF_CATS.length; i++) if (RF_CATS[i][1].test(t)) { if (!RF_CATS[i][1].test(loc)) out.push({ cat: RF_CATS[i][0], text: t }); return; }
+    });
+    return out;
+  }
+
   // ── 두 예약 사이의 날수 — 앞 예약 퇴실부터 뒤 예약 입실까지(0 = 퇴실일에 이어짐, 음수 = 겹침). 날짜가 없으면 null ──
   var TEAM_NEAR = 2;   // 이 날수까지 떨어진 두 예약만 같은 일정의 팀으로 본다(호텔 수~수 · 독채 목~목처럼 하루 이틀 어긋나는 것까지)
   function stayGap(dep1, arr1, dep2, arr2) {
@@ -3565,6 +3686,11 @@
     personTagN: personTagN,
     orderGroup: orderGroup,
     teamMarks: teamMarks,
+    nearCancels: nearCancels,
+    NEAR_CANCEL_DAYS: NEAR_CANCEL_DAYS,
+    rosterGaps: rosterGaps,
+    remarkForField: remarkForField,
+    gatherTeamFloors: gatherTeamFloors,
     stayGap: stayGap,
     TEAM_NEAR: TEAM_NEAR,
     groupClusters: groupClusters,
