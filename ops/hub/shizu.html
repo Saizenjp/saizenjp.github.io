@@ -858,16 +858,16 @@ function renderLocalNotes(dates){
   });
   const rows=[...seqs].map(seq=>{
     const bk=BOOK[seq]||{};
-    const src=[bk.remark_local,bk.remark,TREF[seq],TMEMO[seq]].map(x=>String(x||'').trim()).filter(Boolean);
+    const src=[bk.remark_local,TREF[seq],TMEMO[seq]]   /* 엠클릭 「비고」는 내지 않는다 — 현지비고만(Min 2026-12-24) */.map(x=>String(x||'').trim()).filter(Boolean);
     const txt=[...new Set(src)].join(' / ');   // 판정(배지)은 항상 원문(한국어 키워드)으로
     // 일본어 모드 + 번역 캐시가 있으면 표시는 번역문(원문은 작게 병기) — 현장 관리자가 한국어를 못 읽어도 뜻을 알게(Min 2026-09)
-    const jaSrc=(lang()==='ja')?[bk.remark_local_ja||bk.remark_local,bk.remark_ja||bk.remark,TREF[seq],TMEMO[seq]].map(x=>String(x||'').trim()).filter(Boolean):null;
+    const jaSrc=(lang()==='ja')?[bk.remark_local_ja||bk.remark_local,TREF[seq],TMEMO[seq]].map(x=>String(x||'').trim()).filter(Boolean):null;
     const jaTxt=jaSrc?[...new Set(jaSrc)].join(' / '):'';
     const disp=(jaTxt&&jaTxt!==txt)?jaTxt:txt, orig=(jaTxt&&jaTxt!==txt)?txt:'';
     const combo=ntCombo(seq);
     const tags=[];
     if(combo) tags.push({c:'combo', t:`${tx('ntCombo')}: ${combo}`});
-    if(SHZ_ANNEX_RE.test(txt)) tags.push({c:'annex', t:tx('ntAnnex')});
+    if(SHZ_ANNEX_RE.test(txt+' '+String(bk.remark||''))) tags.push({c:'annex', t:tx('ntAnnex')});
     if(NT_TRIPLE.test(txt))    tags.push({c:'triple', t:tx('ntTriple')});
     if(NT_MEAL.test(txt))      tags.push({c:'meal', t:tx('ntMeal')});
     if(txt && !tags.length)    tags.push({c:'etc', t:tx('ntEtc')});
@@ -1112,15 +1112,14 @@ function buildNoteAuto(date){
     Object.keys(sq).forEach(k=>{ notes[k]={nm:nameOf(rep),c:(notes[k]?notes[k].c:0)+sq[k]}; }); });
   return Object.values(notes).filter(x=>x.c>0).map(x=>`${x.nm}様${zen(x.c)}名`).join('　');
 }
-// ── 비고·현지비고 일본어 번역(DeepL 엣지) — 미번역만 요청 후 캐시·재렌더 ──
+// ── 현지비고 일본어 번역(DeepL 엣지) — 미번역만 요청 후 캐시·재렌더 ──
 const hasKo=s=>/[가-힣]/.test(String(s||''));
 async function translateRemarks(){
   if(!supa) return;
   const items=[];
   Object.values(BOOK).forEach(b=>{
-    const needR = b.remark && hasKo(b.remark) && !b.remark_ja;
     const needL = b.remark_local && hasKo(b.remark_local) && !b.remark_local_ja;
-    if(needR||needL) items.push({ event_seq:b.event_seq, remark:needR?b.remark:'', remark_local:needL?b.remark_local:'' });
+    if(needL) items.push({ event_seq:b.event_seq, remark:'', remark_local:b.remark_local });
   });
   if(!items.length) return;
   try{
@@ -1129,7 +1128,6 @@ async function translateRemarks(){
     if(data&&data.error) throw new Error(data.error);
     const res=(data&&data.results)||{};
     Object.keys(res).forEach(seq=>{ const b=BOOK[seq]; if(!b)return;
-      if(res[seq].remark_ja!=null) b.remark_ja=res[seq].remark_ja;
       if(res[seq].remark_local_ja!=null) b.remark_local_ja=res[seq].remark_local_ja; });
     renderPreview(); renderBoard();   // 予約表 참고 + 現地伝達事項 패널 둘 다 번역문으로 재렌더
   }catch(e){ /* DeepL 미설정(보류) 등 실패 시 조용히 원문 표시 — 사용자에게 에러 토스트 안 띄움 */ try{ console.debug('translateRemarks skipped:', e&&e.message); }catch(_){} }
@@ -1150,7 +1148,6 @@ function bigoFor(date){
       if(jaT && jaT!==orig) segs.push(`<b>${esc(jaT)}</b> <span class="shz-bigo-o">(${esc(orig)})</span>`);
       else segs.push(esc(orig)); };
     add(b.remark_local, b.remark_local_ja);   // 현지비고(현장 전달) 우선
-    add(b.remark, b.remark_ja);
     const head=annex?`<span class="shz-annex">別棟 浴槽準備</span> `:'';
     if(segs.length||annex) parts.push(`<span class="shz-bigo-t">${head}<b class="shz-bigo-nm">${esc(rep)}様</b> ${segs.join('　/　')}</span>`);
   });
