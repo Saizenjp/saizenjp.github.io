@@ -78,7 +78,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.0">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.1">
 </head>
 <body data-so-area="watch">
 <div class="topbar so-bar">
@@ -115,12 +115,13 @@
   <div class="ds" id="t-intro" style="font-size:12.5px;color:var(--text2);margin-bottom:14px;line-height:1.6"></div>
   <div class="yrs" id="yrs"></div>
   <div class="yinfo" id="yinfo"></div>
+  <div id="fac"></div>
   <div id="result"><div class="deny" id="t-empty" style="color:var(--muted)">接続後、[再スキャン]で実行します。</div></div>
 </div>
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=137"></script>
-<script src="../assets/saizen-ops.js?v=58.0"></script>
+<script src="../assets/saizen-ops.js?v=58.1"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 特異予約 監視(마스터 전용). 임포트된 전체 예약을 신원(이름+생년) 기준
@@ -147,6 +148,7 @@ const NEAR_MAX=7;      // 띄운 예약은 이 날수까지 계산해 두고, �
 let GAP=2;             // 며칠 띄운 것까지 볼지(기본 2일 — Min 2026-12-24 「하루 이틀 텀만 두고 예약된 것도」)
 let MKIND='', MGRP=false;                 // 동행 카드: 볼 유형('' = 전체) · 이미 한 팀으로 묶인 것도 볼지
 const MK=['shift','near','join','same','over'];   // 하루 이틀 어긋남 → 띄움 → 이어짐 → 같은 일정 → 그 밖의 겹침(확인이 급한 순서)
+const FAC=new Set();                      // 고른 숙소(비어 있으면 전체). 한 건이 두 예약에 걸치면 둘 중 하나만 맞아도 보인다
 const OPEN=new Set();                     // [더 보기]를 누른 카드
 let FKIND='', FOK=false, OKS=null, RO=true;   // 싱글·카트 카드: 볼 종류 · 확인함도 볼지 · 확인 도장(null = 저장할 곳이 아직 없음) · 보기 전용
 let CODE_OK=true;                         // 회원 마스터를 읽었는가(그룹코드 권한이 없으면 0행)
@@ -373,6 +375,7 @@ async function runScan(){
     yearStat(bookings,pax);
     RESULT=analyze(bookings.filter(b=>!isBlock(b)),pax,ovr,codes);
     RESULT.field=await fieldScan(bookings,pax,ovr);
+    facOf(RESULT,bookings,ovr,pax);
     markPrev(RESULT);
     const now=new Date();
     const stamp=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
@@ -399,9 +402,14 @@ async function fieldScan(bookings,pax,ovr){
 //  고칠 곳(메리트 = 엠클릭 / 현장 = 방배정·전기카트) 또는 항목 하나로 거른다
 function fBy(c,w){ return c.f.issues.some(k=>SZCore.FIELD_BY[k]===w); }
 function fMatch(c){ return !FKIND||(FKIND==='merit'||FKIND==='site'?fBy(c,FKIND):c.f.issues.includes(FKIND)); }
-async function fCopy(){ const q=String($('#search').value||'').trim().toLowerCase(), l=(RESULT.field||[]).filter(c=>shown(c)&&(YEAR==='all'||c.year===YEAR)&&matchQ(c,q)&&fMatch(c));
+async function fCopy(){ const q=String($('#search').value||'').trim().toLowerCase(), l=(RESULT.field||[]).filter(c=>shown(c)&&facOk(c)&&(YEAR==='all'||c.year===YEAR)&&matchQ(c,q)&&fMatch(c));
   const txt=l.map(c=>`#${c.b.event_no||c.t.event_seq} ${c.b.rep_name||''} ${mmdd(c.t.dep)}~${mmdd(c.t.arr)} ${accomL(c.t.accom)} — `+c.f.issues.filter(k=>!['merit','site'].includes(FKIND)||SZCore.FIELD_BY[k]===FKIND).map(k=>tx('fw')[k](c.f,c.t)).join(' / ')).join('\n');
   try{ await navigator.clipboard.writeText(txt); toast(tx('fCopied')(l.length),'ok'); }catch(e){ toast(tx('fFail')+(e.message||e),'err'); } }
+//  건마다 숙소를 붙인다 — 예약(teams·행사번호)의 숙소, 빈번한 묶음은 그 사람이 그해 묶음으로 온 예약들의 숙소
+function facOf(res,bookings,ovr,pax){ const no={}, BK={}, tg={}, who={}; bookings.forEach(b=>{ BK[b.event_seq]=b; no[String(b.event_no||b.event_seq)]=accomOf(b.product_name); }); ovr.forEach(o=>{ if(o.team_group) tg[o.event_seq]=1; });
+  pax.forEach(p=>{ const b=BK[p.event_seq]; if(b&&tg[p.event_seq]){ const k=yearOf(b)+'#'+pkey(p); (who[k]=who[k]||new Set()).add(accomOf(b.product_name)); } });
+  Object.keys(res).forEach(k=>(res[k]||[]).forEach(c=>{ c.facs=[...new Set(c.kind==='field'?[c.t.accom]:c.teams?c.teams.map(b=>accomOf(b.product_name)):c.kind==='freq'?[...((who[c.year+'#'+((c.keys||[])[0]||'')])||[])]:(c.seqs||[]).map(x=>no[String(x)]))].filter(Boolean); })); }
+function facOk(c){ return __so_facHit(FAC,c.facs||[]); }
 function fieldHTML(c){ const b=c.b, f=c.f, t=c.t, L=[tx('fRt')+' '+(t.room_type?(SZCore.roomTypeLabel?SZCore.roomTypeLabel(t.room_type,lang()):t.room_type):'-'), f.solo==null?tx('fNoRoom'):tx('fSolo')(f.solo), c.cart.some(x=>x.qty>0)?tx('fCart')(c.cart.filter(x=>x.qty>0).length):''].filter(Boolean).join(' · ');
   const go=(h,k)=>`<a class="golink" target="_blank" rel="noopener" href="${h}">${esc(tx(k))} ↗</a> `;
   return `<div class="sub tm">${esc(tx('tmLine')({no:b.event_no||b.event_seq,rep:String(b.rep_name||'-'),dep:dayW(b.dep_date),arr:dayW(b.arr_date),n:t.nights,acc:accomL(t.accom),pax:t.pax}))}</div><div class="why">${esc(L)}${t.remark?`<br>${esc(tx('fRk'))}: ${esc(t.remark)}`:''}${f.issues.map(k=>`<br><b>${esc(tx('fk')[k])}</b> — ${esc(tx('fw')[k](f,t))}`).join('')}</div>`
@@ -438,9 +446,10 @@ function markPrev(res){
     c.prev=hit.size; c.prevY=[...ys].sort(); }));
 }
 function renderYears(){
-  const ys=Object.keys(YSTAT).sort().reverse(), cnt=y=>CATS.reduce((n,k)=>n+(RESULT[k]||[]).filter(c=>shown(c)&&(y==='all'||c.year===y)).length,0);
+  const ys=Object.keys(YSTAT).sort().reverse(), cnt=y=>CATS.reduce((n,k)=>n+(RESULT[k]||[]).filter(c=>shown(c)&&facOk(c)&&(y==='all'||c.year===y)).length,0);
   $('#yrs').innerHTML=ys.concat(ys.length>1?['all']:[]).map(y=>`<button type="button" data-y="${esc(y)}" class="${y===YEAR?'on':''}">${esc(y==='all'?tx('yAll'):tx('yName')(y))}${y!=='all'&&YPAST[y]?` <small>${esc(tx('yPast'))}</small>`:''} <small>${cnt(y)}</small></button>`).join('');
   const st=(YEAR==='all'?ys:[YEAR]).reduce((a,y)=>{ const e=YSTAT[y]||{}; a.teams+=e.teams||0; a.named+=e.named||0; a.block+=e.block||0; return a; },{teams:0,named:0,block:0});
+  __so_facBar($('#fac'),CATS.reduce((l,k)=>l.concat((RESULT[k]||[]).filter(c=>shown(c)&&(YEAR==='all'||c.year===YEAR)).map(c=>c.facs||[])),[]),FAC,()=>{ OPEN.clear(); render(); });
   $('#yinfo').textContent=tx('yInfo')(Object.assign({y:YEAR==='all'?tx('yAll'):tx('yName')(YEAR)},st));
 }
 
@@ -607,7 +616,7 @@ function render(){
   const sev={ field:'error', long_stay:'warn', chaining:'error', dup_roster:'warn', near_gap:'warn', overlap:'error', freq_group:'warn', mates:'warn', far_group:'error' };
   let total=0; renderYears();
   const cards=CATS.map(k=>{
-    const all=(RESULT[k]||[]).filter(c=>shown(c)&&(YEAR==='all'||c.year===YEAR)&&matchQ(c,q));
+    const all=(RESULT[k]||[]).filter(c=>shown(c)&&facOk(c)&&(YEAR==='all'||c.year===YEAR)&&matchQ(c,q));
     const n=all.length; total+=n;
     const s=sev[k];
     const cls=n===0?'ok':(s==='error'?'err':'warn');
@@ -626,7 +635,7 @@ function render(){
       body=`<div class="ds">${tx('d_'+k)}${k==='mates'&&!CODE_OK?' '+esc(tx('codeNo')):''}</div>${kb}<div class="cases">${rows}${more}</div>`;
     }
     return `<div class="card ${cls}">
-      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span>${k==='near_gap'?`<select class="inp" id="gap-sel" style="padding:4px 8px;font-size:12.5px">${[2,4,7].map(v=>`<option value="${v}"${v===GAP?' selected':''}>${esc(tx('gapOpt')(v))}</option>`).join('')}</select>`:''}${k==='mates'?`<label class="gchk"><input type="checkbox" id="m-grp"${MGRP?' checked':''}> ${esc(tx('mGrpShow'))}</label>`:''}${k==='field'&&OKS?`<label class="gchk"><input type="checkbox" id="f-ok"${FOK?' checked':''}> ${esc(tx('fOkShow'))} <small>${(RESULT.field||[]).filter(c=>c.ok&&(YEAR==='all'||c.year===YEAR)).length}</small></label>`:''}</div>
+      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span>${k==='near_gap'?`<select class="inp" id="gap-sel" style="padding:4px 8px;font-size:12.5px">${[2,4,7].map(v=>`<option value="${v}"${v===GAP?' selected':''}>${esc(tx('gapOpt')(v))}</option>`).join('')}</select>`:''}${k==='mates'?`<label class="gchk"><input type="checkbox" id="m-grp"${MGRP?' checked':''}> ${esc(tx('mGrpShow'))}</label>`:''}${k==='field'&&OKS?`<label class="gchk"><input type="checkbox" id="f-ok"${FOK?' checked':''}> ${esc(tx('fOkShow'))} <small>${(RESULT.field||[]).filter(c=>c.ok&&facOk(c)&&(YEAR==='all'||c.year===YEAR)).length}</small></label>`:''}</div>
       ${body}
     </div>`;
   }).join('');

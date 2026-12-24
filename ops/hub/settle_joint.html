@@ -70,7 +70,7 @@
   .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.16)}
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c} .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.0">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.1">
 </head>
 <body data-so-area="settle_merit">
 <div class="topbar so-bar">
@@ -112,7 +112,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=137"></script>
-<script src="../assets/saizen-ops.js?v=58.0"></script>
+<script src="../assets/saizen-ops.js?v=58.1"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  통합 정산(메리트 ↔ 사이젠, Min 2026-12-24) — 한 팀 한 줄: 지상비 + 추가 비용 + 지불 + 환율(원화) + 확인할 것 + 양쪽 확인.
@@ -120,7 +120,7 @@
 //   기존 B2B 정산(settle_merit.html)은 그대로 두고 함께 쓴다 — 아래 「B2B 정산과 비교」로 두 합계를 맞춘다.
 // ════════════════════════════════════════════════════════════════════════
 const $=s=>document.querySelector(s);
-let supa=null, YM='', ROWS=[], CK={}, FXR={}, PRICE={}, SIDE=null, RO=true, HAS241=true, FILT='all', OPEN=null, DRAFT=null, PDRAFT=null, LOG=null, LOGH={}, DEDN=0, LOST=[], SKIP=[], WAITN=0, SEQNO=0, ERR='';
+let supa=null, YM='', ROWS=[], CK={}, FXR={}, PRICE={}, SIDE=null, RO=true, HAS241=true, FILT='all', OPEN=null, DRAFT=null, PDRAFT=null, LOG=null, LOGH={}, DEDN=0, LOST=[], SKIP=[], WAITN=0, SEQNO=0, ERR=''; const FAC=new Set();   // 고른 숙소(비어 있으면 전체) — 합계·탭·B2B 비교·엑셀이 모두 따라간다
 //  싱글 단가를 두는 자리 = fee_rules(기존 표). 간지·시즈는 이미 있는 줄을 쓴다.
 const PCODE={'야마나미리조트':'single_use_yama','쿠주힐즈':'single_use_kuju','간지호텔':'single_use_ganji','시즈노야도 료칸':'single_use_shizu'};
 const FILTS=['all','issue','mine','other','changed','done'];
@@ -237,7 +237,7 @@ function recalc(){ const fx=fxNow(); ROWS.forEach(r=>{ r.r=SZCore.jointSettle(r.
 function mySig(r){ const c=CK[r.seq]; return c?(SIDE==='merit'?c.merit_sig:SIDE==='saizen'?c.saizen_sig:''):''; }
 function otherSig(r){ const c=CK[r.seq]; return c?(SIDE==='saizen'?c.merit_sig:c.saizen_sig):''; }
 function inF(r,f){ return f==='all'||(f==='issue'&&r.r.issues.length>0)||(f==='mine'&&mySig(r)!==r.r.sig)||(f==='other'&&otherSig(r)!==r.r.sig)||(f==='changed'&&r.st==='changed')||(f==='done'&&r.st==='done'); }
-function shown(){ const q=$('#q').value.trim().toLowerCase(); return ROWS.filter(r=>inF(r,FILT)&&(!q||[r.no,r.rep,accL(r.t.accom),r.t.room_type].join(' ').toLowerCase().includes(q))); }
+function shown(){ const q=$('#q').value.trim().toLowerCase(); return ROWS.filter(r=>__so_facHit(FAC,r.t.accom)&&inF(r,FILT)&&(!q||[r.no,r.rep,accL(r.t.accom),r.t.room_type].join(' ').toLowerCase().includes(q))); }
 
 function ckHTML(r,side){ const c=CK[r.seq]||{}, sig=c[side+'_sig'], ok=sig&&sig===r.r.sig, t=sig?`${c[side+'_by']||''} · ${window.__so_ts?String(__so_ts(c[side+'_at'],'short')).replace(/:\d\d$/,''):''}`:'';
   const mine=side===SIDE&&!RO&&HAS241, cls='ck'+(ok?' ok':sig?' ch':''), lab=ok?tx('ckOk'):sig?tx('ckCh'):(mine?tx('ck'):tx('ckNo')); return mine?`<button type="button" class="${cls}" data-ck="${r.seq}" title="${esc(t)}">${esc(lab)}</button>`:`<span class="${cls}" title="${esc(t)}">${esc(lab)}</span>`; }
@@ -294,14 +294,16 @@ function render(){
   $('#ym').textContent=YM; $('#side').textContent=[sideL(SIDE),RO?tx('ro'):''].filter(Boolean).join(' · ');
   $('#notes').innerHTML=(HAS241?'':`<div class="note">${esc(tx('no241'))}</div>`)+(HAS241&&!SIDE&&!RO?`<div class="note">${esc(tx('sideN'))}</div>`:'')+dueHTML()+(LOST.length?`<div class="note r">${esc(tx('lost')(LOST.map(x=>'#'+(x.event_no||x.event_seq)+' '+(x.rep_name||'')).join(' · ')))}</div>`:'');
   if(ERR){ $('#meta').textContent=tx('loadFail'); $('#content').innerHTML=`<div class="panel"><div class="none">${esc(tx('loadFail'))}: ${esc(ERR)}<br><button class="btn sm" id="b-re" type="button" style="margin-top:10px">${esc(tx('retry'))}</button></div></div>`; $('#b-re').addEventListener('click',load); return; }
-  const l=shown(), S=(a,f)=>a.reduce((n,r)=>n+f(r.r),0), A=ROWS, fx=fxNow(); $('#meta').textContent=tx('teams')(A.length)+(WAITN?' · '+tx('wait')(WAITN):'')+(SKIP.length?' · '+tx('skip')(SKIP.map(r=>'#'+r.no+' '+tx('nt')(r.t.nights)).join(', ')):''); $('#b-xl').disabled=!l.length;
+  const l=shown(), S=(a,f)=>a.reduce((n,r)=>n+f(r.r),0), A=ROWS.filter(r=>__so_facHit(FAC,r.t.accom)), fx=fxNow(); $('#meta').textContent=tx('teams')(A.length)+(WAITN?' · '+tx('wait')(WAITN):'')+(SKIP.length?' · '+tx('skip')(SKIP.map(r=>'#'+r.no+' '+tx('nt')(r.t.nights)).join(', ')):''); $('#b-xl').disabled=!l.length;
   const merit=S(A,r=>r.merit), b2b=S(A,r=>r.b2b), clean=l.filter(r=>!r.r.issues.length&&mySig(r)!==r.r.sig), sp=l.filter(r=>r.st!=='done'&&r.r.items.some(x=>x.kind==='single'&&!x.payer&&!x.waived)), act=!RO&&HAS241;
   $('#content').innerHTML=`<div class="two"><div class="panel">${fxHTML()}</div><div class="panel">${priceHTML()}</div></div>
+    <div id="fac"></div>
     <div class="kp"><div><b>${A.length}</b>${esc(tx('kT'))}</div><div><b>${yen(S(A,r=>r.lodge))}</b>${esc(tx('kBase'))}</div><div><b>${yen(S(A,r=>r.transport))}</b>${esc(tx('kTr'))}</div><div><b>${yen(S(A,r=>r.extra))}</b>${esc(tx('kExtra'))}</div><div><b>${yen(merit)}</b>${esc(tx('kMerit'))}</div><div><b>${fx?won(S(A,r=>r.won)):'—'}</b>${esc(tx('kWon'))}</div><div><b>${yen(S(A,r=>r.onsite))}</b>${esc(tx('kOn'))}</div><div class="${S(A,r=>r.open)?'hot':''}"><b>${yen(S(A,r=>r.open))}</b>${esc(tx('kOpen'))}</div><div><b>${A.filter(r=>r.st==='done').length} / ${A.length}</b>${esc(tx('kDone'))}</div></div>
     <div class="chips">${FILTS.map(f=>`<button type="button" data-f="${f}" class="${f===FILT?'on':''}${(f==='changed'||f==='issue')&&A.some(r=>inF(r,f))?' w':''}">${esc(tx('f')[f])}<small>${A.filter(r=>inF(r,f)).length}</small></button>`).join('')}</div>
     <div class="panel">${act&&((SIDE&&clean.length)||sp.length)?`<div class="fxr" style="margin-bottom:10px">${SIDE&&clean.length?`<button class="btn sm" id="b-bulk" type="button">${esc(tx('bulk')(clean.length))}</button>`:''}${sp.length?`<span class="hint2">${esc(tx('bulkP')(sp.length))}</span><button class="btn sm ghost" data-bp="merit" type="button">${esc(tx('toM'))}</button><button class="btn sm ghost" data-bp="onsite" type="button">${esc(tx('toO'))}</button>`:''}</div>`:''}
     <div class="tw"><table class="j"><thead><tr><th>${esc(tx('hDep'))}</th><th>${esc(tx('hTeam'))}</th><th>${esc(tx('hStay'))}</th><th>${esc(tx('hRt'))}</th><th class="n">${esc(tx('hBase'))}</th><th class="n">${esc(tx('hTr'))}</th><th class="n">${esc(tx('hEx'))}</th><th class="n">${esc(tx('hMerit'))}</th><th class="n">${esc(tx('hWon'))}</th><th class="n">${esc(tx('hOn'))}</th><th>${esc(tx('hIs'))}</th><th class="c">${esc(tx('hM'))}</th><th class="c">${esc(tx('hS'))}</th></tr></thead><tbody>${l.length?l.map(r=>`<tr class="t${OPEN===r.seq?' open':''}" data-t="${r.seq}"><td style="white-space:nowrap">${esc(md(r.t.dep))}</td><td><div class="nm2">${esc(r.rep||'-')}</div><div class="sm2">#${esc(r.no)}</div></td><td>${esc(accL(r.t.accom))}<div class="sm2">${esc(tx('nt')(r.t.nights))} · ${esc(tx('pax')(r.t.pax))}</div></td><td>${esc(rtL(r.t.room_type))}</td>${r.r.baseItems.map(x=>`<td class="n">${yen(x.amount)}${x.saved&&x.amount!==x.auto?`<div class="sm2" title="${esc(tx('autoB')(yen(x.auto)))}"><span class="is">${esc(tx('edB'))}</span></div>`:''}</td>`).join('')}<td class="n">${r.r.extra?yen(r.r.extra):'-'}</td><td class="n"><b>${yen(r.r.merit)}</b>${wasHTML(r)}</td><td class="n won">${won(r.r.won)}</td><td class="n">${r.r.onsite?yen(r.r.onsite):'-'}</td><td>${r.r.issues.map(k=>`<span class="is${RED[k]?' r':''}">${esc(tx('i')[k]||k)}</span>`).join('')}</td><td class="c">${ckHTML(r,'merit')}</td><td class="c">${ckHTML(r,'saizen')}</td></tr>${OPEN===r.seq?detHTML(r):''}`).join(''):`<tr><td colspan="13"><div class="none">${esc(tx('none'))}</div></td></tr>`}</tbody></table></div></div>
     <div class="panel"><div class="ph">${esc(tx('cmpH'))}</div><div style="font-size:13.5px;font-weight:700">${esc(tx('cmp')(yen(b2b),yen(merit),yen(merit-b2b)))}</div><div class="hint2">${esc(tx('cmpD'))}${DEDN?' '+esc(tx('ded')(yen(DEDN))):''}</div></div><div class="panel" id="lg-m">${logHTML(LOG,'lgM',false)}</div>`;
+  __so_facBar($('#fac'),ROWS.map(r=>r.t.accom),FAC,()=>{ if(leave()) OPEN=null; render(); });
 }
 //  확인한 뒤 바뀐 팀 — 그때 금액·인원을 나란히(우리 쪽 도장이 먼저, 없으면 상대 쪽)
 function wasHTML(r){ if(r.st!=='changed') return ''; const c=CK[r.seq]||{}, k=['merit','saizen'].sort((a,b)=>(b===SIDE)-(a===SIDE)).find(x=>c[x+'_sig']&&c[x+'_sig']!==r.r.sig), p=k&&c[k+'_snap']; return p?`<div class="sm2">${esc(tx('was')(yen(p.merit)+(p.pax!==r.t.pax?' · '+tx('pax')(p.pax):'')))}</div>`:''; }

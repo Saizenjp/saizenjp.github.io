@@ -194,7 +194,7 @@
   .cxbox .row:first-of-type{border-top:0}
   @media screen and (max-width:640px){ .dctrl{flex-wrap:wrap} }   /* 휴대폰 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.0">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.1">
 </head>
 <body data-so-area="cart">
 <div class="topbar so-bar">
@@ -225,7 +225,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=137"></script><!-- 라운딩 일정·출발지 판정 단일 진실원 -->
-<script src="../assets/saizen-ops.js?v=58.0"></script>
+<script src="../assets/saizen-ops.js?v=58.1"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -558,6 +558,7 @@ function renderUI(){
       <div id="recheck" class="noprint"></div>
       <h3 style="margin-top:14px">${tx('tblTitle')} <span class="cnt" id="tbl-cnt"></span> <span class="cnt" id="tbl-qc" style="font-weight:700;color:var(--accent2)"></span></h3>
       <div class="noprint" style="margin:0 0 9px"><input class="inp" id="tbl-q" type="search" autocomplete="off" placeholder="${esc(tx('qPh'))}" style="width:100%;max-width:420px"></div>
+      <div id="fac"></div>
       <div style="overflow:auto"><div id="tbl"></div></div>
       <div class="desc noprint" style="margin-top:11px">${tx('deskNote')}<br>${tx('noteStay')}</div>
     </div>
@@ -1158,6 +1159,7 @@ function renderRecheck(){
   box.querySelectorAll('[data-disp]').forEach(b=>b.addEventListener('click',()=>openDispatch(b.dataset.disp)));
 }
 
+const FAC=new Set();   // 고른 숙소(비어 있으면 전체) — 아래 신청 목록과 「월별 팀」 표만 거른다. 재고·달력·확인할 것은 항상 전체
 function renderTable(){
   renderRecheck();
   const box=$('#tbl'); if(!box) return;
@@ -1174,8 +1176,10 @@ function renderTable(){
         const d=document.querySelector('#tbl details.noreq'); if(d && q && !d.open && [...d.querySelectorAll('tbody tr')].some(tr=>tr.style.display!=='none')) d.open=true; }});
   }
   $('#tbl-cnt').textContent = DIRTY.size?tx('dirty')(DIRTY.size):'';
-  const LIST=ROWS.filter(isReqRow);          // 신청 팀
-  const NOREQ=ROWS.filter(r=>!isReqRow(r));   // 미신청 팀(그날 라운딩은 하지만 신청 없음)
+  __so_facBar($('#fac'),ROWS.map(r=>r.accom),FAC,()=>{ renderTable(); if(MDAYS.length) renderMonth(); });
+  const inFac=r=>__so_facHit(FAC,r.accom);
+  const LIST=ROWS.filter(r=>isReqRow(r)&&inFac(r));          // 신청 팀
+  const NOREQ=ROWS.filter(r=>!isReqRow(r)&&inFac(r));   // 미신청 팀(그날 라운딩은 하지만 신청 없음)
   const scopeEl=$('#list-scope');
   if(scopeEl) scopeEl.textContent = tx('scopeSplit')(LIST.length, NOREQ.length);
   // 그날 체류하지만 라운딩이 없어 빠진 팀 — 왜 안 보이는지 바로 알 수 있게(Min 2026-08)
@@ -1217,7 +1221,7 @@ function renderTable(){
   };
   const rows=LIST.map(rowHtml).join('');
   const rows2=NOREQ.map(rowHtml).join('');
-  const CXL=ROWS.filter(r=>+r.cx>0);
+  const CXL=ROWS.filter(r=>+r.cx>0&&inFac(r));
   const totFee=LIST.reduce((s,r)=>s+(SZCore.cartFreeDay(r,DATE)?0:TYPES.reduce((n,t)=>n+(+r.qty[t.code]||0)*(+t.fee_yen||0),0)),0);
   const head=`<thead><tr>
       <th>${tx('thTeam')}</th><th>${tx('thRep')}</th><th>${tx('thAccom')}</th><th>${tx('thPax')}</th>
@@ -1227,7 +1231,7 @@ function renderTable(){
   box.innerHTML=`<h4 class="lsec">${esc(tx('secReq'))} <span class="cnt">${LIST.length}${esc(tx('teamUnit'))}</span></h4>`
     +(LIST.length?`<table class="t">${head}<tbody>${rows}
     <tr class="sum"><td class="l" colspan="8">${tx('thTotal')} <span style="font-weight:600">· ${esc(tx('sumReq'))} ${LIST.reduce((n,r)=>n+TYPES.reduce((m,t)=>m+(+r.qty[t.code]||0),0),0)}${LIST.some(r=>r.cx)?` · ${esc(tx('sumCx'))} ${LIST.reduce((n,r)=>n+(+r.cx||0),0)}`:''}</span></td>
-      ${TYPES.map(t=>`<td>${usedOf(t.code)}</td>`).join('')}
+      ${TYPES.map(t=>`<td>${FAC.size?LIST.reduce((n,r)=>n+(+r.qty[t.code]||0),0):usedOf(t.code)}</td>`).join('')}
       <td></td><td>¥${totFee.toLocaleString()}</td></tr>
     </tbody></table>`:`<div class="cnt" style="color:var(--muted);padding:8px 0">${esc(tx('noElecTeam'))}</div>`)
     + (NOREQ.length?`<details class="noreq"><summary>${esc(tx('secNoReq'))} <b>${NOREQ.length}</b>${esc(tx('teamUnit'))} — ${esc(tx('secNoReqHint'))}</summary>
@@ -1525,7 +1529,7 @@ function renderMonth(){
   }));
   markCalendar();
 
-  const teamRows=MTEAMS.map(t=>{
+  const teamRows=MTEAMS.filter(t=>__so_facHit(FAC,t.accom)).map(t=>{
     const all={}; Object.keys(t.saved).forEach(c=>all[c]=(all[c]||0)+t.saved[c]);
     Object.keys(t.planned).forEach(c=>all[c]=(all[c]||0)+t.planned[c]);
     const alloc=Object.keys(all).map(c=>`${esc(typeName(c))} ×${all[c]}`).join(' · ')||'-';
@@ -1542,10 +1546,11 @@ function renderMonth(){
       <td class="tee">${feeOf(t.billable)?('¥'+feeOf(t.billable).toLocaleString()):'-'}${t.freeQty?` <span class="bdg ok" title="${esc(tx('feeFreeT'))}">${esc(tx('feeFree'))} ${t.freeQty}</span>`:''}</td>
     </tr>`;
   }).join('');
-  team.innerHTML=`<table class="t"><thead><tr>
+  team.innerHTML=`<div id="m-fac"></div><table class="t"><thead><tr>
       <th>${tx('thTeam')}</th><th>${tx('thRep')}</th><th>${tx('thAccom')}</th><th>${tx('thPax')}</th>
       <th>${tx('thKind')}</th><th>${tx('thDays')}</th><th>${tx('thAlloc')}</th><th>${tx('thCartDays')}</th><th>${tx('thFee')}</th>
     </tr></thead><tbody>${teamRows}</tbody></table>`;
+  __so_facBar($('#m-fac'),MTEAMS.map(t=>t.accom),FAC,()=>{ if(ROWS.length) renderTable(); renderMonth(); });
 }
 // 캘린더 칸이 좁아 종류명을 짧게(전기/2인/4인)
 function shortType(code){

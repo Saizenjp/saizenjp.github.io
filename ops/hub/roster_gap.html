@@ -56,7 +56,7 @@
   .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.16)}
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c} .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.0">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.1">
 </head>
 <body data-so-area="step1">
 <div class="topbar so-bar">
@@ -94,20 +94,21 @@
   </div>
   <div id="t-intro" style="font-size:12.5px;color:var(--text2);margin-bottom:12px;line-height:1.6"></div>
   <div class="kp" id="kp"></div>
+  <div id="fac"></div>
   <div class="chips" id="chips"></div>
   <div class="panel" id="list"></div>
 </div>
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=137"></script>
-<script src="../assets/saizen-ops.js?v=58.0"></script>
+<script src="../assets/saizen-ops.js?v=58.1"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  명단 미입력 팀(Min 2026-12-24 「명단이 덜 찬 팀 독촉 목록 만들어」) — 예약 인원보다 들어온 이름이 적은, 앞으로 출발하는 팀.
 //   판정은 SZCore.rosterGaps. 읽기 전용. 대기 예약과 여행사 블럭은 뺀다.
 // ════════════════════════════════════════════════════════════════════════
 const $=s=>document.querySelector(s);
-let supa=null, GAPS=null, INFO={}, MON='', RNG=60, TOTAL={};
+let supa=null, GAPS=null, INFO={}, MON='', RNG=60, TOTAL={}; const FAC=new Set();   // 고른 숙소(비어 있으면 전체)
 const L={
   ja:{ step:'名簿 未入力チーム', home:'← ホーム', title:'名簿 未入力チーム', connHint:'ログイン後にご利用ください。', qPh:'行事番号・代表者・宿泊で検索',
     intro:'これから出発するチームのうち、<b>予約人数より登録された氏名が少ない</b>チームです。出発が近い順に並びます。名簿が入り、データ登録をすると自動で消えます。待機予約と旅行会社のブロックは含みません。',
@@ -115,21 +116,21 @@ const L={
     r30:'30日以内に出発', r60:'60日以内に出発', r90:'90日以内に出発', r0:'すべて', all:'すべて', mon:m=>`${m}月`, kT:'未入力チーム', kP:'足りない氏名', kH:'14日以内', kR:'対象チームのうち',
     hD:'出発', hDay:'残り', hNo:'行事番号', hRep:'代表者', hAcc:'宿泊', hP:'予約', hN:'氏名', hM:'不足', hI:'その他の未入力', dday:n=>n===0?'本日':`あと${n}日`, eng:n=>`英字 ${n}名`, bir:n=>`生年月日 ${n}名`, pax:n=>`${n}名`,
     none:'名簿がすべてそろっています ✓', noneQ:'条件に合うチームがありません', copy:'文面をコピー', xl:'エクセル', copied:n=>`${n}チーム分の文面をコピーしました`, copyFail:'コピーできませんでした', xlFail:'エクセルを作れませんでした: ',
-    msgH:n=>`【名簿登録のお願い】${n}チーム`, msgL:x=>`${x.dep} 出発 #${x.no} ${x.rep}様 — ${x.pax}名中 ${x.have}名登録、あと${x.miss}名` },
+    msgH:n=>`【名簿登録のお願い】${n}チーム`, msgL:x=>`${x.dep} 出発 #${x.no} ${x.rep}様(${x.acc}) — ${x.pax}名中 ${x.have}名登録、あと${x.miss}名` },
   ko:{ step:'명단 미입력 팀', home:'← 홈', title:'명단 미입력 팀', connHint:'로그인한 뒤 이용하세요.', qPh:'행사번호 · 대표자 · 숙소 검색',
     intro:'앞으로 출발하는 팀 중 <b>예약 인원보다 들어온 이름이 적은</b> 팀입니다. 출발이 가까운 순서입니다. 명단이 들어와 데이터 등록을 하면 저절로 빠집니다. 대기 예약과 여행사 블럭은 넣지 않습니다.',
     connect:'연결', connected:'✓ 연결됨', connecting:'연결 중…', connOk:'연결됨', connFail:'연결 실패', needLogin:'로그인 필요', needUrlKey:'URL·key 필요', loading:'불러오는 중…', at:s=>`${s} 기준`,
     r30:'30일 안에 출발', r60:'60일 안에 출발', r90:'90일 안에 출발', r0:'전체', all:'전체', mon:m=>`${m}월`, kT:'명단이 덜 찬 팀', kP:'부족한 이름', kH:'14일 안에 출발', kR:'대상 팀 중',
     hD:'출발', hDay:'남은 날', hNo:'행사번호', hRep:'대표자', hAcc:'숙소', hP:'예약', hN:'이름', hM:'부족', hI:'그 밖에 빠진 것', dday:n=>n===0?'오늘':`${n}일 전`, eng:n=>`영문 ${n}명`, bir:n=>`생년월일 ${n}명`, pax:n=>`${n}명`,
     none:'명단이 모두 찼습니다 ✓', noneQ:'조건에 맞는 팀이 없습니다', copy:'문구 복사', xl:'엑셀', copied:n=>`${n}팀 문구를 복사했습니다`, copyFail:'복사하지 못했습니다', xlFail:'엑셀을 만들지 못했습니다: ',
-    msgH:n=>`[명단 등록 요청] ${n}팀`, msgL:x=>`${x.dep} 출발 #${x.no} ${x.rep}님 — ${x.pax}명 중 ${x.have}명 등록, ${x.miss}명 부족` },
+    msgH:n=>`[명단 등록 요청] ${n}팀`, msgL:x=>`${x.dep} 출발 #${x.no} ${x.rep}님(${x.acc}) — ${x.pax}명 중 ${x.have}명 등록, ${x.miss}명 부족` },
   en:{ step:'Incomplete rosters', home:'← Home', title:'Incomplete rosters', connHint:'Please log in first.', qPh:'Event no. · lead · lodging',
     intro:'Upcoming teams with <b>fewer names than booked guests</b>, soonest departure first. A team drops off once its roster arrives and the data is registered. Waitlist bookings and travel-agency blocks are left out.',
     connect:'Connect', connected:'✓ Connected', connecting:'Connecting…', connOk:'Connected', connFail:'Connection failed', needLogin:'Login required', needUrlKey:'URL·key required', loading:'Loading…', at:s=>`as of ${s}`,
     r30:'Departing in 30 days', r60:'Departing in 60 days', r90:'Departing in 90 days', r0:'All', all:'All', mon:m=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1], kT:'Incomplete teams', kP:'Names missing', kH:'Within 14 days', kR:'Out of',
     hD:'Departs', hDay:'In', hNo:'Event no.', hRep:'Lead', hAcc:'Lodging', hP:'Booked', hN:'Names', hM:'Missing', hI:'Also missing', dday:n=>n===0?'today':`${n} day(s)`, eng:n=>`English name ×${n}`, bir:n=>`birth date ×${n}`, pax:n=>`${n}`,
     none:'All rosters are complete ✓', noneQ:'No teams match', copy:'Copy text', xl:'Excel', copied:n=>`Copied text for ${n} team(s)`, copyFail:'Could not copy', xlFail:'Could not create the Excel file: ',
-    msgH:n=>`[Roster request] ${n} team(s)`, msgL:x=>`Departs ${x.dep} #${x.no} ${x.rep} — ${x.have} of ${x.pax} names entered, ${x.miss} missing` }
+    msgH:n=>`[Roster request] ${n} team(s)`, msgL:x=>`Departs ${x.dep} #${x.no} ${x.rep} (${x.acc}) — ${x.have} of ${x.pax} names entered, ${x.miss} missing` }
 };
 function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
 function tx(k){ const d=L[lang()]||L.ja; const v=(k in d)?d[k]:L.ja[k]; return v==null?k:v; }
@@ -138,6 +139,7 @@ function toast(msg,cls){const t=document.createElement('div');t.className='toast
 function setConn(t,cls){const e=$('#conn-state');e.textContent=t;e.className='pill'+(cls?' '+cls:'');}
 function jst(){ return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10); }
 function md(s){ return String(s||'').slice(5,10).replace('-','/'); }
+function ak(b){ return SZCore.accomFromProduct(b.product_name)||''; }
 function acc(b){ const a=SZCore.accomFromProduct(b.product_name)||''; return SZCore.accomLabel?SZCore.accomLabel(a,lang()):a; }
 
 function applyStatic(){
@@ -169,16 +171,17 @@ async function load(){
   const bk=await paged(()=>supa.from('bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,product_name,pax').gte('dep_date',today).neq('status','대기').order('event_seq'));
   const px=await paged(()=>supa.from('passengers').select('id,event_seq,name_kr,name_en,birth_yymmdd,bookings!inner(dep_date,status)').gte('bookings.dep_date',today).neq('bookings.status','대기').order('id'));
   INFO={}; px.forEach(p=>{ if(!String(p.name_kr||'').trim()) return; const e=INFO[p.event_seq]||(INFO[p.event_seq]={eng:0,bir:0}); if(!String(p.name_en||'').trim()) e.eng++; if(!String(p.birth_yymmdd||'').trim()) e.bir++; });
-  GAPS=SZCore.rosterGaps(bk,px,today); TOTAL={}; bk.forEach(b=>{ if((+b.pax||0)>0&&!/블럭|블록|ブロック/.test(String(b.product_name||''))){ const m=String(b.dep_date).slice(0,7); (TOTAL[m]=TOTAL[m]||[]).push(b.dep_date); } });
+  GAPS=SZCore.rosterGaps(bk,px,today); TOTAL={}; bk.forEach(b=>{ if((+b.pax||0)>0&&!/블럭|블록|ブロック/.test(String(b.product_name||''))){ const m=String(b.dep_date).slice(0,7); (TOTAL[m]=TOTAL[m]||[]).push({d:b.dep_date,a:ak(b)}); } });
   const n=new Date(); $('#meta').textContent=tx('at')(`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`); render();
 }
 function inRange(){ return GAPS.filter(x=>!RNG||x.d<=RNG); }
 function shown(){ const q=$('#q').value.trim().toLowerCase();
-  if(q) return GAPS.filter(x=>[x.b.event_no,x.b.rep_name,acc(x.b)].join(' ').toLowerCase().includes(q));   // 검색은 기간·달과 상관없이 전체에서 찾는다
-  return inRange().filter(x=>!MON||String(x.b.dep_date).slice(0,7)===MON); }
+  if(q) return GAPS.filter(x=>__so_facHit(FAC,ak(x.b))&&[x.b.event_no,x.b.rep_name,acc(x.b)].join(' ').toLowerCase().includes(q));   // 검색은 기간·달과 상관없이 전체에서 찾는다
+  return inRange().filter(x=>__so_facHit(FAC,ak(x.b))&&(!MON||String(x.b.dep_date).slice(0,7)===MON)); }
 function render(){
-  const base=inRange(), ms=[...new Set(base.map(x=>String(x.b.dep_date).slice(0,7)))].sort(); if(MON&&!ms.includes(MON)) MON='';
-  const l=shown(), today=jst(), tot=Object.keys(TOTAL).reduce((n,m)=>n+((!MON||m===MON)?TOTAL[m].filter(d=>!RNG||(Date.parse(d)-Date.parse(today))/864e5<=RNG).length:0),0), q=$('#q').value.trim();
+  __so_facBar($('#fac'),inRange().map(x=>ak(x.b)),FAC,render);
+  const base=inRange().filter(x=>__so_facHit(FAC,ak(x.b))), ms=[...new Set(base.map(x=>String(x.b.dep_date).slice(0,7)))].sort(); if(MON&&!ms.includes(MON)) MON='';
+  const l=shown(), today=jst(), tot=Object.keys(TOTAL).reduce((n,m)=>n+((!MON||m===MON)?TOTAL[m].filter(x=>__so_facHit(FAC,x.a)&&(!RNG||(Date.parse(x.d)-Date.parse(today))/864e5<=RNG)).length:0),0), q=$('#q').value.trim();
   $('#kp').innerHTML=`<div><b>${l.length}</b>${esc(tx('kT'))}${q?'':` · ${esc(tx('kR'))} ${tot}`}</div><div><b>${l.reduce((n,x)=>n+x.miss,0)}</b>${esc(tx('kP'))}</div><div class="${l.some(x=>x.d<=14)?'hot':''}"><b>${l.filter(x=>x.d<=14).length}</b>${esc(tx('kH'))}</div>`;
   $('#chips').innerHTML=ms.length>1&&!q?['',...ms].map(m=>`<button type="button" data-m="${m}" class="${m===MON?'on':''}">${esc(m?tx('mon')(+m.slice(5)):tx('all'))}<small>${m?base.filter(x=>String(x.b.dep_date).startsWith(m)).length:base.length}</small></button>`).join(''):'';
   $('#b-copy').disabled=$('#b-xl').disabled=!l.length;
@@ -187,7 +190,7 @@ function render(){
     :`<div class="none">${esc(q||GAPS.length?tx('noneQ'):tx('none'))}</div>`;
 }
 //  메리트에 보낼 문구 — 받는 쪽이 한국이므로 화면 언어와 상관없이 한국어로 만든다
-function text(l){ return [L.ko.msgH(l.length)].concat(l.map(x=>L.ko.msgL({dep:md(x.b.dep_date),no:x.b.event_no||x.b.event_seq,rep:x.b.rep_name||'-',pax:x.b.pax,have:x.have,miss:x.miss}))).join('\n'); }
+function text(l){ return [L.ko.msgH(l.length)].concat(l.map(x=>L.ko.msgL({dep:md(x.b.dep_date),no:x.b.event_no||x.b.event_seq,rep:x.b.rep_name||'-',acc:SZCore.accomLabel?SZCore.accomLabel(ak(x.b),'ko'):ak(x.b),pax:x.b.pax,have:x.have,miss:x.miss}))).join('\n'); }
 async function copy(){ const l=shown(); try{ await navigator.clipboard.writeText(text(l)); toast(tx('copied')(l.length),'ok'); }catch(e){ toast(tx('copyFail'),'err'); } }
 let _xl=null;
 function lib(){ return window.ExcelJS?Promise.resolve():(_xl=_xl||new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js'; s.onload=ok; s.onerror=()=>{ _xl=null; no(new Error('ExcelJS')); }; document.head.appendChild(s); })); }
