@@ -3149,6 +3149,19 @@
     };
   }
 
+  // ── 취소 뒤 묶음 정리 — rows=[{event_seq,team_group,team_group_rep,team_group_seq,arr}](묶음이 있는 줄 전부), today ──
+  //   solo = 짝이 없어진 한 팀(표시를 지운다) · norep = 두 팀 이상 남았는데 대표가 없어진 묶음(seqs[0] 을 새 대표로). 이미 귀국한 팀은 건드리지 않는다.
+  function groupTidy(rows, today) {
+    var by = {}, out = { solo: [], norep: [] };
+    (rows || []).forEach(function (r) { if (r.team_group) (by[r.team_group] = by[r.team_group] || []).push(r); });
+    Object.keys(by).forEach(function (g) {
+      var l = by[g]; if (l.some(function (r) { return !r.arr || String(r.arr).slice(0, 10) < today; })) return;
+      if (l.length === 1) { out.solo.push(l[0].event_seq); return; }
+      if (!l.some(function (r) { return r.team_group_rep; })) out.norep.push({ group: g, seqs: l.slice().sort(function (a, b) { return (a.team_group_seq == null ? 999 : a.team_group_seq) - (b.team_group_seq == null ? 999 : b.team_group_seq) || a.event_seq - b.event_seq; }).map(function (r) { return r.event_seq; }) });
+    });
+    return out;
+  }
+
   // ── 팀 지정(手配書 묶음)된 팀의 방을 한 층으로 모으기 ──
   //   자동배정이 끝난 결과에서 **자리만 맞바꾼다** — 방 등급은 그대로, 방을 잃는 사람 없음, 수기·확정(fixed) 배정은 움직이지 않는다.
   //   ① 목표 층의 같은 등급 빈 방으로 옮기고 ② 없으면 그 방의 팀(묶음이 아닌 팀)을 다른 방으로 옮긴 뒤 들어간다.
@@ -3712,6 +3725,7 @@
     orderGroup: orderGroup,
     teamMarks: teamMarks,
     teamPartners: teamPartners,
+    groupTidy: groupTidy,
     nearCancels: nearCancels,
     NEAR_CANCEL_DAYS: NEAR_CANCEL_DAYS,
     rosterGaps: rosterGaps,
