@@ -3154,9 +3154,15 @@
   function settleSkip(nights) { return +nights > 60; }
   function jointSettle(t, c) {
     c = c || {}; var issues = [], items = [], add = function (k) { if (issues.indexOf(k) < 0) issues.push(k); };
-    var f = b2bFees(t.pax, t.nights, t.accom, t.dep, t.room_type, { remark: t.remark, product: t.product }), base = f.lodge + f.transport, sv = c.saved || {};
-    if (!(f.rate > 0) && !f.segs) add('rate'); if (!(t.nights > 0) || settleSkip(t.nights)) add('nights');
-    if (f.check) add('seg'); if (t.listN > 0 && t.bookPax > 0 && t.listN > t.bookPax) add('pax');
+    var f = b2bFees(t.pax, t.nights, t.accom, t.dep, t.room_type, { remark: t.remark, product: t.product }), sv = c.saved || {};
+    //  지상비(숙박)·송영비 — 자동 계산이 기본이고, 특이사항이 있는 팀은 사람이 고친 값(saved.lodge·transport)이 먼저다(Min 2026-12-24 「분리해서 기재해놓고 특이사항 발생 때는 그 부분을 수정」).
+    //   고친 뒤 예약이 바뀌어 자동 계산값이 달라지면 baseStale — 옛 수정값이 조용히 남지 않게 한다.
+    var fix = function (kind, qty, unit, auto) { var s = sv[kind], it = { kind: kind, qty: qty, unit: unit, amount: auto, auto: auto, payer: 'merit', note: '', saved: false }; if (!s) return it;
+      it.saved = true; it.note = s.note || ''; if ((s.waived || s.qty != null || s.unit_price != null) && s.auto_amount != null && +s.auto_amount !== auto) add('baseStale'); if (s.waived) { it.waived = true; it.amount = 0; return it; }
+      if (s.qty != null) it.qty = +s.qty; if (s.unit_price != null) it.unit = +s.unit_price; if (s.qty != null || s.unit_price != null) it.amount = Math.round((it.qty || 0) * (it.unit || 0)); return it; };
+    var lod = fix('lodge', f.segs ? 1 : (t.pax || 0) * (t.nights || 0), f.segs ? f.lodge : f.rate || 0, f.lodge), trn = fix('transport', t.pax || 0, t.pax ? f.transport / t.pax : 0, f.transport), base = lod.amount + trn.amount;
+    if (!(f.rate > 0) && !f.segs && !(lod.saved && (lod.amount > 0 || lod.waived))) add('rate'); if (!(t.nights > 0) || settleSkip(t.nights)) add('nights');
+    if (f.check && !lod.saved) add('seg'); if (t.listN > 0 && t.bookPax > 0 && t.listN > t.bookPax) add('pax');
     var ex = c.extras || [], exSingle = ex.some(function (x) { return x.etype === '싱글차지' && x.is_add !== false; });
     var put = function (it, s) {   // 사람이 정한 값(saved)이 자동 값보다 먼저
       if (s) { it.saved = true; if (s.waived) { it.waived = true; it.amount = 0; items.push(it); return it; }
@@ -3190,9 +3196,9 @@
     var exSum = 0; ex.forEach(function (x) { var a = (x.is_add === false ? -1 : 1) * (+x.amount || 0); exSum += a; items.push({ kind: 'extra', id: x.id, label: x.etype, note: x.note || '', qty: 1, unit: a, amount: a, payer: 'merit' }); });
     (c.manual || []).forEach(function (x) { items.push({ kind: 'manual', id: x.id, label: x.label || '', note: x.note || '', qty: 1, unit: +x.amount || 0, amount: +x.amount || 0, payer: x.payer || '' }); if (!x.payer) add('payer'); });
     var sum = function (p) { return items.reduce(function (n, x) { return n + (!x.waived && (x.payer || '') === p ? x.amount : 0); }, 0); };
-    var r = { rate: f.rate, segs: f.segs, full: f.full, lodge: f.lodge, transport: f.transport, base: base, items: items, issues: issues, extra: sum('merit'), merit: base + sum('merit'), onsite: sum('onsite'), open: sum(''), b2b: base + exSum };
+    var r = { rate: f.rate, segs: f.segs, full: f.full, lodge: lod.amount, transport: trn.amount, base: base, baseItems: [lod, trn], items: items, issues: issues, extra: sum('merit'), merit: base + sum('merit'), onsite: sum('onsite'), open: sum(''), b2b: f.lodge + f.transport + exSum };   // b2b = B2B 정산 화면의 금액(고친 값은 그 화면에 없다)
     r.won = yenToWon(r.merit, c.fx);
-    r.sig = [t.pax, t.nights, f.lodge, f.transport, items.map(function (x) { return x.kind + (x.label || '') + ':' + (x.waived ? 'x' : x.amount + (x.payer || '?')); }).join(','), r.merit, r.onsite, r.open, c.fx || ''].join('|');
+    r.sig = [t.pax, t.nights, lod.amount, trn.amount, items.map(function (x) { return x.kind + (x.label || '') + ':' + (x.waived ? 'x' : x.amount + (x.payer || '?')); }).join(','), r.merit, r.onsite, r.open, c.fx || ''].join('|');
     return r;
   }
   // 혼자 쓰는 사람 수 — rs=[{id,member_id,inventory_id,check_in,check_out}](한 팀의 배정). 전원 배정이 끝나지 않았으면 null(아직 모른다)

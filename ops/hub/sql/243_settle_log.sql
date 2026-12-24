@@ -4,7 +4,9 @@
 --   ① 싱글 추가 요금(fee_rules)은 변경 기록이 남지 않고 있었다 → 감사 트리거를 단다(이 파일을 적용한 뒤의 변경부터 남는다).
 --   ② settle_log(달, 팀) = 정산 변경 기록을 「이전 값 → 바꾼 값」으로 돌려준다. 팀을 주면 그 팀(추가 비용 + 양쪽 확인), 안 주면 그 달(환율·싱글 요금·팀 추가 비용).
 --      공용 변경 이력(audit_feed_named)은 어느 칸이 바뀌었는지만 보여 준다. 금액이 들어 있으므로 정산 읽기 권한만.
---  멱등. 되돌리기: 함수·트리거 drop.
+--   ③ 지상비(lodge)·송영비(transport)도 팀마다 고칠 수 있게 settle_items 의 종류를 넓힌다. auto_amount = 고칠 때의 자동 계산값(그 뒤 예약이 바뀌면 화면이 알린다).
+--      Min 2026-12-24 「지상비, 송영 부분을 분리해서 기재해놓고 특이사항 발생 때는 그 부분을 수정하는 경우도 있으니」
+--  멱등. 되돌리기: 함수·트리거·auto_amount 열 drop, settle_items_kind_check 를 241 의 세 종류로.
 -- ============================================================================
 drop trigger if exists trg_audit_fee_rules on public.fee_rules;
 create trigger trg_audit_fee_rules after insert or update or delete on public.fee_rules for each row execute function audit_row('code');
@@ -34,3 +36,7 @@ begin
 end $fn$;
 revoke all on function public.settle_log(text, bigint, integer) from public, anon, authenticated;
 grant execute on function public.settle_log(text, bigint, integer) to authenticated;
+
+alter table public.settle_items add column if not exists auto_amount integer;
+alter table public.settle_items drop constraint if exists settle_items_kind_check;
+alter table public.settle_items add constraint settle_items_kind_check check (kind in ('lodge','transport','single','cart','manual'));

@@ -90,3 +90,12 @@ test('담당자가 고칠 것 — 금액 없는 항목만, 내용이 바뀌면 �
   assert.deepEqual(f({}, { solo: 1 }).issues, ['singleExtra']); assert.deepEqual(f({ remark: '전기카트 신청' }).issues, ['cartNone']);
   const a = f({}, { solo: 1 }).sig; assert.equal(a, f({}, { solo: 1 }).sig); assert.notEqual(a, f({ remark: '메모' }, { solo: 1 }).sig); assert.notEqual(a, f({}, { solo: 2 }).sig); assert.ok(a.length <= 40);
 });
+
+test('지상비·송영비를 고친 팀 — 고친 값이 먼저, 예약이 바뀌면 알린다', () => {
+  const a = J({}); assert.equal(a.lodge + a.transport, a.base); assert.deepEqual(a.baseItems.map(x => x.amount), [a.lodge, a.transport]);
+  const s = { transport: { qty: 3, auto_amount: a.transport }, lodge: { unit_price: 100, auto_amount: a.lodge, note: '사유' } };
+  const b = J({}, { saved: s }); assert.equal(b.transport, a.transport / 4 * 3); assert.equal(b.lodge, 28 * 100); assert.equal(b.merit, b.lodge + b.transport); assert.equal(b.b2b, a.base); assert.deepEqual(b.issues, []); assert.notEqual(a.sig, b.sig);
+  assert.deepEqual(J({ pax: 5 }, { saved: s }).issues, ['baseStale']);
+  assert.equal(J({}, { saved: { transport: { waived: true, auto_amount: a.transport } } }).merit, a.lodge);
+  assert.deepEqual(J({}, { saved: { transport: { qty: null, auto_amount: a.transport } } }).transport, a.transport);   // 칸을 비우면 자동 계산
+});
