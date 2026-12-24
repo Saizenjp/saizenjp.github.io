@@ -56,7 +56,7 @@
   .ovck{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;font-weight:700;color:var(--text2);cursor:pointer;white-space:nowrap}
   table.ov td,table.ov th{white-space:nowrap} table.ov tr.ovh td{background:var(--surface2);font-size:13px;padding-top:9px} table.ov tr.ovh b{font-size:15px;color:var(--accent2);margin-right:6px} table.ov .ovn{font-weight:800;margin-left:6px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.6">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.7">
 </head>
 <body data-so-area="groupcodes">
 <div class="topbar so-bar">
@@ -87,10 +87,11 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=138"></script>
-<script src="../assets/saizen-ops.js?v=58.6"></script>
+<script src="../assets/saizen-ops.js?v=58.7"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null;
+const GFOLD={ov:false,gt:false};   // 접어 두는 두 칸(Min 2026-12-24 「늘 펼쳐놓지 않아도 돼」) — 화면을 열면 접힌 채, 제목 옆 숫자만 보인다. 언어를 바꿔 다시 그려도 펼친 칸은 그대로
 const CLASSES=['다이아몬드','다이아몬드Ⅱ','골드','특별','EWRC','EWRCⅡ','EWRC이용권',''];
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
@@ -308,7 +309,7 @@ async function gcLoadUsed(force){
   if(_gcUsed && !force) return _gcUsed;
   const used={}; let from=0; const SZ=1000;
   for(;;){
-    const {data,error}=await supa.from('member_codes').select('code,name_kr').range(from,from+SZ-1);
+    const {data,error}=await supa.from('member_codes').select('code,name_kr').order('member_key').range(from,from+SZ-1);
     if(error) throw error;
     (data||[]).forEach(r=>{ if(r.code){ (used[r.code]=used[r.code]||[]).push(r.name_kr||'?'); } });
     if(!data || data.length<SZ) break;
@@ -492,12 +493,13 @@ function renderUI(){
       <div class="desc">${tx('mxDesc')}</div>
       <div id="mx-list"><div class="cnt" style="color:var(--muted)">${esc(tx('unLoading'))}</div></div>
     </div>
-    <div class="panel" id="ov-panel">
-      <h3>${esc(tx('ovTitle'))} <span class="cnt" id="ov-cnt"></span><button class="btn ghost sm" id="ov-refresh" type="button" style="float:right">${esc(tx('unRefresh'))}</button></h3>
+    <details class="panel so-fold" id="ov-panel" data-gfold="ov"${GFOLD.ov?' open':''}>
+      <summary><h3>${esc(tx('ovTitle'))}</h3><span class="so-fsum" id="ov-cnt"></span></summary>
+      <div class="so-fbody"><button class="btn ghost sm" id="ov-refresh" type="button" style="float:right">${esc(tx('unRefresh'))}</button>
       <div class="desc">${tx('ovDesc')}</div>
       <div id="ov-bar" class="ovbar"></div>
-      <div id="ov-list"><div class="cnt" style="color:var(--muted)">${esc(tx('unLoading'))}</div></div>
-    </div>
+      <div id="ov-list"><div class="cnt" style="color:var(--muted)">${esc(tx('unLoading'))}</div></div></div>
+    </details>
     <div class="panel">
       <h3>${esc(tx('searchTitle'))} <span class="cnt" id="gc-cnt"></span></h3>
       <div class="form-row" style="margin-bottom:8px">
@@ -507,19 +509,20 @@ function renderUI(){
       </div>
       <div id="gc-list"></div>
     </div>
-    <div class="panel" id="gt-panel">
-      <h3>${esc(tx('gtTitle'))} <span class="cnt" id="gt-cnt"></span>
-        <select id="gt-grade" class="inp" style="margin-left:10px;padding:3px 8px;font-weight:700;color:var(--accent2)">${Object.keys(GC_GRADE_PREFIX).map(g=>`<option value="${esc(g)}">${esc(gradeLabel(g))}</option>`).join('')}</select>
-        <button class="btn ghost sm" id="gt-refresh" type="button" style="float:right">${esc(tx('unRefresh'))}</button></h3>
+    <details class="panel so-fold" id="gt-panel" data-gfold="gt"${GFOLD.gt?' open':''}>
+      <summary><h3>${esc(tx('gtTitle'))}</h3><span class="so-fsum" id="gt-cnt"></span></summary>
+      <div class="so-fbody"><button class="btn ghost sm" id="gt-refresh" type="button" style="float:right">${esc(tx('unRefresh'))}</button>
+      <select id="gt-grade" class="inp" style="margin-bottom:9px;padding:3px 8px;font-weight:700;color:var(--accent2)">${Object.keys(GC_GRADE_PREFIX).map(g=>`<option value="${esc(g)}">${esc(gradeLabel(g))}</option>`).join('')}</select>
       <div class="desc">${tx('gtDesc')}</div>
-      <div id="gt-grid"><div class="cnt" style="color:var(--muted)">${esc(tx('unLoading'))}</div></div>
-    </div>`;
+      <div id="gt-grid"><div class="cnt" style="color:var(--muted)">${esc(tx('unLoading'))}</div></div></div>
+    </details>`;
   $('#btn-search').addEventListener('click',search);
   if($('#btn-pairs')) $('#btn-pairs').addEventListener('click',()=>__so_piiNotice(document,downloadMemberPairs));
   $('#un-refresh').addEventListener('click',loadUnassigned);
   loadUnassigned();
   $('#mx-refresh').addEventListener('click',loadMismatch);
   loadMismatch();
+  document.querySelectorAll('[data-gfold]').forEach(d=>d.addEventListener('toggle',()=>{ GFOLD[d.dataset.gfold]=d.open; }));
   $('#ov-refresh').addEventListener('click',loadOver);
   loadOver();
   { const g=window.__so_view&&__so_view.get('gc:grade',Object.keys(GC_GRADE_PREFIX)); if(g) $('#gt-grade').value=g; }   // 등급 표 — 이 기기에 기억(Min 2026-11-30)
@@ -950,7 +953,7 @@ function ovHit(o,skipN){ const q=OVF.q.trim().toLowerCase(), n=o.mem.length;
     && (!q||o.code.toLowerCase().includes(q)||o.mem.some(m=>String(m.name_kr||'').toLowerCase().includes(q)||String(m.member_key||'').toLowerCase().includes(q))); }
 function renderOver(){
   const box=$('#ov-list'), bar=$('#ov-bar'); if(!box||!OV) return;
-  const all=OV.list; $('#ov-cnt').textContent=all.length?`(${tx('ovCnt')(all.length,all.reduce((a,o)=>a+o.mem.length,0))})`:'';
+  const all=OV.list; $('#ov-cnt').textContent=all.length?tx('ovCnt')(all.length,all.reduce((a,o)=>a+o.mem.length,0)):tx('ovNone');
   if(!all.length){ bar.innerHTML=''; box.innerHTML=`<div class="cnt" style="color:var(--muted);padding:8px 0">${esc(tx('ovNone'))}</div>`; return; }
   const base=all.filter(o=>ovHit(o,true)), cn=v=>base.filter(o=>v===''?true:v==='5'?o.mem.length>=5:o.mem.length===Number(v)).length;
   if(!bar.firstChild){   // 검색 칸은 한 번만 만든다(치는 동안 커서가 튀지 않게)

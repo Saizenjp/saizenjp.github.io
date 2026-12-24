@@ -82,7 +82,7 @@
   .gok{display:inline-block;background:var(--accentSoft);color:var(--ok);border:1px solid #b4cda0;border-radius:5px;padding:1px 8px;font-size:11px;font-weight:800}
   .gsum{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.6">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.7">
 </head>
 <body data-so-area="admin">
 <div class="topbar so-bar">
@@ -130,7 +130,7 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-ops.js?v=58.6"></script>
+<script src="../assets/saizen-ops.js?v=58.7"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 데이터 검수(마스터 전용). 82_data_audit.sql 의 data_audit() RPC 호출.
@@ -477,9 +477,9 @@ async function ensureGroups(){
   for(let i=0;i<seqs.length;i+=200){
     const ch=seqs.slice(i,i+200);
     const {data:g}=await supa.from('guests')
-      .select('event_seq,group_code,pax,bookings!inner(dep_date,pax,rep_name,session_ym)').in('event_seq',ch);
+      .select('event_seq,group_code,pax,bookings!inner(event_no,dep_date,pax,rep_name,session_ym)').in('event_seq',ch);
     (g||[]).forEach(x=>{ const b=x.bookings||{};
-      info[x.event_seq]={ dep:b.dep_date||'', pax:x.pax||b.pax||0, name:b.rep_name||'', ym:b.session_ym||'', tag:x.group_code||'' }; });
+      info[x.event_seq]={ no:b.event_no||'', dep:b.dep_date||'', pax:x.pax||b.pax||0, name:b.rep_name||'', ym:b.session_ym||'', tag:x.group_code||'' }; });
     const {data:m}=await supa.from('guest_members')
       .select('event_seq,person_tag,seq_in_team').in('event_seq',ch).order('seq_in_team');
     (m||[]).forEach(x=>{ const e=info[x.event_seq]; if(e&&!e.ptag&&x.person_tag) e.ptag=x.person_tag; });
@@ -490,7 +490,7 @@ async function ensureGroups(){
   rows.forEach(r=>{
     const e=info[r.event_seq]||{};
     (map[r.team_group]=map[r.team_group]||[]).push({
-      seq:String(r.event_seq), rep:!!r.team_group_rep,
+      seq:String(r.event_seq), no:e.no||'', rep:!!r.team_group_rep,
       gseq:(r.team_group_seq==null?null:r.team_group_seq),
       dep:e.dep||'', pax:e.pax||0, name:e.name||'', ym:e.ym||'',
       tag:strip(e.ptag||e.tag||'')
@@ -515,7 +515,7 @@ async function ensureGroups(){
               .map(o=>teams.find(x=>x.seq===String(o.event_seq))).filter(Boolean)
           : teams.slice());
     const yms=[...new Set(teams.map(x=>x.ym).filter(Boolean))];
-    GRPS[key]={ key, teams, rep, base, manual, ordered,
+    GRPS[key]={ key, label:SZCore.teamGroupLabel(k)+(parts.length>1?' ('+(pi+1)+'/'+parts.length+')':''), teams, rep, base, manual, ordered,
       split:parts.length>1,
       cross:yms.length>1, noRep:!rep, noBase:!!rep&&!base };
     });
@@ -534,7 +534,7 @@ function grpTable(g){
     const uni=uniTag(g,i);
     return `<tr class="${t.rep?'rep':''}">
       <td class="mono">${i+1}</td>
-      <td class="mono">${esc(t.seq)}</td>
+      <td class="mono">${esc(t.no||'—')}</td>
       <td>${esc(t.name||'-')}${t.rep?` <span class="gok">${esc(tx('gRepMark'))}</span>`:''}</td>
       <td class="mono orig">${esc(t.tag||'-')}</td>
       <td class="mono uni">${esc(uni||t.tag||'-')}</td>
@@ -551,7 +551,7 @@ function grpTable(g){
     g.split?`<span class="gwarn">${esc(tx('gSplit'))}</span>`:''
   ].filter(Boolean).join(' ');
   return `<div class="ghd"><span class="gn">${esc(g.base||'—')}</span>
-      <span class="gk">${esc(g.key)}</span>${flags}</div>
+      <span class="gk">${esc(g.label)}</span>${flags}</div>
     <table class="gtbl"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
