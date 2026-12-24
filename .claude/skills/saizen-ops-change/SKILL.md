@@ -28,7 +28,7 @@ description: SaiZen Yamanami 운영 시스템(/ops/)에서 새 섹션(페이지)
 ## 2. 페이지 chrome (새 ops 페이지)
 `docs/ops-page-skeleton.html`을 복사해 시작하거나 기존 페이지(frontdesk.html)를 본뜬다. 빠뜨리면 그 페이지만 깨진다.
 - `<body data-so-area="<키>">` — 권한 가드용(§3).
-- 상단바 `.topbar.so-bar`: `.so-logo`(로고 링크) + `.step`(id="t-step") + `.navhome`(data-i18n="navHome") + `.so-spacer` + `.so-controls > .so-lang`(日本語/한국어/EN 버튼 `__so_setLang`) + `.pill#conn-state`.
+- 상단바 `.topbar.so-bar`: `.so-logo`(로고 링크) + `.step`(`data-page-name` — 홈 카드 이름이 채워진다. saizen-ops.js `MENU` 표에 권한 키 → `ix_*` 문구를 넣는다) + `.navhome`(data-i18n="navHome") + `.so-spacer` + `.so-controls > .so-lang`(日本語/한국어/EN 버튼 `__so_setLang`) + `.pill#conn-state`.
 - `.conn` 바(sb-url/sb-key/btn-connect/hint) — 키 내장 자동연결.
 - `<script src="../assets/saizen-core.js?v=…">` 다음에 `<script src="../assets/saizen-ops.js?v=…">` 를 인라인 스크립트 **앞**에 둔다(권한 판정 `SZCore.areaAllowed` 가 saizen-core 에 있다). CSS `<link ...saizen-ops.css?v=...>`. `?v=` 는 다른 화면과 같은 현재 값(§6).
 - 공통 chrome(.btn/.inp/.pill/.conn/#toast 등)은 각 페이지 inline에 있다 — **스켈레톤에서 복사**(중앙 css에 없음).
@@ -47,7 +47,7 @@ description: SaiZen Yamanami 운영 시스템(/ops/)에서 새 섹션(페이지)
 2. 새 번호 SQL 파일에서 `area_tree` 를 재시드한다 — 직전 재시드 파일의 목록을 통째로 이어받아 새 키를 더한다(`insert … on conflict (child) do update` + 목록 밖 행 `delete`). 기존 계정에 넘겨줄 권한이 있으면 `user_access` 승계 `update` 도 같은 파일에. `00_VERIFY.sql` 의 `area_tree` 행 수 점검과 새 키 점검 행을 고친다. 적용은 §4.
    - 직전 재시드 파일 찾기: `grep -l "insert into public.area_tree" ops/hub/sql/*.sql | sort -V | tail -1`
 3. `tests/saizen-core-areas.test.mjs` 의 「SQL seed 와 AREA_TREE 가 같다」 테스트를 새 파일 이름과 새 개수로 고친다.
-4. `ops/hub/admin.html` — 라벨 `a_<키>` 3개 언어(화면 이름은 랜딩 카드 이름과 같게). 새 부모 키·단일 키면 `DEPTS` 에 넣고 `ac_<키>`(여는 카드 안내)·필요하면 `dg_*` 그룹 라벨도 3개 언어. 자식 줄은 `AREA_TREE` 에서 자동으로 그려진다.
+4. `ops/hub/admin.html` — 메뉴 이름은 적지 않는다 — `MENU` 표가 홈 카드 이름을 그대로 쓴다. `a_<키>` 는 묶음(부모) 이름에만 3개 언어. 새 부모 키·단일 키면 `DEPTS` 에 넣고 `ac_<키>`(여는 카드 안내)·필요하면 `dg_*` 그룹 라벨도 3개 언어. 자식 줄은 `AREA_TREE` 에서 자동으로 그려진다.
 5. 랜딩 `ops/index.html` 카드에 `data-area="키"`, 카드 제목·설명 `ix_*` 를 saizen-ops.js 전역 사전 3개 언어에.
 6. 페이지 `<body data-so-area="키">`.
 

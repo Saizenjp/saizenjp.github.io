@@ -67,12 +67,12 @@
   .toast{background:#2b2f27;color:#fff;font-size:13px;font-weight:600;padding:9px 16px;border-radius:9px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
   .toast.ok{background:var(--ok)} .toast.err{background:var(--err)} .toast.warn{background:var(--accent2)}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.6">
 </head>
 <body data-so-area="report">
 <div class="topbar so-bar">
   <a class="so-logo" href="../index.html" title="홈 / ホーム"><img class="so-logo-img" src="../../assets/logo-saizen-horizontal.svg" alt="SaiZen"></a>
-  <span class="step" id="t-step">방문 통계</span>
+  <span class="step" id="t-step" data-page-name></span>
   <a class="navhome" href="../index.html" data-i18n="navHome">← 현장 운영</a>
   <div class="grow so-spacer"></div>
   <div class="so-controls">
@@ -117,14 +117,14 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=138"></script>
-<script src="../assets/saizen-ops.js?v=58.5"></script>
+<script src="../assets/saizen-ops.js?v=58.6"></script>
 <script>
 const $=s=>document.querySelector(s);
 const FAC=new Set();   // 고른 숙소(비어 있으면 전체) — 서버(SQL 246)가 거른다
 let supa=null, VDATA=null, VGRAN=(window.__so_view&&__so_view.get('visitor:gran',['day','week','month','year']))||'month', VMPAGE=0;   // 추이 단위 — 이 기기에 기억(Min 2026-11-30)
 
 const L={
-  ja:{ navHome:'ホーム', step:'訪問統計', connIdle:'未接続', connecting:'接続中…', connOk:'接続済', connFail:'接続失敗', connect:'接続', connectedBtn:'✓ 接続済',
+  ja:{ navHome:'ホーム', connIdle:'未接続', connecting:'接続中…', connOk:'接続済', connFail:'接続失敗', connect:'接続', connectedBtn:'✓ 接続済',
     connHint:'ゴルフ場協会・県の人員調査報告用。会員/非会員の訪問者数を集計。読み取り専用。',
     period:'期間', run:'照会', qThisMonth:'今月', qThisYear:'今年', qLastYear:'昨年', qLast12:'直近12ヶ月', prevMonth:'前月', nextMonth:'翌月',
     emptyHint:'期間を選んで「照会」を押してください。', loading:'集計中…', loadFail:'集計に失敗', noAuth:'権限がありません(管理者またはreport権限者のみ)。',
@@ -136,7 +136,7 @@ const L={
     vAvgNights:'平均宿泊', uNights:'泊', vOrigin:'出発地別(空港)', vAccom:'宿泊施設別', portICN:'仁川(ICN)', portPUS:'釜山(PUS)', thTotal:'延べ', vGrade:'会員等級別', vNights:'連泊(泊数)別', vRetention:'リテンション(再訪)', vDistinct:'実人数', vRepeatRate:'再訪率', vRepeatSub:'2回+ 訪問', vNewRet:'新規 / 既存', vNew:'新規', vReturning:'既存(再訪)',
     vNote:'※ 訪問=同行者1人1滞在(現地チェックインdep基準)=1延べ訪問。会員判定=顧客等級・会員権区分・会員区分の3列OR。年代=満年齢。営業日報の韓国メンバー/韓国ビジター(宿泊)に対応。 出発地=航空会社(ZE→釜山·TW→仁川)優先、無ければ出発地文字列(釜山·金海=釜山)、既定は仁川。 再訪率=期間内2回+訪問人数/実人数。新規/既存=照会期間以前の全記録に同一人物(氏名+生年)があれば既存。 待機予約は数えない(訪問・以前の記録とも)。',
     vNoteFac:'※ 選んだ宿の滞在だけを数えています。再訪率も選んだ宿での2回+です。既存は、以前に別の宿へ来た方も含みます。' },
-  ko:{ navHome:'홈', step:'방문 통계', connIdle:'미연결', connecting:'연결 중…', connOk:'연결됨', connFail:'연결 실패', connect:'연결', connectedBtn:'✓ 연결됨',
+  ko:{ navHome:'홈', connIdle:'미연결', connecting:'연결 중…', connOk:'연결됨', connFail:'연결 실패', connect:'연결', connectedBtn:'✓ 연결됨',
     connHint:'골프장 협회·현청 인원조사 보고용. 회원/비회원 방문객 수 집계. 읽기 전용.',
     period:'기간', run:'조회', qThisMonth:'이번 달', qThisYear:'올해', qLastYear:'작년', qLast12:'최근 12개월', prevMonth:'이전 달', nextMonth:'다음 달',
     emptyHint:'기간을 선택하고 「조회」를 누르세요.', loading:'집계 중…', loadFail:'집계 실패', noAuth:'권한이 없습니다(관리자 또는 report 권한자만).',
@@ -148,7 +148,7 @@ const L={
     vAvgNights:'평균 체류', uNights:'박', vOrigin:'출발지별(공항)', vAccom:'숙소별', portICN:'인천(ICN)', portPUS:'부산(PUS)', thTotal:'연인원', vGrade:'회원 등급별', vNights:'연박(체류일)별', vRetention:'리텐션(재방문)', vDistinct:'실인원', vRepeatRate:'재방문율', vRepeatSub:'2회+ 방문', vNewRet:'신규 / 기존', vNew:'신규', vReturning:'기존(재방문)',
     vNote:'※ 방문=일행 1인 1체류(현지 체크인 dep 기준)=1연인원. 회원판정=고객등급·회원권구분·회원구분 3컬럼 OR. 나이=만나이. 営業日報의 韓国メンバー/韓国ビジター(宿泊)에 대응. 출발지=항공사(ZE→부산·TW→인천) 우선, 없으면 출발지 문자열(부산·김해=부산), 기본 인천. 재방문율=기간 내 2회+ 방문 인원/실인원. 신규/기존=조회기간 이전 전체 기록에 같은 사람(이름+생년)이 있으면 기존. 대기 예약은 세지 않음(방문·이전 기록 모두).',
     vNoteFac:'※ 고른 숙소의 체류만 셉니다. 재방문율도 고른 숙소에 2회+ 온 사람입니다. 기존에는 예전에 다른 숙소로 왔던 사람도 들어갑니다.' },
-  en:{ navHome:'Home', step:'Visitor Stats', connIdle:'Not connected', connecting:'Connecting…', connOk:'Connected', connFail:'Connect failed', connect:'Connect', connectedBtn:'✓ Connected',
+  en:{ navHome:'Home', connIdle:'Not connected', connecting:'Connecting…', connOk:'Connected', connFail:'Connect failed', connect:'Connect', connectedBtn:'✓ Connected',
     connHint:'For golf association / prefecture headcount reports. Member/non-member visitor counts. Read-only.',
     period:'Period', run:'Run', qThisMonth:'This month', qThisYear:'This year', qLastYear:'Last year', qLast12:'Last 12 months', prevMonth:'Prev month', nextMonth:'Next month',
     emptyHint:'Pick a period and press Run.', loading:'Aggregating…', loadFail:'Aggregation failed', noAuth:'No permission (admin or report holders only).',
@@ -164,7 +164,7 @@ const L={
 function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
 function tx(k){ const d=L[lang()]||L.ja; return (d[k]!==undefined?d[k]:(L.ja[k]!==undefined?L.ja[k]:k)); }
 function applyStatic(){
-  $('#t-step').textContent=tx('step');
+  
   $('#t-connhint').textContent=tx('connHint');
   $('#t-period').textContent=tx('period');
   $('#btn-run').textContent=tx('run');

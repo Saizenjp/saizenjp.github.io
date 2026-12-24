@@ -121,3 +121,14 @@ test('화면과 홈 카드가 같은 권한 키를 쓴다(나눈 메뉴)', () =>
   assert.equal(card('partner_ops.html'), 'partner_kumamoto_ops partner_trial_ops'); assert.equal(card('partner_ops.html?brand=malaysia'), 'partner_malaysia_ops');
   for (const b of ['kumamoto', 'trial', 'malaysia']) assert.equal(card('staychart.html?brand=' + b), 'partner_' + b + '_chart');
 });
+
+test('메뉴 이름은 한 곳(MENU 표)에서만 온다 — 홈 카드 = 권한 관리 = 화면 위 이름', () => {
+  const rd = f => readFileSync(new URL('../ops/' + f, import.meta.url), 'utf8'), js = rd('assets/saizen-ops.js'), home = rd('index.html'), adm = rd('hub/admin.html');
+  const blk = js.slice(js.indexOf('var MENU = {'), js.indexOf('};', js.indexOf('var MENU = {'))), menu = {};
+  for (const m of blk.matchAll(/(\w+):'(ix_\w+)'/g)) menu[m[1]] = m[2];
+  assert.ok(Object.keys(menu).length > 50);
+  for (const [k, ix] of Object.entries(menu)) { assert.equal((js.match(new RegExp('(?<!\\w)' + ix + '\\s*:', 'g')) || []).length, 3, ix + ' 3개 국어'); assert.ok(!new RegExp("(?<!\\w)a_" + k + ":'").test(adm) || k === 'sales', '권한 관리에 따로 적은 이름: ' + k); }
+  const used = new Set(Object.values(menu));
+  for (const m of home.matchAll(/<a class="card[^"]*" href="hub\/(?!signage)[^"]*".*?<h4[^>]*>|<a class="card[^"]*" href="hub\/(?!signage)[^"]*"[\s\S]*?data-i18n="(ix_\w+)"[^>]*><\/h4>/g)) if (m[1]) assert.ok(used.has(m[1]), '홈 카드 ' + m[1]);
+  for (const f of ['room.html', 'cart.html', 'settle_merit.html', 'partner_ops.html', 'staychart.html']) assert.match(rd('hub/' + f), /<span class="step"[^>]* data-page-name><\/span>/, f);
+});

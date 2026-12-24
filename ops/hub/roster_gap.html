@@ -56,14 +56,14 @@
   .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.16)}
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c} .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.5">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.6">
 </head>
 <body data-so-area="roster_gap">
 <div class="topbar so-bar">
   <a class="so-logo" href="../index.html" title="홈 / ホーム">
     <img class="so-logo-img" src="../../assets/logo-saizen-horizontal.svg" alt="SaiZen">
   </a>
-  <span class="step" id="t-step">名簿 未入力チーム</span>
+  <span class="step" id="t-step" data-page-name></span>
   <a class="navhome" href="../index.html" style="margin-left:14px" id="t-home">← ホーム</a>
   <div class="grow so-spacer"></div>
   <div class="so-controls">
@@ -101,7 +101,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=138"></script>
-<script src="../assets/saizen-ops.js?v=58.5"></script>
+<script src="../assets/saizen-ops.js?v=58.6"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  명단 미입력 팀(Min 2026-12-24 「명단이 덜 찬 팀 독촉 목록 만들어」) — 예약 인원보다 들어온 이름이 적은, 앞으로 출발하는 팀.
@@ -110,21 +110,21 @@
 const $=s=>document.querySelector(s);
 let supa=null, GAPS=null, INFO={}, MON='', RNG=60, TOTAL={}; const FAC=new Set();   // 고른 숙소(비어 있으면 전체)
 const L={
-  ja:{ step:'名簿 未入力チーム', home:'← ホーム', title:'名簿 未入力チーム', connHint:'ログイン後にご利用ください。', qPh:'行事番号・代表者・宿泊で検索',
+  ja:{ home:'← ホーム', title:'名簿 未入力チーム', connHint:'ログイン後にご利用ください。', qPh:'行事番号・代表者・宿泊で検索',
     intro:'これから出発するチームのうち、<b>予約人数より登録された氏名が少ない</b>チームです。出発が近い順に並びます。名簿が入り、データ登録をすると自動で消えます。待機予約と旅行会社のブロックは含みません。',
     connect:'接続', connected:'✓ 接続済', connecting:'接続中…', connOk:'接続済', connFail:'接続失敗', needLogin:'ログイン必要', needUrlKey:'URL·key必要', loading:'読込中…', at:s=>`${s} 時点`,
     r30:'30日以内に出発', r60:'60日以内に出発', r90:'90日以内に出発', r0:'すべて', all:'すべて', mon:m=>`${m}月`, kT:'未入力チーム', kP:'足りない氏名', kH:'14日以内', kR:'対象チームのうち',
     hD:'出発', hDay:'残り', hNo:'行事番号', hRep:'代表者', hAcc:'宿泊', hP:'予約', hN:'氏名', hM:'不足', hI:'その他の未入力', dday:n=>n===0?'本日':`あと${n}日`, eng:n=>`英字 ${n}名`, bir:n=>`生年月日 ${n}名`, pax:n=>`${n}名`,
     none:'名簿がすべてそろっています ✓', noneQ:'条件に合うチームがありません', copy:'文面をコピー', xl:'エクセル', copied:n=>`${n}チーム分の文面をコピーしました`, copyFail:'コピーできませんでした', xlFail:'エクセルを作れませんでした: ',
     msgH:n=>`【名簿登録のお願い】${n}チーム`, msgL:x=>`${x.dep} 出発 #${x.no} ${x.rep}様(${x.acc}) — ${x.pax}名中 ${x.have}名登録、あと${x.miss}名` },
-  ko:{ step:'명단 미입력 팀', home:'← 홈', title:'명단 미입력 팀', connHint:'로그인한 뒤 이용하세요.', qPh:'행사번호 · 대표자 · 숙소 검색',
+  ko:{ home:'← 홈', title:'명단 미입력 팀', connHint:'로그인한 뒤 이용하세요.', qPh:'행사번호 · 대표자 · 숙소 검색',
     intro:'앞으로 출발하는 팀 중 <b>예약 인원보다 들어온 이름이 적은</b> 팀입니다. 출발이 가까운 순서입니다. 명단이 들어와 데이터 등록을 하면 저절로 빠집니다. 대기 예약과 여행사 블럭은 넣지 않습니다.',
     connect:'연결', connected:'✓ 연결됨', connecting:'연결 중…', connOk:'연결됨', connFail:'연결 실패', needLogin:'로그인 필요', needUrlKey:'URL·key 필요', loading:'불러오는 중…', at:s=>`${s} 기준`,
     r30:'30일 안에 출발', r60:'60일 안에 출발', r90:'90일 안에 출발', r0:'전체', all:'전체', mon:m=>`${m}월`, kT:'명단이 덜 찬 팀', kP:'부족한 이름', kH:'14일 안에 출발', kR:'대상 팀 중',
     hD:'출발', hDay:'남은 날', hNo:'행사번호', hRep:'대표자', hAcc:'숙소', hP:'예약', hN:'이름', hM:'부족', hI:'그 밖에 빠진 것', dday:n=>n===0?'오늘':`${n}일 전`, eng:n=>`영문 ${n}명`, bir:n=>`생년월일 ${n}명`, pax:n=>`${n}명`,
     none:'명단이 모두 찼습니다 ✓', noneQ:'조건에 맞는 팀이 없습니다', copy:'문구 복사', xl:'엑셀', copied:n=>`${n}팀 문구를 복사했습니다`, copyFail:'복사하지 못했습니다', xlFail:'엑셀을 만들지 못했습니다: ',
     msgH:n=>`[명단 등록 요청] ${n}팀`, msgL:x=>`${x.dep} 출발 #${x.no} ${x.rep}님(${x.acc}) — ${x.pax}명 중 ${x.have}명 등록, ${x.miss}명 부족` },
-  en:{ step:'Incomplete rosters', home:'← Home', title:'Incomplete rosters', connHint:'Please log in first.', qPh:'Event no. · lead · lodging',
+  en:{ home:'← Home', title:'Incomplete rosters', connHint:'Please log in first.', qPh:'Event no. · lead · lodging',
     intro:'Upcoming teams with <b>fewer names than booked guests</b>, soonest departure first. A team drops off once its roster arrives and the data is registered. Waitlist bookings and travel-agency blocks are left out.',
     connect:'Connect', connected:'✓ Connected', connecting:'Connecting…', connOk:'Connected', connFail:'Connection failed', needLogin:'Login required', needUrlKey:'URL·key required', loading:'Loading…', at:s=>`as of ${s}`,
     r30:'Departing in 30 days', r60:'Departing in 60 days', r90:'Departing in 90 days', r0:'All', all:'All', mon:m=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1], kT:'Incomplete teams', kP:'Names missing', kH:'Within 14 days', kR:'Out of',
@@ -143,7 +143,7 @@ function ak(b){ return SZCore.accomFromProduct(b.product_name)||''; }
 function acc(b){ const a=SZCore.accomFromProduct(b.product_name)||''; return SZCore.accomLabel?SZCore.accomLabel(a,lang()):a; }
 
 function applyStatic(){
-  $('#t-step').textContent=tx('step'); $('#t-home').textContent=tx('home'); $('#t-title').textContent=tx('title'); $('#t-connhint').textContent=tx('connHint'); $('#t-intro').innerHTML=tx('intro');
+  $('#t-home').textContent=tx('home'); $('#t-title').textContent=tx('title'); $('#t-connhint').textContent=tx('connHint'); $('#t-intro').innerHTML=tx('intro');
   $('#q').placeholder=tx('qPh'); $('#b-copy').textContent=tx('copy'); $('#b-xl').textContent=tx('xl');
   $('#rng').innerHTML=[30,60,90,0].map(v=>`<option value="${v}"${v===RNG?' selected':''}>${esc(tx('r'+v))}</option>`).join('');
   $('#btn-connect').textContent=supa?tx('connected'):tx('connect'); if(!supa) setConn(tx('needLogin'),''); else setConn(tx('connOk'),'ok');
