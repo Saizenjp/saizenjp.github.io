@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yamanami 운영 관리 · 통합 정산</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<style>
+  :root{
+    --bg:#eef1ea; --surface:#ffffff; --surface2:#f6f8f2; --surface3:#e9ede1;
+    --border:#d6dccb; --border2:#bcc4ad;
+    --text:#1f2a18; --text2:#566049; --muted:#8a937c;
+    --accent:#647548; --accent2:#9a7322; --accentSoft:#e4ecd9; --accentDeep:#4F5E38;
+    --ok:#2f7d4f; --warn:#9a7322; --err:#b13b2c;
+    --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,'SZJpMono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh;}
+  .topbar{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:3px solid var(--accent);padding:13px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 1px 4px rgba(15,23,42,.06);}
+  .topbar .step{font-size:10.5px;font-weight:700;color:#fff;background:var(--accent2);border-radius:99px;padding:3px 11px}
+  .topbar .grow{flex:1}
+  .navhome{font-size:13px;color:var(--accent);text-decoration:none;font-weight:700}
+  .pill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--surface3);color:var(--text2);border:1px solid var(--border)}
+  .pill.ok{background:var(--accentSoft);color:var(--ok);border-color:#b4cda0}
+  .pill.err{background:#f7e6e2;color:var(--err);border-color:#e3bdb4}
+  input{font-family:inherit}
+  .inp{padding:7px 10px;border:1px solid var(--border2);border-radius:6px;background:var(--surface);color:var(--text);font-size:13px}
+  .inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accentSoft)}
+  .btn{font-family:inherit;font-size:13px;font-weight:700;border-radius:7px;padding:7px 15px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;transition:.15s}
+  .btn:hover:not(:disabled){background:var(--accentDeep)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.sm{font-size:12px;padding:5px 11px}
+  .btn.connected{background:var(--ok);border-color:var(--ok);color:#fff}
+  .conn{padding:10px 20px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .conn input{width:230px}
+  .conn .hint{font-size:11px;color:var(--muted)}
+  .wrap{padding:16px 20px 90px;max-width:1180px;margin:0 auto}
+  .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .bar h2{font-size:16px;font-weight:800;color:var(--accent)}
+  .bar .meta{font-size:12px;color:var(--muted);font-weight:600}
+  .deny{padding:40px 20px;text-align:center;color:var(--err);font-size:15px;font-weight:700}
+  .deny small{display:block;margin-top:8px;color:var(--muted);font-weight:500;font-size:12.5px}
+  .allok{padding:34px 20px;text-align:center;color:var(--ok);font-size:17px;font-weight:800;background:var(--accentSoft);border:1px solid #b4cda0;border-radius:12px}
+  .wrap{max-width:1500px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:12px 15px;margin-bottom:12px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .bar .sp{flex:1} .btn.ghost{background:transparent;color:var(--accent)} .btn:disabled{opacity:.4}
+  .ym{display:flex;align-items:center;gap:7px} .ym b{font-size:16px;min-width:78px;text-align:center}
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 11px} .chips button{font-family:inherit;font-size:13px;font-weight:700;padding:6px 13px;border-radius:99px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer;white-space:nowrap}
+  .chips button.on{background:var(--accent);color:#fff;border-color:var(--accent)} .chips button small{opacity:.8;margin-left:4px} .chips button.w:not(.on){color:var(--err);border-color:#e3bdb4}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px} .two .panel{margin:0} .two{margin-bottom:12px}
+  .ph{font-size:13.5px;font-weight:800;color:var(--accentDeep);margin-bottom:7px;display:flex;gap:8px;align-items:center;flex-wrap:wrap} .hint2{font-size:12px;color:var(--text2);line-height:1.6}
+  .fxr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px} .fxr .inp{width:120px} .fxv{font-size:19px;font-weight:800}
+  .kp{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px} .kp>div{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 15px;font-size:12px;color:var(--text2);font-weight:600} .kp b{display:block;font-size:19px;color:var(--text);line-height:1.3;white-space:nowrap} .kp .hot b{color:var(--err)}
+  .tw{overflow-x:auto} table.j{width:100%;border-collapse:collapse;font-size:13px} table.j th{background:var(--surface3);color:var(--text2);font-size:12px;font-weight:700;padding:8px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border2)}
+  table.j>tbody>tr>td{padding:8px;border-bottom:1px solid var(--border);vertical-align:middle} table.j .n{text-align:right;white-space:nowrap} table.j .c{text-align:center;white-space:nowrap} table.j tr.t{cursor:pointer} table.j tr.t:hover td{background:var(--surface2)} table.j tr.open td{background:var(--accentSoft)!important}
+  .nm2{font-weight:700} .sm2{font-size:11.5px;color:var(--text2)} .won{font-weight:800}
+  .is{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 7px;margin:1px 3px 1px 0;background:#fbf3e2;color:#7a5a16;border:1px solid #e6d3a8;white-space:nowrap} .is.r{background:#f7e6e2;color:var(--err);border-color:#e3bdb4}
+  .ck{font-family:inherit;font-size:12px;font-weight:700;border-radius:7px;padding:5px 11px;border:1px solid var(--border2);background:var(--surface);color:var(--muted);white-space:nowrap} button.ck{cursor:pointer;color:var(--accent);border-color:var(--accent)} .ck.ok{background:var(--ok);border-color:var(--ok);color:#fff} .ck.ch{background:#f7e6e2;border-color:var(--err);color:var(--err)}
+  .dt{padding:4px 6px 10px;cursor:default} .dt .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px} .dt dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px;line-height:1.55} .dt dt{color:var(--text2);font-weight:700;white-space:nowrap} .dt dd{overflow-wrap:anywhere;white-space:pre-wrap}
+  table.it{width:100%;border-collapse:collapse;font-size:12.5px} table.it th{font-size:11.5px;color:var(--text2);text-align:left;padding:4px 6px;border-bottom:1px solid var(--border2);white-space:nowrap} table.it td{padding:5px 6px;border-bottom:1px dotted var(--border)} table.it .inp{padding:4px 7px;font-size:12.5px} .it .q{width:62px} .it .u{width:84px} .it tr.wv td{opacity:.5}
+  .lk{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px} .lk a{font-size:12px;font-weight:700;color:var(--accent);text-decoration:none;border:1px solid var(--border2);border-radius:7px;padding:4px 10px}
+  .note{background:#fbf3e2;border:1px solid #e6d3a8;color:#7a5a16;border-radius:9px;padding:9px 13px;font-size:13px;font-weight:600;line-height:1.6;margin-bottom:12px} .note.r{background:#f7e6e2;border-color:#e3bdb4;color:var(--err)}
+  .none{color:var(--text2);text-align:center;padding:26px;font-weight:700} .prices{display:flex;gap:10px;flex-wrap:wrap} .prices label{font-size:12.5px;display:flex;gap:6px;align-items:center} .prices .inp{width:92px}
+  @media (max-width:1100px){ .two,.dt .g{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:640px){ .hint2 .is{white-space:normal} .wrap{padding:12px 12px 70px} .bar .inp{flex:1} .kp>div{flex:1 1 40%} }
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center}
+  .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.16)}
+  .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c} .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
+</style>
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.9">
+</head>
+<body data-so-area="settle_merit">
+<div class="topbar so-bar">
+  <a class="so-logo" href="../index.html" title="홈 / ホーム">
+    <img class="so-logo-img" src="../../assets/logo-saizen-horizontal.svg" alt="SaiZen">
+  </a>
+  <span class="step" id="t-step">統合精算</span>
+  <a class="navhome" href="../index.html" style="margin-left:14px" id="t-home">← ホーム</a>
+  <div class="grow so-spacer"></div>
+  <div class="so-controls">
+    <div class="so-lang">
+      <button id="so-lang-ja" onclick="__so_setLang('ja')">日本語</button>
+      <button id="so-lang-ko" onclick="__so_setLang('ko')">한국어</button>
+      <button id="so-lang-en" onclick="__so_setLang('en')">EN</button>
+    </div>
+  </div>
+  <span class="pill" id="conn-state">未接続</span>
+</div>
+
+<div class="conn">
+  <input class="inp" id="sb-url" type="text" placeholder="Supabase Project URL" autocomplete="off">
+  <input class="inp" id="sb-key" type="password" placeholder="Publishable key (sb_publishable_…)" autocomplete="off">
+  <button class="btn sm" id="btn-connect" type="button">接続</button>
+  <span class="hint" id="t-connhint">ログイン後にご利用ください。</span>
+</div>
+
+<div class="wrap">
+  <div class="bar">
+    <h2 id="t-title">統合精算</h2>
+    <span class="ym"><button class="btn sm ghost" id="ym-p" type="button">◀</button><b id="ym"></b><button class="btn sm ghost" id="ym-n" type="button">▶</button></span>
+    <input class="inp" id="q" type="search" autocomplete="off" style="width:230px">
+    <span class="meta" id="meta"></span><span class="sp"></span>
+    <span class="meta" id="side"></span>
+    <button class="btn sm ghost" id="b-xl" type="button" disabled></button>
+  </div>
+  <div id="notes"></div>
+  <div id="content"><div class="panel"><div class="none" id="pre"></div></div></div>
+</div>
+
+<div id="toast"></div>
+<script src="../assets/saizen-core.js?v=132"></script>
+<script src="../assets/saizen-ops.js?v=56.9"></script>
+<script>
+// ════════════════════════════════════════════════════════════════════════
+//  통합 정산(메리트 ↔ 사이젠, Min 2026-12-24) — 한 팀 한 줄: 지상비 + 추가 비용 + 내는 곳 + 환율(원화) + 확인할 것 + 양쪽 확인.
+//   계산은 SZCore.jointSettle 하나. 자동으로 찾은 값은 저장하지 않고, 사람이 정한 값(settle_items)·환율(settle_fx)·확인 도장(settle_checks)만 저장한다(SQL 241).
+//   기존 B2B 정산(settle_merit.html)은 그대로 두고 함께 쓴다 — 아래 「B2B 정산과 비교」로 두 합계를 맞춘다.
+// ════════════════════════════════════════════════════════════════════════
+const $=s=>document.querySelector(s);
+let supa=null, YM='', ROWS=[], CK={}, FXR={}, PRICE={}, SIDE=null, RO=true, HAS241=true, FILT='all', OPEN=null, DEDN=0, LOST=[], WAITN=0, SEQNO=0, ERR='';
+//  싱글 단가를 두는 자리 = fee_rules(기존 표). 간지·시즈는 이미 있는 줄을 쓴다.
+const PCODE={'야마나미리조트':'single_use_yama','쿠주힐즈':'single_use_kuju','간지호텔':'single_use_ganji','시즈노야도 료칸':'single_use_shizu'};
+const FILTS=['all','issue','mine','other','changed','done'];
+const RED={rate:1,nights:1,price:1,payer:1,cartNone:1,singleCount:1,singleExtra:1};
+const L={
+  ja:{ step:'統合精算', home:'← ホーム', title:'統合精算', connHint:'メリットとサイゼンが一緒に見る精算です。', connect:'接続', connected:'✓ 接続済', connecting:'接続中…', connOk:'接続済', connFail:'接続失敗', needLogin:'ログイン必要', needUrlKey:'URL·key必要', pre:'接続すると表示されます。', loading:'読込中…', loadFail:'読み込めませんでした', retry:'再読み込み',
+    qPh:'行事番号・代表者・宿泊で検索', xl:'エクセル', teams:n=>`${n}チーム`, wait:n=>`待機予約 ${n}件は除外`, sideM:'メリット側', sideS:'サイゼン側', sideN:'部署が未設定のため確認できません(権限管理で部署を指定)', ro:'閲覧のみ',
+    no241:'保存の準備がまだ終わっていません。計算は見られますが、レート・支払元・確認は保存できません。', fxDue:l=>`為替レートの入力が必要: ${l}`, fxDueI:(m,d)=>`${m}月出発(${d} 適用)`,
+    fxH:'適用レート', fxHint:m=>`${m}月出発は 2か月前の1日・ハナ銀行「現金を買うとき」最初の回次(100円あたりウォン)`, fxHol:'1日が銀行の休業日です — 適用する日を選んでください', fxDate:'適用日', fxRate:'100円=ウォン', save:'保存', edit:'修正', confirmB:'確認', fxBy:(s,n)=>`${s} ${n} 入力`, fxOk:(s,n)=>`${s} ${n} 確認済`, fxWait:'相手側の確認待ち', fxNone:'未入力 — ウォン換算は出ません', fxBad:'レートと日付を入力してください(300〜3000)', same:'入力した側とは別の側が確認します', changedE:'その間に値が変わりました。もう一度見てください',
+    prH:'シングル追加料金(1名1泊・円)', prHint:'空欄のチームは「単価なし」に集まります。', prNone:'未定',
+    kT:'チーム', kBase:'地上費', kExtra:'追加費用(メリット送金分)', kMerit:'メリット送金 合計', kWon:'ウォン換算', kOn:'お客様の現地払い', kOpen:'支払元 未定', kDone:'両者確認済', kIssue:'確認が必要',
+    f:{all:'すべて',issue:'確認が必要',mine:'自分側 未確認',other:'相手側 未確認',changed:'確認後に変更',done:'両者確認済'},
+    hDep:'出発',hTeam:'チーム',hStay:'宿泊',hRt:'部屋',hBase:'地上費',hEx:'追加',hMerit:'送金合計',hWon:'ウォン',hOn:'現地払い',hIs:'確認すること',hM:'メリット',hS:'サイゼン', pax:n=>`${n}名`, nt:n=>`${n}泊`,
+    i:{rate:'宿泊単価なし',nights:'泊数を確認',seg:'複合商品の泊数',pax:'名簿が予約より多い',payer:'支払元 未定',price:'単価なし',singleCount:'シングル数が部屋割と違う',singleExtra:'1名1室(部屋タイプはシングルでない)',cartNone:'カート申請が未登録',cartCheck:'カートの備考を確認'},
+    ck:'確認する', ckOk:'確認済', ckCh:'変更あり', ckNo:'未確認', ckOff:'確認を外しますか?', bulk:n=>`問題のない ${n}チームをまとめて確認`, bulkC:n=>`確認が必要な項目のない ${n}チームを、自分側の確認済みにします。`, bulkP:n=>`支払元 未定のシングル ${n}チームを:`, toM:'メリット送金に', toO:'現地払いに', bulkPC:(n,w)=>`表示中の ${n}チームのシングル料金の支払元を「${w}」にします。`, done:n=>`${n}件 保存しました`, saveFail:'保存できませんでした: ', locked:'両者が確認したチームです。直すには確認を外してください。', noDept:'部署が設定されていないため確認できません。', forbid:'権限がありません。',
+    k:{single:'シングル',cart:'電動カート',extra:'B2B精算の加減',manual:'その他'}, pay:{merit:'メリット送金',onsite:'現地払い','':'未定'}, itK:'項目',itQ:'数量',itU:'単価',itA:'金額',itP:'支払元',itW:'不要',itN:'メモ', people:(p,n)=>`${p}名×${n}泊`, cartQ:n=>`${n}台分(入国・帰国日は無料)`, pre2:'メリット前払いの記録', from:{type:'部屋タイプ',remark:'備考',room:'部屋割',"":''}, addM:'＋ 項目を追加', lab:'内容', del:'削除', delC:'この項目を削除しますか?',
+    dRt:'部屋タイプ',dRk:'現地備考',dRoom:'部屋割',dCart:'カート',dPax:'人数',dBase:'地上費の計算', solo:n=>`1名で使う部屋 ${n}`, soloNo:'割当が終わっていません', pX:(b,l)=>`予約 ${b} · 名簿 ${l}`, baseT:(p,n,r,t)=>`${p}名×${n}泊×${r} ＋ 送迎 ${t}`, baseS:(s,t)=>`${s} ＋ 送迎 ${t}`, lkR:'客室割当',lkC:'カート',lkD:'現地手配書', snap:(s,w,a)=>`${s} ${w} · ${a}`, snapO:'確認時',
+    cmpH:'B2B精算との比較', cmp:(a,b,d)=>`B2B精算 ${a} · 統合精算 ${b} · 差 ${d}`, cmpD:'差はシングルなど、B2B精算にまだ入れていない追加費用(メリット送金分)です。', ded:n=>`B2B精算の控除 ${n} は月単位なのでここには含めていません`, lost:l=>`確認したあとキャンセル・月変更になったチーム: ${l}`, none:'該当するチームがありません' },
+  ko:{ step:'통합 정산', home:'← 홈', title:'통합 정산', connHint:'메리트와 사이젠이 함께 보는 정산입니다.', connect:'연결', connected:'✓ 연결됨', connecting:'연결 중…', connOk:'연결됨', connFail:'연결 실패', needLogin:'로그인 필요', needUrlKey:'URL·key 필요', pre:'연결하면 나옵니다.', loading:'불러오는 중…', loadFail:'불러오지 못했습니다', retry:'다시 불러오기',
+    qPh:'행사번호 · 대표자 · 숙소 검색', xl:'엑셀', teams:n=>`${n}팀`, wait:n=>`대기 예약 ${n}건 제외`, sideM:'메리트 쪽', sideS:'사이젠 쪽', sideN:'부서가 정해지지 않아 확인할 수 없습니다(권한 관리에서 부서 지정)', ro:'보기 전용',
+    no241:'저장 준비가 아직 끝나지 않았습니다. 계산은 볼 수 있지만 환율·내는 곳·확인은 저장되지 않습니다.', fxDue:l=>`환율을 넣어야 합니다: ${l}`, fxDueI:(m,d)=>`${m}월 출발(${d} 적용)`,
+    fxH:'적용 환율', fxHint:m=>`${m}월 출발은 두 달 전 1일 · 하나은행 「현찰 살 때」 최초 회차(100엔당 원)`, fxHol:'1일이 은행 휴무일입니다 — 적용할 날짜를 정해 주세요', fxDate:'적용일', fxRate:'100엔 = 원', save:'저장', edit:'수정', confirmB:'확인', fxBy:(s,n)=>`${s} ${n} 입력`, fxOk:(s,n)=>`${s} ${n} 확인`, fxWait:'상대 쪽 확인 대기', fxNone:'아직 없음 — 원화가 나오지 않습니다', fxBad:'환율과 날짜를 넣어 주세요(300~3000)', same:'입력한 쪽이 아닌 상대 쪽이 확인합니다', changedE:'그사이 값이 바뀌었습니다. 다시 확인해 주세요',
+    prH:'싱글 추가 요금(1인 1박 · 엔)', prHint:'비워 두면 그 숙소의 싱글 팀은 「단가 없음」에 모입니다.', prNone:'미정',
+    kT:'팀', kBase:'지상비', kExtra:'추가 비용(메리트 송금분)', kMerit:'메리트 송금 합계', kWon:'원화', kOn:'손님 현지 지불', kOpen:'내는 곳 미정', kDone:'양쪽 확인', kIssue:'확인할 것 있음',
+    f:{all:'전체',issue:'확인할 것',mine:'우리 쪽 미확인',other:'상대 쪽 미확인',changed:'확인 후 바뀜',done:'양쪽 확인'},
+    hDep:'출발',hTeam:'팀',hStay:'숙소',hRt:'룸타입',hBase:'지상비',hEx:'추가',hMerit:'송금 합계',hWon:'원화',hOn:'현지 지불',hIs:'확인할 것',hM:'메리트',hS:'사이젠', pax:n=>`${n}명`, nt:n=>`${n}박`,
+    i:{rate:'숙박 단가 없음',nights:'박수 확인',seg:'복합 상품 박수',pax:'명단이 예약보다 많음',payer:'내는 곳 없음',price:'단가 없음',singleCount:'싱글 수가 방 배정과 다름',singleExtra:'1인 1실인데 룸타입은 싱글 아님',cartNone:'카트 신청이 등록 안 됨',cartCheck:'카트 비고 확인'},
+    ck:'확인', ckOk:'확인함', ckCh:'바뀜', ckNo:'미확인', ckOff:'확인을 풀까요?', bulk:n=>`문제 없는 ${n}팀 한꺼번에 확인`, bulkC:n=>`확인할 것이 없는 ${n}팀을 우리 쪽 확인으로 표시합니다.`, bulkP:n=>`내는 곳이 없는 싱글 ${n}팀을:`, toM:'메리트 송금으로', toO:'현지 지불로', bulkPC:(n,w)=>`지금 보이는 ${n}팀의 싱글 요금을 「${w}」로 정합니다.`, done:n=>`${n}건 저장했습니다`, saveFail:'저장하지 못했습니다: ', locked:'양쪽이 확인한 팀입니다. 고치려면 먼저 확인을 풀어 주세요.', noDept:'부서가 정해지지 않아 확인할 수 없습니다.', forbid:'권한이 없습니다.',
+    k:{single:'싱글',cart:'전기카트',extra:'B2B 정산 가감',manual:'기타'}, pay:{merit:'메리트 송금',onsite:'현지 지불','':'미정'}, itK:'항목',itQ:'수량',itU:'단가',itA:'금액',itP:'내는 곳',itW:'안 받음',itN:'메모', people:(p,n)=>`${p}명×${n}박`, cartQ:n=>`${n}대분(입국·귀국일 무료)`, pre2:'메리트 선납 기록', from:{type:'룸타입',remark:'비고',room:'방 배정',"":''}, addM:'＋ 항목 추가', lab:'내용', del:'삭제', delC:'이 항목을 지울까요?',
+    dRt:'룸타입',dRk:'현지비고',dRoom:'방 배정',dCart:'카트',dPax:'인원',dBase:'지상비 계산', solo:n=>`혼자 쓰는 방 ${n}`, soloNo:'배정이 끝나지 않음', pX:(b,l)=>`예약 ${b} · 명단 ${l}`, baseT:(p,n,r,t)=>`${p}명×${n}박×${r} + 송영 ${t}`, baseS:(s,t)=>`${s} + 송영 ${t}`, lkR:'방배정',lkC:'전기카트',lkD:'현지 수배서', snap:(s,w,a)=>`${s} ${w} · ${a}`, snapO:'확인 때',
+    cmpH:'B2B 정산과 비교', cmp:(a,b,d)=>`B2B 정산 ${a} · 통합 정산 ${b} · 차이 ${d}`, cmpD:'차이는 싱글처럼 B2B 정산에 아직 넣지 않은 추가 비용(메리트 송금분)입니다.', ded:n=>`B2B 정산의 차감 ${n}은 월 단위라 여기에 넣지 않았습니다`, lost:l=>`확인한 뒤 취소되거나 출발월이 바뀐 팀: ${l}`, none:'해당하는 팀이 없습니다' },
+  en:{ step:'Joint settlement', home:'← Home', title:'Joint settlement', connHint:'The settlement Merit and SaiZen check together.', connect:'Connect', connected:'✓ Connected', connecting:'Connecting…', connOk:'Connected', connFail:'Connection failed', needLogin:'Login required', needUrlKey:'URL·key required', pre:'Shown after connecting.', loading:'Loading…', loadFail:'Could not load', retry:'Reload',
+    qPh:'Event no. · lead · lodging', xl:'Excel', teams:n=>`${n} teams`, wait:n=>`${n} waitlisted left out`, sideM:'Merit side', sideS:'SaiZen side', sideN:'No department set, so you cannot confirm (set it in Access control)', ro:'View only',
+    no241:'Saving is not set up yet. You can see the calculation, but rates, payers and confirmations are not saved.', fxDue:l=>`Exchange rate needed: ${l}`, fxDueI:(m,d)=>`month ${m} departures (${d})`,
+    fxH:'Exchange rate', fxHint:m=>`Month ${m} departures use the 1st, two months earlier · Hana Bank cash buying rate, first round (won per 100 yen)`, fxHol:'The 1st is a bank holiday — choose the date to use', fxDate:'Date used', fxRate:'100 yen = won', save:'Save', edit:'Edit', confirmB:'Confirm', fxBy:(s,n)=>`entered by ${s} ${n}`, fxOk:(s,n)=>`confirmed by ${s} ${n}`, fxWait:'waiting for the other side', fxNone:'Not entered — no won amounts', fxBad:'Enter a rate (300–3000) and a date', same:'The other side confirms, not the side that entered it', changedE:'The value changed meanwhile. Please check again',
+    prH:'Single supplement (per person per night, yen)', prHint:'If left blank, single teams there are collected under “No price”.', prNone:'not set',
+    kT:'Teams', kBase:'Ground cost', kExtra:'Extras (paid by Merit)', kMerit:'Merit total', kWon:'In won', kOn:'Paid on site by guests', kOpen:'Payer not set', kDone:'Both confirmed', kIssue:'To check',
+    f:{all:'All',issue:'To check',mine:'Not confirmed by us',other:'Not confirmed by them',changed:'Changed after confirming',done:'Both confirmed'},
+    hDep:'Departs',hTeam:'Team',hStay:'Stay',hRt:'Room',hBase:'Ground',hEx:'Extras',hMerit:'Merit total',hWon:'Won',hOn:'On site',hIs:'To check',hM:'Merit',hS:'SaiZen', pax:n=>`${n} pax`, nt:n=>`${n}n`,
+    i:{rate:'No lodging rate',nights:'Check nights',seg:'Combo nights',pax:'Roster exceeds booking',payer:'Payer not set',price:'No price',singleCount:'Singles differ from rooms',singleExtra:'Alone in room, room type not single',cartNone:'Cart request not registered',cartCheck:'Check cart remark'},
+    ck:'Confirm', ckOk:'Confirmed', ckCh:'Changed', ckNo:'Not yet', ckOff:'Remove the confirmation?', bulk:n=>`Confirm ${n} teams with nothing to check`, bulkC:n=>`Mark ${n} teams with nothing to check as confirmed by our side.`, bulkP:n=>`${n} single team(s) without a payer:`, toM:'Paid by Merit', toO:'Paid on site', bulkPC:(n,w)=>`Set the single supplement of the ${n} teams shown to “${w}”.`, done:n=>`Saved ${n}`, saveFail:'Could not save: ', locked:'Both sides confirmed this team. Remove a confirmation first.', noDept:'No department is set, so you cannot confirm.', forbid:'No permission.',
+    k:{single:'Single',cart:'Electric cart',extra:'B2B adjustment',manual:'Other'}, pay:{merit:'Merit',onsite:'On site','':'Not set'}, itK:'Item',itQ:'Qty',itU:'Price',itA:'Amount',itP:'Payer',itW:'Waive',itN:'Note', people:(p,n)=>`${p} × ${n} nights`, cartQ:n=>`${n} cart-day(s), arrival/departure days free`, pre2:'recorded as prepaid by Merit', from:{type:'room type',remark:'remarks',room:'room assignment',"":''}, addM:'+ Add item', lab:'Description', del:'Delete', delC:'Delete this item?',
+    dRt:'Room type',dRk:'Local remarks',dRoom:'Rooms',dCart:'Carts',dPax:'Guests',dBase:'Ground cost', solo:n=>`${n} alone in a room`, soloNo:'assignment not finished', pX:(b,l)=>`booked ${b} · roster ${l}`, baseT:(p,n,r,t)=>`${p} × ${n} nights × ${r} + transfer ${t}`, baseS:(s,t)=>`${s} + transfer ${t}`, lkR:'Rooms',lkC:'Carts',lkD:'Arrangement sheet', snap:(s,w,a)=>`${s} ${w} · ${a}`, snapO:'when confirmed',
+    cmpH:'Compared with the B2B settlement', cmp:(a,b,d)=>`B2B ${a} · joint ${b} · difference ${d}`, cmpD:'The difference is extras paid by Merit, such as singles, that are not in the B2B settlement yet.', ded:n=>`B2B deductions of ${n} are monthly and not included here`, lost:l=>`Cancelled or moved to another month after confirming: ${l}`, none:'No teams match' }
+};
+function lang(){ return (window.SaizenOps&&SaizenOps.lang)||localStorage.getItem('saizen_lang')||'ja'; }
+function tx(k){ const d=L[lang()]||L.ja; const v=(k in d)?d[k]:L.ja[k]; return v==null?k:v; }
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(msg,cls){const t=document.createElement('div');t.className='toast'+(cls?' '+cls:'');t.textContent=msg;$('#toast').appendChild(t);if(window.__so_toastKeep&&window.__so_toastKeep(t))return;setTimeout(()=>{t.style.opacity='0';t.style.transition='.3s';setTimeout(()=>t.remove(),300);},2600);}
+function setConn(t,cls){const e=$('#conn-state');e.textContent=t;e.className='pill'+(cls?' '+cls:'');}
+function jst(){ return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10); }
+function md(s){ return String(s||'').slice(5,10).replace('-','/'); }
+function yen(n){ return (n<0?'−':'')+'¥'+Math.abs(Math.round(Number(n)||0)).toLocaleString(); }
+function won(n){ return n==null?'—':(n<0?'−':'')+'₩'+Math.abs(n).toLocaleString(); }
+function shiftYM(ym,d){ const [y,m]=ym.split('-').map(Number), n=y*12+m-1+d; return Math.floor(n/12)+'-'+String(n%12+1).padStart(2,'0'); }
+function sideL(s){ return s==='merit'?tx('sideM'):s==='saizen'?tx('sideS'):''; }
+function rtL(v){ return v?(SZCore.roomTypeLabel?SZCore.roomTypeLabel(v,lang()):v):'-'; }
+function accL(a){ return SZCore.accomLabel?SZCore.accomLabel(a,lang()):a; }
+function errMsg(e){ const m=String((e&&e.message)||e); return /settle_locked/.test(m)?tx('locked'):/no_dept/.test(m)?tx('noDept'):/same_side/.test(m)?tx('same'):/^changed$|changed/.test(m)&&/P0001/.test(String(e&&e.code))?tx('changedE'):/forbidden|42501|row-level security/.test(m+String(e&&e.code))?tx('forbid'):m; }
+//  1일 = 은행 휴무일인가(토·일 · 1/1 · 3/1 · 5/1) — 적용일을 사람이 정하도록 알린다
+function bankOff(d){ const w=new Date(d+'T00:00:00Z').getUTCDay(); return w===0||w===6||/-(01-01|03-01|05-01)$/.test(d); }
+function noTable(e){ return ['42P01','PGRST205','PGRST202','42883'].includes(String(e&&e.code||'')); }
+
+function applyStatic(){
+  $('#t-step').textContent=tx('step'); $('#t-home').textContent=tx('home'); $('#t-title').textContent=tx('title'); $('#t-connhint').textContent=tx('connHint'); $('#q').placeholder=tx('qPh'); $('#b-xl').textContent=tx('xl');
+  const p=$('#pre'); if(p) p.textContent=tx('pre'); $('#btn-connect').textContent=supa?tx('connected'):tx('connect'); if(!supa) setConn(tx('needLogin'),''); else setConn(tx('connOk'),'ok');
+}
+window.onSaizenLangChange=function(){ applyStatic(); if(supa&&YM) render(); };
+
+async function connect(){
+  const url=$('#sb-url').value.trim(), key=$('#sb-key').value.trim(), btn=$('#btn-connect'); if(!url||!key){ setConn(tx('needUrlKey'),'err'); return; }
+  localStorage.setItem('saizen_sb_url',url); localStorage.setItem('saizen_sb_key',key); btn.textContent=tx('connecting'); btn.disabled=true;
+  try{
+    supa=window.supabase.createClient(url,key); const {data:s}=await supa.auth.getSession(); if(!s||!s.session){ supa=null; setConn(tx('needLogin'),'err'); btn.textContent=tx('connect'); return; }
+    const {data:a,error}=await supa.rpc('me_access'); if(error) throw error; setConn(tx('connOk'),'ok'); btn.textContent=tx('connected'); btn.classList.add('connected');
+    const lv=SZCore.areaAllowed((a&&a[0])||{},['settle_merit']); if(!lv) return; RO=lv!=='write';
+    const sd=await supa.rpc('settle_side'); if(sd.error){ if(!noTable(sd.error)) throw sd.error; HAS241=false; } else SIDE=sd.data||null;
+    const qy=new URLSearchParams(location.search).get('ym'), now=jst().slice(0,7); YM=/^\d{4}-\d{2}$/.test(qy||'')?qy:(now<'2027-01'?'2027-03':now);
+    await load();
+  }catch(e){ supa=null; setConn(tx('connFail'),'err'); btn.textContent=tx('connect'); toast(tx('connFail')+': '+errMsg(e),'err'); } finally{ btn.disabled=false; }
+}
+async function paged(mk){ const out=[]; for(let p=0;;p+=1000){ const {data,error}=await mk().range(p,p+999); if(error) throw error; out.push(...(data||[])); if(!data||data.length<1000) return out; } }
+async function inSeq(tbl,sel,seqs,ord,f){ let out=[]; for(let i=0;i<seqs.length;i+=200){ const ch=seqs.slice(i,i+200); out=out.concat(await paged(()=>{ let q=supa.from(tbl).select(sel).in('event_seq',ch); if(f) q=f(q); (ord||['id']).forEach(o=>{ q=q.order(o); }); return q; })); } return out; }
+async function opt(p,dflt){ try{ return await p(); }catch(e){ if(noTable(e)) return dflt; throw e; } }
+
+async function load(){
+  const my=++SEQNO, ym=YM; ERR=''; $('#ym').textContent=ym; $('#meta').textContent=tx('loading'); $('#b-xl').disabled=true;
+  try{
+    const all=await paged(()=>supa.from('bookings').select('event_seq,event_no,status,member_type,rep_name,dep_date,arr_date,nights_label,product_name,pax,room_type,remark_local').eq('session_ym',ym).order('event_seq')) /* 대기 제외: 아래에서 빼고 몇 건을 뺐는지 화면에 적는다 */;
+    const bs=all.filter(b=>String(b.status||'').trim()!=='대기'), seqs=bs.map(b=>b.event_seq);
+    const [gs,ps,rm,cb,ex,pp,it,ck,fx,fr,ct,dd]=await Promise.all([
+      inSeq('guests','event_seq,accom',seqs,['event_seq']), inSeq('passengers','id,event_seq',seqs), inSeq('rooms','id,event_seq,member_id,inventory_id,check_in,check_out',seqs),
+      inSeq('cart_bookings','id,event_seq,play_date,cart_code,qty',seqs), opt(()=>inSeq('settle_extras','*',seqs),[]), opt(()=>inSeq('transactions','id,event_seq,qty,unit_price,amount',seqs,['id'],q=>q.eq('category','single_charge').eq('settle_status','prepaid_merit').eq('voided',false)),[]),
+      opt(()=>inSeq('settle_items','*',seqs),null), opt(()=>paged(()=>supa.from('settle_checks').select('*').eq('dep_ym',ym).order('event_seq')),[]), opt(()=>paged(()=>supa.from('settle_fx').select('*').order('dep_ym')),[]),
+      opt(()=>paged(()=>supa.from('fee_rules').select('*').order('code')),[]), paged(()=>supa.from('cart_types').select('*').eq('code','electric').order('code')), opt(()=>paged(()=>supa.from('settle_deductions').select('id,amount').eq('session_ym',ym).order('id')),[]) ]);
+    if(my!==SEQNO) return;
+    HAS241=it!==null; WAITN=all.filter(b=>String(b.status||'').trim()==='대기').length; DEDN=dd.reduce((n,x)=>n+(+x.amount||0),0);
+    FXR={}; fx.forEach(x=>{ FXR[x.dep_ym]=x; }); PRICE={}; Object.keys(PCODE).forEach(a=>{ const r=fr.find(x=>x.code===PCODE[a]&&x.active!==false); if(r) PRICE[a]=+r.amount; });
+    const by=(l)=>{ const o={}; l.forEach(x=>{ (o[x.event_seq]=o[x.event_seq]||[]).push(x); }); return o; };
+    const G={}; gs.forEach(g=>{ G[g.event_seq]=g.accom; }); const PX={}; ps.forEach(p=>{ PX[p.event_seq]=(PX[p.event_seq]||0)+1; }); const RM=by(rm), CB=by(cb.filter(x=>x.cart_code==='electric')), EX=by(ex), PP=by(pp), IT=by(it||[]);
+    CK={}; ck.forEach(x=>{ CK[x.event_seq]=x; }); LOST=ck.filter(x=>!seqs.includes(x.event_seq));
+    const fee=ct[0]?+ct[0].fee_yen:null;
+    ROWS=bs.map(b=>{ const s=b.event_seq, accom=G[s]||SZCore.accomFromProduct(b.product_name)||'', m=String(b.product_name||'').match(/(\d+)박/)||String(b.nights_label||'').match(/(\d+)박/), nights=m?+m[1]:SZCore.nightsBetween(b.dep_date,b.arr_date), listN=PX[s]||0, bookPax=+b.pax||0, pax=Math.max(listN,bookPax);
+      const rs=RM[s]||[], who=new Set(rs.map(r=>r.member_id)); let solo=null;
+      if(pax>0&&who.size>=pax){ const alone=new Set(); rs.forEach(r=>{ if(!rs.some(x=>x.id!==r.id&&x.inventory_id===r.inventory_id&&x.check_in<r.check_out&&r.check_in<x.check_out)) alone.add(r.member_id); }); solo=alone.size; }
+      const its=IT[s]||[], saved={}; its.forEach(x=>{ if(x.kind!=='manual') saved[x.kind]=x; });
+      return { seq:s, no:b.event_no||String(s), rep:b.rep_name||'', t:{ event_seq:s, dep:String(b.dep_date||'').slice(0,10), arr:String(b.arr_date||'').slice(0,10), nights, pax, listN, bookPax, accom, room_type:b.room_type||'', remark:b.remark_local||'', product:b.product_name||'' },
+        c:{ cartFee:fee, cart:(CB[s]||[]).map(x=>({date:String(x.play_date).slice(0,10),qty:+x.qty||0})), solo, prepaid:(PP[s]||[]).reduce((n,x)=>n+Math.round(+x.amount||((+x.qty||0)*(+x.unit_price||0))),0), extras:EX[s]||[], saved, manual:its.filter(x=>x.kind==='manual') } }; }).filter(r=>r.t.accom);
+    recalc(); render();
+  }catch(e){ if(my!==SEQNO) return; ERR=errMsg(e); ROWS=[]; CK={}; LOST=[]; render(); toast(tx('loadFail')+': '+ERR,'err'); }
+}
+function fxNow(){ const f=FXR[YM]; return f?+f.rate:null; }
+function recalc(){ const fx=fxNow(); ROWS.forEach(r=>{ r.r=SZCore.jointSettle(r.t,Object.assign({},r.c,{prices:PRICE,fx})); r.st=SZCore.jointState(CK[r.seq],r.r.sig); });
+  ROWS.sort((a,b)=>a.t.dep<b.t.dep?-1:a.t.dep>b.t.dep?1:a.seq-b.seq); }
+function mySig(r){ const c=CK[r.seq]; return c?(SIDE==='merit'?c.merit_sig:SIDE==='saizen'?c.saizen_sig:''):''; }
+function otherSig(r){ const c=CK[r.seq]; return c?(SIDE==='saizen'?c.merit_sig:c.saizen_sig):''; }
+function inF(r,f){ return f==='all'||(f==='issue'&&r.r.issues.length>0)||(f==='mine'&&mySig(r)!==r.r.sig)||(f==='other'&&otherSig(r)!==r.r.sig)||(f==='changed'&&r.st==='changed')||(f==='done'&&r.st==='done'); }
+function shown(){ const q=$('#q').value.trim().toLowerCase(); return ROWS.filter(r=>inF(r,FILT)&&(!q||[r.no,r.rep,accL(r.t.accom),r.t.room_type].join(' ').toLowerCase().includes(q))); }
+
+function ckHTML(r,side){ const c=CK[r.seq]||{}, sig=c[side+'_sig'], ok=sig&&sig===r.r.sig, t=sig?`${c[side+'_by']||''} · ${window.__so_ts?String(__so_ts(c[side+'_at'],'short')).replace(/:\d\d$/,''):''}`:'';
+  const mine=side===SIDE&&!RO&&HAS241, cls='ck'+(ok?' ok':sig?' ch':''), lab=ok?tx('ckOk'):sig?tx('ckCh'):(mine?tx('ck'):tx('ckNo')); return mine?`<button type="button" class="${cls}" data-ck="${r.seq}" title="${esc(t)}">${esc(lab)}</button>`:`<span class="${cls}" title="${esc(t)}">${esc(lab)}</span>`; }
+function fxHTML(){ const f=FXR[YM], base=SZCore.fxBaseDate(YM), m=+YM.slice(5), can=!RO&&HAS241&&!!SIDE, off=bankOff(base);
+  const form=`<div class="fxr"><label>${esc(tx('fxDate'))} <input class="inp" type="date" id="fx-d" style="width:150px" value="${esc(f?f.base_date:(off?'':base))}"></label><label>${esc(tx('fxRate'))} <input class="inp" id="fx-r" inputmode="decimal" value="${f?esc(f.rate):''}"></label><button class="btn sm" id="fx-s" type="button">${esc(tx('save'))}</button></div>`;
+  let h=`<div class="ph">${esc(tx('fxH'))}</div>`;
+  if(f&&!fxHTML.edit){ h+=`<div class="fxr"><span class="fxv">${esc((+f.rate).toLocaleString(undefined,{minimumFractionDigits:2}))}</span><span>${esc(f.base_date)}</span><span class="hint2">${esc(tx('fxBy')(sideL(f.entered_side),f.entered_by||''))}</span>${f.confirmed_at?`<span class="ck ok">${esc(tx('fxOk')(sideL(f.confirmed_side),f.confirmed_by||''))}</span>`:(can&&SIDE!==f.entered_side?`<button class="btn sm" id="fx-c" type="button">${esc(tx('confirmB'))}</button>`:`<span class="is">${esc(tx('fxWait'))}</span>`)}${can?`<button class="btn sm ghost" id="fx-e" type="button">${esc(tx('edit'))}</button>`:''}</div>`; }
+  else h+=can?form:`<div class="hint2">${esc(tx('fxNone'))}</div>`;
+  return h+`<div class="hint2" style="margin-top:7px">${esc(tx('fxHint')(m))}${off&&!f?` <span class="is r">${esc(base+' · '+tx('fxHol'))}</span>`:''}</div>`; }
+function priceHTML(){ const can=!RO; return `<div class="ph">${esc(tx('prH'))}</div><div class="prices">${Object.keys(PCODE).map(a=>`<label>${esc(accL(a))} <input class="inp" data-pr="${esc(a)}" inputmode="numeric" ${can?'':'disabled'} placeholder="${esc(tx('prNone'))}" value="${PRICE[a]==null?'':esc(PRICE[a])}"></label>`).join('')}</div><div class="hint2" style="margin-top:7px">${esc(tx('prHint'))}</div>`; }
+function itemHTML(r){ const lock=RO||!HAS241||r.st==='done', dis=lock?' disabled':'';
+  const pay=(x,at)=>`<select class="inp" ${at}${dis}>${['','merit','onsite'].map(p=>`<option value="${p}"${(x.payer||'')===p?' selected':''}>${esc(tx('pay')[p])}</option>`).join('')}</select>`;
+  const rows=r.r.items.map(x=>{ if(x.kind==='extra') return `<tr><td>${esc(tx('k').extra)} · ${esc(x.label||'')}</td><td></td><td></td><td class="n">${yen(x.amount)}</td><td>${esc(tx('pay').merit)}</td><td></td><td>${esc(x.note)}</td></tr>`;
+    if(x.kind==='manual') return `<tr><td><b>${esc(x.label)}</b></td><td></td><td></td><td class="n"><input class="inp u" data-mi="${esc(x.id)}" data-f="amount" value="${esc(x.amount)}"${dis}></td><td>${pay(x,`data-mi="${esc(x.id)}" data-f="payer"`)}</td><td>${lock?'':`<button type="button" class="btn sm ghost" data-md="${esc(x.id)}">${esc(tx('del'))}</button>`}</td><td>${esc(x.note)}</td></tr>`;
+    const k=x.kind; return `<tr class="${x.waived?'wv':''}"><td><b>${esc(tx('k')[k])}</b><div class="sm2">${esc(x.prepaid?tx('pre2'):k==='single'?tx('people')(x.people||0,r.t.nights)+(x.found?' · '+tx('from')[x.found]:''):tx('cartQ')(x.qty))}</div></td><td><input class="inp q" data-si="${k}" data-f="qty" value="${esc(x.qty)}"${dis}></td><td><input class="inp u" data-si="${k}" data-f="unit_price" value="${x.unit==null?'':esc(x.unit)}" placeholder="${esc(tx('prNone'))}"${dis}></td><td class="n">${yen(x.amount)}</td><td>${pay(x,`data-si="${k}" data-f="payer"`)}</td><td class="c"><input type="checkbox" data-si="${k}" data-f="waived"${x.waived?' checked':''}${dis}></td><td><input class="inp" style="width:100%;min-width:90px" data-si="${k}" data-f="note" value="${esc(x.note||'')}"${dis}></td></tr>`; }).join('');
+  return `<table class="it"><thead><tr>${['itK','itQ','itU','itA','itP','itW','itN'].map(k=>`<th>${esc(tx(k))}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="7" class="sm2">—</td></tr>`}</tbody></table>${lock?(r.st==='done'?`<div class="hint2" style="margin-top:6px">${esc(tx('locked'))}</div>`:''):`<div class="fxr" style="margin-top:8px"><input class="inp" id="ma-l" style="width:170px" placeholder="${esc(tx('lab'))}"><input class="inp" id="ma-a" style="width:96px" inputmode="numeric" placeholder="¥"><button type="button" class="btn sm ghost" data-ma="1">${esc(tx('addM'))}</button></div>`}`; }
+function detHTML(r){ const t=r.t, R=r.r, c=CK[r.seq]||{}, seg=R.segs?R.segs.map(x=>accL(x.accom)+' '+tx('nt')(x.nights)).join(' · '):'';
+  const snaps=['merit','saizen'].filter(s=>c[s+'_sig']&&c[s+'_sig']!==R.sig&&c[s+'_snap']).map(s=>`<div class="is r">${esc(tx('snap')(sideL(s),tx('snapO'),yen((c[s+'_snap']||{}).merit)+' · '+tx('pax')((c[s+'_snap']||{}).pax)))}</div>`).join('');
+  return `<tr class="open"><td colspan="12"><div class="dt"><div class="g"><div><dl><dt>${esc(tx('dRt'))}</dt><dd>${esc(rtL(t.room_type))}</dd><dt>${esc(tx('dRk'))}</dt><dd>${esc(t.remark||'-')}</dd><dt>${esc(tx('dRoom'))}</dt><dd>${esc(r.c.solo==null?tx('soloNo'):tx('solo')(r.c.solo))}</dd><dt>${esc(tx('dCart'))}</dt><dd>${esc(r.c.cart.filter(x=>x.qty>0).map(x=>md(x.date)+'×'+x.qty).join('  ')||'-')}</dd><dt>${esc(tx('dPax'))}</dt><dd>${esc(tx('pX')(t.bookPax,t.listN))}</dd><dt>${esc(tx('dBase'))}</dt><dd>${esc(seg?tx('baseS')(seg,yen(R.transport)):tx('baseT')(t.pax,t.nights,yen(R.rate),yen(R.transport)))}</dd></dl>${snaps}
+    <div class="lk"><a target="_blank" rel="noopener" href="room.html?seq=${r.seq}">${esc(tx('lkR'))} ↗</a><a target="_blank" rel="noopener" href="cart.html">${esc(tx('lkC'))} ↗</a><a target="_blank" rel="noopener" href="dispatch.html?seqs=${r.seq}&from=${t.dep}&to=${t.arr}">${esc(tx('lkD'))} ↗</a></div></div><div>${itemHTML(r)}</div></div></div></td></tr>`; }
+function dueHTML(){ if(!HAS241) return ''; const lim=new Date(Date.now()+9*3600*1000+10*86400000).toISOString().slice(0,10), now=jst().slice(0,7), l=[]; for(let i=0;i<4;i++){ const y=shiftYM(now,i); if(y<'2027-01') continue; const b=SZCore.fxBaseDate(y); if(!FXR[y]&&b<=lim) l.push(tx('fxDueI')(+y.slice(5),md(b))); } return l.length?`<div class="note r">${esc(tx('fxDue')(l.join(' · ')))}</div>`:''; }
+function render(){
+  $('#ym').textContent=YM; $('#side').textContent=[sideL(SIDE),RO?tx('ro'):''].filter(Boolean).join(' · ');
+  $('#notes').innerHTML=(HAS241?'':`<div class="note">${esc(tx('no241'))}</div>`)+(HAS241&&!SIDE&&!RO?`<div class="note">${esc(tx('sideN'))}</div>`:'')+dueHTML()+(LOST.length?`<div class="note r">${esc(tx('lost')(LOST.map(x=>'#'+(x.event_no||x.event_seq)+' '+(x.rep_name||'')).join(' · ')))}</div>`:'');
+  if(ERR){ $('#meta').textContent=tx('loadFail'); $('#content').innerHTML=`<div class="panel"><div class="none">${esc(tx('loadFail'))}: ${esc(ERR)}<br><button class="btn sm" id="b-re" type="button" style="margin-top:10px">${esc(tx('retry'))}</button></div></div>`; $('#b-re').addEventListener('click',load); return; }
+  const l=shown(), S=(a,f)=>a.reduce((n,r)=>n+f(r.r),0), A=ROWS, fx=fxNow(); $('#meta').textContent=tx('teams')(A.length)+(WAITN?' · '+tx('wait')(WAITN):''); $('#b-xl').disabled=!l.length;
+  const merit=S(A,r=>r.merit), b2b=S(A,r=>r.b2b), clean=l.filter(r=>!r.r.issues.length&&mySig(r)!==r.r.sig), sp=l.filter(r=>r.st!=='done'&&r.r.items.some(x=>x.kind==='single'&&!x.payer&&!x.waived)), act=!RO&&HAS241;
+  $('#content').innerHTML=`<div class="two"><div class="panel">${fxHTML()}</div><div class="panel">${priceHTML()}</div></div>
+    <div class="kp"><div><b>${A.length}</b>${esc(tx('kT'))}</div><div><b>${yen(S(A,r=>r.base))}</b>${esc(tx('kBase'))}</div><div><b>${yen(S(A,r=>r.extra))}</b>${esc(tx('kExtra'))}</div><div><b>${yen(merit)}</b>${esc(tx('kMerit'))}</div><div><b>${fx?won(S(A,r=>r.won)):'—'}</b>${esc(tx('kWon'))}</div><div><b>${yen(S(A,r=>r.onsite))}</b>${esc(tx('kOn'))}</div><div class="${S(A,r=>r.open)?'hot':''}"><b>${yen(S(A,r=>r.open))}</b>${esc(tx('kOpen'))}</div><div><b>${A.filter(r=>r.st==='done').length} / ${A.length}</b>${esc(tx('kDone'))}</div></div>
+    <div class="chips">${FILTS.map(f=>`<button type="button" data-f="${f}" class="${f===FILT?'on':''}${(f==='changed'||f==='issue')&&A.some(r=>inF(r,f))?' w':''}">${esc(tx('f')[f])}<small>${A.filter(r=>inF(r,f)).length}</small></button>`).join('')}</div>
+    <div class="panel">${act&&((SIDE&&clean.length)||sp.length)?`<div class="fxr" style="margin-bottom:10px">${SIDE&&clean.length?`<button class="btn sm" id="b-bulk" type="button">${esc(tx('bulk')(clean.length))}</button>`:''}${sp.length?`<span class="hint2">${esc(tx('bulkP')(sp.length))}</span><button class="btn sm ghost" data-bp="merit" type="button">${esc(tx('toM'))}</button><button class="btn sm ghost" data-bp="onsite" type="button">${esc(tx('toO'))}</button>`:''}</div>`:''}
+    <div class="tw"><table class="j"><thead><tr><th>${esc(tx('hDep'))}</th><th>${esc(tx('hTeam'))}</th><th>${esc(tx('hStay'))}</th><th>${esc(tx('hRt'))}</th><th class="n">${esc(tx('hBase'))}</th><th class="n">${esc(tx('hEx'))}</th><th class="n">${esc(tx('hMerit'))}</th><th class="n">${esc(tx('hWon'))}</th><th class="n">${esc(tx('hOn'))}</th><th>${esc(tx('hIs'))}</th><th class="c">${esc(tx('hM'))}</th><th class="c">${esc(tx('hS'))}</th></tr></thead><tbody>${l.length?l.map(r=>`<tr class="t${OPEN===r.seq?' open':''}" data-t="${r.seq}"><td style="white-space:nowrap">${esc(md(r.t.dep))}</td><td><div class="nm2">${esc(r.rep||'-')}</div><div class="sm2">#${esc(r.no)}</div></td><td>${esc(accL(r.t.accom))}<div class="sm2">${esc(tx('nt')(r.t.nights))} · ${esc(tx('pax')(r.t.pax))}</div></td><td>${esc(rtL(r.t.room_type))}</td><td class="n">${yen(r.r.base)}</td><td class="n">${r.r.extra?yen(r.r.extra):'-'}</td><td class="n"><b>${yen(r.r.merit)}</b></td><td class="n won">${won(r.r.won)}</td><td class="n">${r.r.onsite?yen(r.r.onsite):'-'}</td><td>${r.r.issues.map(k=>`<span class="is${RED[k]?' r':''}">${esc(tx('i')[k]||k)}</span>`).join('')}</td><td class="c">${ckHTML(r,'merit')}</td><td class="c">${ckHTML(r,'saizen')}</td></tr>${OPEN===r.seq?detHTML(r):''}`).join(''):`<tr><td colspan="12"><div class="none">${esc(tx('none'))}</div></td></tr>`}</tbody></table></div></div>
+    <div class="panel"><div class="ph">${esc(tx('cmpH'))}</div><div style="font-size:13.5px;font-weight:700">${esc(tx('cmp')(yen(b2b),yen(merit),yen(merit-b2b)))}</div><div class="hint2">${esc(tx('cmpD'))}${DEDN?' '+esc(tx('ded')(yen(DEDN))):''}</div></div>`;
+}
+function row(s){ return ROWS.find(r=>r.seq===Number(s)); }
+async function act(fn,msg){ if(RO||!supa){ toast(tx('forbid'),'warn'); return false; } try{ await fn(); if(msg) toast(msg,'ok'); return true; }catch(e){ toast(tx('saveFail')+errMsg(e),'err'); return false; } }
+const snapOf=r=>({ merit:r.r.merit, onsite:r.r.onsite, open:r.r.open, won:r.r.won, pax:r.t.pax, nights:r.t.nights });
+async function check(list,on){ await act(async()=>{ let n=0; for(let i=0;i<list.length;i+=300){ const {data,error}=await supa.rpc('settle_check',{p_rows:list.slice(i,i+300).map(r=>on?{seq:r.seq,sig:r.r.sig,snap:snapOf(r)}:{seq:r.seq}),p_on:on}); if(error) throw error; n+=+data||0; } if(on) toast(tx('done')(n),'ok'); }); await reload(); }
+async function reload(){ const y=window.scrollY; await load(); window.scrollTo(0,y); }
+//  싱글·카트에 사람이 정한 값 — 팀마다 한 줄(있으면 고치고 없으면 넣는다). 고친 칸만 남기고 나머지는 계속 자동으로 계산한다.
+async function saveItem(r,kind,patch){ const cur=r.c.saved[kind];
+  const q=cur?supa.from('settle_items').update(patch).eq('id',cur.id).select('id'):supa.from('settle_items').insert(Object.assign({event_seq:r.seq,kind},patch)).select('id');
+  const {data,error}=await q; if(error) throw error; if(!(data||[]).length) throw new Error(tx('forbid')); }
+function num(v,dec){ const s=String(v).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[,，\s¥￥]/g,''); if(s==='') return null; const n=Number(s); return isFinite(n)?(dec?n:Math.round(n)):NaN; }
+async function excel(){ const l=shown(); try{
+    if(!window.ExcelJS) await new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js'; s.onload=ok; s.onerror=()=>no(new Error('ExcelJS')); document.head.appendChild(s); });
+    const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet(YM), f=FXR[YM], fxT=f?`${f.base_date} · 100¥=₩${f.rate}`:'';
+    ws.addRow([tx('hDep'),'#',tx('hTeam'),tx('hStay'),tx('nt')(''),tx('pax')(''),tx('hRt'),tx('hBase'),tx('hEx'),tx('hMerit'),tx('hWon'),tx('hOn'),tx('kOpen'),tx('hIs'),tx('hM'),tx('hS'),tx('dRk')]);
+    const ck=(r,s)=>{ const c=CK[r.seq]||{}; return !c[s+'_sig']?tx('ckNo'):c[s+'_sig']===r.r.sig?`${tx('ckOk')} ${c[s+'_by']||''}`:tx('ckCh'); };
+    l.forEach(r=>ws.addRow([r.t.dep,r.no,r.rep,accL(r.t.accom),r.t.nights,r.t.pax,r.t.room_type,r.r.base,r.r.extra,r.r.merit,r.r.won,r.r.onsite,r.r.open,r.r.issues.map(k=>tx('i')[k]).join(' · '),ck(r,'merit'),ck(r,'saizen'),r.t.remark]));
+    [11,12,12,18,6,6,14,12,11,12,13,11,11,30,14,14,40].forEach((w,i)=>{ ws.getColumn(i+1).width=w; }); __so_xlTable(ws,{cols:17,center:[1,2,5,6,15,16],num:[8,9,10,11,12,13],land:true,filter:true});
+    const S=k=>l.reduce((n,r)=>n+(r.r[k]||0),0), t=ws.addRow(['','',tx('teams')(l.length),fxT,'','','',S('base'),S('extra'),S('merit'),f?S('won'):null,S('onsite'),S('open')]); t.font={bold:true}; [8,9,10,11,12,13].forEach(i=>{ t.getCell(i).numFmt='#,##0'; });
+    const w2=wb.addWorksheet(tx('itK')); w2.addRow([tx('hDep'),'#',tx('hTeam'),tx('itK'),tx('itQ'),tx('itU'),tx('itA'),tx('itP'),tx('itN')]); l.forEach(r=>r.r.items.forEach(x=>w2.addRow([r.t.dep,r.no,r.rep,tx('k')[x.kind]+(x.label?' · '+x.label:''),x.qty,x.unit,x.amount,x.waived?tx('itW'):tx('pay')[x.payer||''],x.note||'']))); [11,12,12,24,8,10,12,14,30].forEach((w,i)=>{ w2.getColumn(i+1).width=w; }); __so_xlTable(w2,{cols:9,center:[1,2,8],num:[5,6,7],land:true,filter:true});
+    const buf=await wb.xlsx.writeBuffer(), a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); a.download='joint_settlement_'+YM+'.xlsx'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){ toast(tx('saveFail')+(e.message||e),'err'); } }
+document.addEventListener('DOMContentLoaded',()=>{
+  applyStatic(); $('#sb-url').value=localStorage.getItem('saizen_sb_url')||''; $('#sb-key').value=localStorage.getItem('saizen_sb_key')||'';
+  $('#btn-connect').addEventListener('click',connect); const mv=d=>{ if(!supa||!YM) return; YM=shiftYM(YM,d); OPEN=null; fxHTML.edit=false; load(); }; $('#ym-p').addEventListener('click',()=>mv(-1)); $('#ym-n').addEventListener('click',()=>mv(1));
+  $('#q').addEventListener('input',()=>{ if(YM&&!ERR) render(); }); $('#b-xl').addEventListener('click',()=>{ if(window.__so_piiNotice) __so_piiNotice(document,excel); else excel(); });
+  $('#content').addEventListener('click',async e=>{ const g=s=>e.target.closest(s); let b;
+    if((b=g('[data-f]'))&&b.tagName==='BUTTON'){ FILT=b.dataset.f; OPEN=null; render(); return; }
+    if(b=g('[data-ck]')){ e.stopPropagation(); const r=row(b.dataset.ck), on=mySig(r)!==r.r.sig; if(!on&&!confirm(tx('ckOff'))) return; await check([r],on); return; }
+    if(g('#b-bulk')){ const l=shown().filter(r=>!r.r.issues.length&&mySig(r)!==r.r.sig); if(confirm(tx('bulkC')(l.length))) await check(l,true); return; }
+    if(b=g('[data-bp]')){ const w=b.dataset.bp, l=shown().filter(r=>r.st!=='done'&&r.r.items.some(x=>x.kind==='single'&&!x.payer&&!x.waived)); if(!confirm(tx('bulkPC')(l.length,tx('pay')[w]))) return;
+      await act(async()=>{ const ins=l.filter(r=>!r.c.saved.single), up=l.filter(r=>r.c.saved.single).map(r=>r.c.saved.single.id); for(let i=0;i<ins.length;i+=200){ const {error}=await supa.from('settle_items').insert(ins.slice(i,i+200).map(r=>({event_seq:r.seq,kind:'single',payer:w}))); if(error) throw error; } if(up.length){ const {error}=await supa.from('settle_items').update({payer:w}).in('id',up); if(error) throw error; } },tx('done')(l.length)); await reload(); return; }
+    if(g('#fx-e')){ fxHTML.edit=true; render(); return; }
+    if(g('#fx-s')){ const rt=num($('#fx-r').value,true), d=$('#fx-d').value; if(!(rt>=300&&rt<=3000)||!d){ toast(tx('fxBad'),'warn'); return; } if(await act(async()=>{ const {error}=await supa.rpc('settle_fx_set',{p_ym:YM,p_rate:rt,p_base:d,p_note:null}); if(error) throw error; },tx('done')(1))){ fxHTML.edit=false; await reload(); } return; }
+    if(g('#fx-c')){ const f=FXR[YM]; await act(async()=>{ const {error}=await supa.rpc('settle_fx_confirm',{p_ym:YM,p_rate:f.rate,p_base:f.base_date}); if(error) throw error; },tx('done')(1)); await reload(); return; }
+    if(b=g('[data-md]')){ if(!confirm(tx('delC'))) return; await act(async()=>{ const {error}=await supa.from('settle_items').delete().eq('id',b.dataset.md); if(error) throw error; }); await reload(); return; }
+    if(g('[data-ma]')){ const la=$('#ma-l').value.trim(), am=num($('#ma-a').value); if(!la||!am){ toast(tx('lab')+' · ¥','warn'); return; } await act(async()=>{ const {error}=await supa.from('settle_items').insert({event_seq:OPEN,kind:'manual',label:la.slice(0,60),amount:am}); if(error) throw error; },tx('done')(1)); await reload(); return; }
+    if(g('.dt')||g('a')||g('input')||g('select')) return; if(b=g('tr[data-t]')){ const s=Number(b.dataset.t); OPEN=OPEN===s?null:s; render(); } });
+  $('#content').addEventListener('change',async e=>{ const t=e.target;
+    if(t.dataset.pr){ const a=t.dataset.pr, v=num(t.value); if(Number.isNaN(v)||v<0){ toast(tx('saveFail')+t.value,'warn'); render(); return; } await act(async()=>{ const {error}=v==null?await supa.from('fee_rules').update({active:false}).eq('code',PCODE[a]):await supa.from('fee_rules').upsert({code:PCODE[a],facility:a,amount:v,unit:'per_night',description:'1인 사용 추가요금(1박당)',active:true},{onConflict:'code'}); if(error) throw error; },tx('done')(1)); await reload(); return; }
+    if(t.dataset.si){ const r=row(OPEN), f=t.dataset.f, v=f==='waived'?t.checked:f==='payer'?(t.value||null):f==='note'?(t.value.trim().slice(0,300)||null):num(t.value,f==='qty'); if((f==='qty'||f==='unit_price')&&Number.isNaN(v)){ toast(tx('saveFail')+t.value,'warn'); render(); return; } await act(()=>saveItem(r,t.dataset.si,{[f]:v})); await reload(); return; }
+    if(t.dataset.mi){ const f=t.dataset.f, v=f==='payer'?(t.value||null):num(t.value); if(f==='amount'&&(v==null||Number.isNaN(v))){ render(); return; } await act(async()=>{ const {error}=await supa.from('settle_items').update({[f]:v}).eq('id',t.dataset.mi); if(error) throw error; }); await reload(); } });
+  if($('#sb-url').value.trim()&&$('#sb-key').value.trim()) connect();
+});
+</script>
+</body>
+</html>

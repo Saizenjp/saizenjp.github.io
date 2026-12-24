@@ -3124,6 +3124,71 @@
     return String(tag == null ? '' : tag).replace(/-(\d+)([A-Za-z]*)$/, function (m, n, s) { return s ? '-' + s : ''; });
   }
 
+  // ════ 통합 정산(메리트 ↔ 사이젠, Min 2026-12-24) — ops/hub/settle_joint.html ════
+  //   지상비(b2bFees 와 같은 식) + 추가 비용(싱글·카트·가산/차감·손으로 넣은 줄)을 한 팀 한 줄로 만들고, 누가 내는지와 확인할 것을 가른다.
+  //   원화 = 출발월 두 달 전 1일 하나은행 「현찰 살 때」 최초 회차(예: 6월 출발 → 4월 1일). 환율은 100엔당 원.
+  function fxBaseDate(dep) {
+    var m = /^(\d{4})-(\d{2})/.exec(String(dep == null ? '' : dep)); if (!m) return '';
+    var n = +m[1] * 12 + (+m[2] - 1) - 2; return Math.floor(n / 12) + '-' + ('0' + (n % 12 + 1)).slice(-2) + '-01';
+  }
+  function yenToWon(yen, rate) { return (rate == null || !(+rate > 0)) ? null : Math.round((+yen || 0) * +rate / 100); }
+  // 비고에서 「누가 내는가」 — 그 항목 낱말이 든 줄(줄바꿈·「 / 」로 나눔)만 본다. 'merit' 메리트가 받아 송금 · 'onsite' 손님이 현지 지불 · '' 표기 없음
+  function payerFromRemark(remark, re) {
+    var out = ''; String(remark == null ? '' : remark).split(/\r?\n|\s\/\s/).forEach(function (l) {
+      if (out || !re.test(l)) return;
+      if (/메리트\s*(?:에서\s*)?(?:지불|결제|청구|입금)|한국\s*(?:에서\s*)?(?:지불|결제|입금)|선납|(?:지불|입금|결제)\s*완료/.test(l)) out = 'merit';
+      else if (/현지\s*(?:에서\s*)?(?:지불|결제|정산)/.test(l)) out = 'onsite';
+    }); return out;
+  }
+  var JS_SINGLE_RE = /싱글|1인실|독실|독방|single/i, JS_CART_RE = /카트|전동|전기/;
+  //  t = {dep,arr,nights,pax(청구 인원),listN,bookPax,accom,room_type,remark(현지비고),product}
+  //  c = {prices:{숙소:1인 1박 싱글 단가}, cartFee, cart:[{date,qty}], solo:혼자 쓰는 방 수(배정이 끝난 팀만, 아니면 null), prepaid:선납 싱글 금액, extras:[settle_extras], saved:{single|cart: 사람이 정한 값}, manual:[손으로 넣은 줄], fx}
+  function jointSettle(t, c) {
+    c = c || {}; var issues = [], items = [], add = function (k) { if (issues.indexOf(k) < 0) issues.push(k); };
+    var f = b2bFees(t.pax, t.nights, t.accom, t.dep, t.room_type, { remark: t.remark, product: t.product }), base = f.lodge + f.transport, sv = c.saved || {};
+    if (!(f.rate > 0) && !f.segs) add('rate'); if (!(t.nights > 0) || t.nights > 60) add('nights');   /* 객실만 잡아 둔 줄(연말까지 등)이 숙박비를 부풀린다 */
+    if (f.check) add('seg'); if (t.listN > 0 && t.bookPax > 0 && t.listN > t.bookPax) add('pax');
+    var ex = c.extras || [], exSingle = ex.some(function (x) { return x.etype === '싱글차지' && x.is_add !== false; });
+    var put = function (it, s) {   // 사람이 정한 값(saved)이 자동 값보다 먼저
+      if (s) { it.saved = true; if (s.waived) { it.waived = true; it.amount = 0; items.push(it); return it; }
+        if (s.qty != null) it.qty = +s.qty; if (s.unit_price != null) { it.unit = +s.unit_price; it.noPrice = false; } if (s.qty != null || s.unit_price != null) it.amount = Math.round((it.qty || 0) * (it.unit || 0)); if (s.payer) it.payer = s.payer; if (s.note) it.note = s.note; }
+      if (it.noPrice) add('price'); if (!it.payer) add('payer'); items.push(it); return it;
+    };
+    // ① 싱글
+    var rt = roomTypeSingles(t.room_type, t.pax, t.dep), rk = JS_SINGLE_RE.test(String(t.remark || '')) ? singlePlan(t.remark, t.pax, []) : null;
+    var mk = /(?:싱글|1인실|독실)\s*(?:룸|객실)?\s*[:：]?\s*(\d{1,2})(?!\s*박)/.exec(String(t.remark || '')), need = 0, found = '';
+    if (rt) { need = rt.kind === 'mixed' && mk ? +mk[1] : rt.n; found = 'type'; } else if (rk && rk.kind !== 'blocked') { need = mk ? +mk[1] : (rk.kind === 'all' ? t.pax : 0); found = 'remark'; }
+    need = Math.min(need, t.pax || 0); var solo = c.solo == null ? null : +c.solo, fixed = !!(sv.single && (sv.single.qty != null || sv.single.waived));   // 사람이 수량을 정했거나 받지 않기로 한 팀만 수 확인에서 뺀다(내는 곳만 정한 것은 수를 확인한 것이 아니다)
+    if (!exSingle || sv.single) {
+      if (found && solo != null && need !== solo && !fixed) add('singleCount');
+      if (!found && solo > 0) { if (!fixed) add('singleExtra'); need = solo; found = 'room'; }
+      if (found || sv.single) {
+        var price = (c.prices || {})[t.accom], it = { kind: 'single', people: need, found: found, qty: need * (t.nights || 0), unit: price == null ? null : +price, noPrice: price == null, payer: payerFromRemark(t.remark, JS_SINGLE_RE) };
+        it.amount = Math.round(it.qty * (it.unit || 0));
+        if (c.prepaid > 0 && !(sv.single && (sv.single.qty != null || sv.single.unit_price != null))) { it.amount = Math.round(c.prepaid); it.payer = 'merit'; it.noPrice = false; it.prepaid = true; it.unit = null; }
+        put(it, sv.single);
+      }
+    }
+    // ② 전기카트 — 신청 표(cart_bookings)의 대수. 입국일·귀국일은 무료
+    var cd = (c.cart || []).filter(function (x) { return +x.qty > 0; }), kind = cartRemarkKind(t.remark);
+    if (!cd.length && !sv.cart) { if (kind === 'sure') add('cartNone'); }
+    if (kind === 'maybe' && !cd.length && !sv.cart) add('cartCheck');
+    if (cd.length || sv.cart) { var q = cd.reduce(function (n, x) { return n + (cartFreeDay({ dep: t.dep, arr: t.arr }, x.date) ? 0 : +x.qty); }, 0);
+      put({ kind: 'cart', qty: q, unit: c.cartFee == null ? null : +c.cartFee, noPrice: c.cartFee == null, amount: Math.round(q * (+c.cartFee || 0)), payer: payerFromRemark(t.remark, JS_CART_RE) || 'onsite' }, sv.cart); }
+    // ③ B2B 정산에 적은 가산/차감(그대로) ④ 손으로 넣은 줄
+    var exSum = 0; ex.forEach(function (x) { var a = (x.is_add === false ? -1 : 1) * (+x.amount || 0); exSum += a; items.push({ kind: 'extra', id: x.id, label: x.etype, note: x.note || '', qty: 1, unit: a, amount: a, payer: 'merit' }); });
+    (c.manual || []).forEach(function (x) { items.push({ kind: 'manual', id: x.id, label: x.label || '', note: x.note || '', qty: 1, unit: +x.amount || 0, amount: +x.amount || 0, payer: x.payer || '' }); if (!x.payer) add('payer'); });
+    var sum = function (p) { return items.reduce(function (n, x) { return n + (!x.waived && (x.payer || '') === p ? x.amount : 0); }, 0); };
+    var r = { rate: f.rate, segs: f.segs, full: f.full, lodge: f.lodge, transport: f.transport, base: base, items: items, issues: issues, extra: sum('merit'), merit: base + sum('merit'), onsite: sum('onsite'), open: sum(''), b2b: base + exSum };
+    r.won = yenToWon(r.merit, c.fx);
+    r.sig = [t.pax, t.nights, f.lodge, f.transport, items.map(function (x) { return x.kind + (x.label || '') + ':' + (x.waived ? 'x' : x.amount + (x.payer || '?')); }).join(','), r.merit, r.onsite, r.open, c.fx || ''].join('|');
+    return r;
+  }
+  // 확인 상태 — 양쪽 도장(sig)이 지금 계산과 같으면 done. 하나라도 옛 계산이면 changed(확인한 뒤 바뀜)
+  function jointState(ck, sig) {
+    var m = ck && ck.merit_sig, z = ck && ck.saizen_sig; if (!m && !z) return 'none'; if ((m && m !== sig) || (z && z !== sig)) return 'changed'; return m && z ? 'done' : m ? 'merit' : 'saizen';
+  }
+
   // ── 비고의 팀 표기로 짝 예약 찾기 — teamPartners(예약들, 대표 생년을 주는 함수, {loose}) → (예약) => {hits:[예약], doubt:[이름]} ──
   //   비고에는 이름만 있으므로 동명이인·다른 방문을 걸러야 한다(2027년에 같은 이름의 대표가 여럿이다).
   //   · 자기 이름은 찾지 않는다. · 일정이 겹치는 예약이 먼저. 겹치지 않고 이틀 안으로 붙기만 했으면 그쪽 비고에도 이 팀이 적혀 있을 때만(loose=true 면 안 적혀 있어도).
@@ -3724,6 +3789,11 @@
     personTagN: personTagN,
     orderGroup: orderGroup,
     teamMarks: teamMarks,
+    fxBaseDate: fxBaseDate,
+    yenToWon: yenToWon,
+    payerFromRemark: payerFromRemark,
+    jointSettle: jointSettle,
+    jointState: jointState,
     teamPartners: teamPartners,
     groupTidy: groupTidy,
     nearCancels: nearCancels,
