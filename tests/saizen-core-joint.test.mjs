@@ -13,20 +13,20 @@ test('지상비만 있는 팀 — B2B 정산과 같은 식', () => {
   const r = J({}), f = C.b2bFees(4, 7, '야마나미리조트', '2027-06-02', '트윈', {});
   assert.deepEqual([r.lodge, r.transport, r.merit, r.onsite, r.open, r.items.length, r.issues], [f.lodge, f.transport, f.total, 0, 0, 0, []]);
 });
-test('싱글 — 룸타입에서 인원, 단가 없음·내는 곳 없음을 알린다', () => {
-  const r = J({ room_type: '싱글' }); assert.deepEqual([r.items[0].people, r.items[0].qty, r.items[0].amount, r.items[0].payer, r.issues], [4, 28, 28000, '', ['payer']]); assert.equal(r.open, 28000);
-  assert.deepEqual(J({ room_type: '싱글' }, { prices: {} }).issues, ['price', 'payer']);
+test('싱글 — 룸타입에서 인원, 단가 없음을 알린다', () => {
+  const r = J({ room_type: '싱글' }); assert.deepEqual([r.items[0].people, r.items[0].qty, r.items[0].amount, r.items[0].payer, r.issues], [4, 28, 28000, 'merit', []]); assert.equal(r.open, 0); assert.equal(r.extra, 28000); assert.equal(r.items[0].assumed, true);   // 지불 표기가 없으면 메리트 송금
+  assert.deepEqual(J({ room_type: '싱글' }, { prices: {} }).issues, ['price']);
   assert.equal(J({ room_type: '싱글,트윈' }).items[0].people, 2); assert.equal(J({ room_type: '싱글,트윈', pax: 3 }).items[0].people, 1); assert.equal(J({ room_type: '싱글,트윈', pax: 6, remark: '싱글룸 4개' }).items[0].people, 4);
 });
 test('내는 곳은 그 항목이 적힌 줄에서만 읽는다', () => {
   assert.equal(J({ room_type: '싱글', remark: '전원 싱글룸(메리트지불)' }).items[0].payer, 'merit');
   assert.equal(J({ room_type: '싱글', remark: '전원 싱글룸 현지 지불' }).items[0].payer, 'onsite');
-  assert.equal(J({ room_type: '싱글', remark: '전기카트 신청 (현지지불)' }).items[0].payer, '');
+  assert.equal(J({ room_type: '싱글', remark: '전기카트 신청 (현지지불)' }).items[0].payer, 'merit');   // 카트의 「현지지불」을 싱글에 쓰지 않는다
   assert.equal(J({ room_type: '싱글', remark: '전원 싱글룸(메리트지불)' }).merit, J({}).merit + 28000);
 });
 test('실제 방 배정과 다르면 알린다', () => {
   assert.ok(J({ room_type: '싱글,트윈' }, { solo: 1 }).issues.includes('singleCount')); assert.ok(!J({ room_type: '싱글,트윈' }, { solo: 2 }).issues.includes('singleCount'));
-  const r = J({ pax: 3 }, { solo: 1 }); assert.deepEqual([r.items[0].people, r.items[0].found, r.issues], [1, 'room', ['singleExtra', 'payer']]);
+  const r = J({ pax: 3 }, { solo: 1 }); assert.deepEqual([r.items[0].people, r.items[0].found, r.issues], [1, 'room', ['singleExtra', 'payer']]); assert.equal(r.extra, 0);   // 방 배정에서만 드러난 것은 정할 때까지 합계에 넣지 않는다
   assert.equal(J({ pax: 1, nights: 3, arr: '2027-06-05' }, { solo: 1 }).items.length, 1);
 });
 test('카트 — 신청 대수대로, 입국·귀국일 무료, 기본은 현지 지불', () => {
@@ -74,3 +74,5 @@ test('기준일이 은행 휴무일이면 직전 영업일 환율', () => {
   const w = { '2027-01': '2026-10-30', '2027-02': '2026-12-01', '2027-03': '2026-12-31', '2027-05': '2027-02-26', '2027-06': '2027-04-01', '2027-07': '2027-04-30', '2027-10': '2027-07-30' };
   Object.keys(w).forEach(k => assert.equal(C.fxApplyDate(k), w[k], k)); assert.equal(C.fxApplyDate(''), '');
 });
+
+test('60박을 넘는 줄은 정산에서 뺀다', () => { assert.deepEqual([299, 61, 60, 28, 0, null].map(C.settleSkip), [true, true, false, false, false, false]); });

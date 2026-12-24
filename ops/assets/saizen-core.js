@@ -3150,10 +3150,12 @@
   var JS_SINGLE_RE = /싱글|1인실|독실|독방|single/i, JS_CART_RE = /카트|전동|전기/;
   //  t = {dep,arr,nights,pax(청구 인원),listN,bookPax,accom,room_type,remark(현지비고),product}
   //  c = {prices:{숙소:1인 1박 싱글 단가}, cartFee, cart:[{date,qty}], solo:혼자 쓰는 방 수(배정이 끝난 팀만, 아니면 null), prepaid:선납 싱글 금액, extras:[settle_extras], saved:{single|cart: 사람이 정한 값}, manual:[손으로 넣은 줄], fx}
+  // 정산에서 빼는 줄 — 60박을 넘으면 손님이 아니라 객실만 잡아 둔 것이다(2027-03 의 299박 1건, Min 2026-12-24 「정산에서 빼」). B2B 정산·통합 정산이 같이 쓴다. 뺀 줄은 화면에 행사번호로 적는다.
+  function settleSkip(nights) { return +nights > 60; }
   function jointSettle(t, c) {
     c = c || {}; var issues = [], items = [], add = function (k) { if (issues.indexOf(k) < 0) issues.push(k); };
     var f = b2bFees(t.pax, t.nights, t.accom, t.dep, t.room_type, { remark: t.remark, product: t.product }), base = f.lodge + f.transport, sv = c.saved || {};
-    if (!(f.rate > 0) && !f.segs) add('rate'); if (!(t.nights > 0) || t.nights > 60) add('nights');   /* 객실만 잡아 둔 줄(연말까지 등)이 숙박비를 부풀린다 */
+    if (!(f.rate > 0) && !f.segs) add('rate'); if (!(t.nights > 0) || settleSkip(t.nights)) add('nights');
     if (f.check) add('seg'); if (t.listN > 0 && t.bookPax > 0 && t.listN > t.bookPax) add('pax');
     var ex = c.extras || [], exSingle = ex.some(function (x) { return x.etype === '싱글차지' && x.is_add !== false; });
     var put = function (it, s) {   // 사람이 정한 값(saved)이 자동 값보다 먼저
@@ -3171,6 +3173,7 @@
       if (!found && solo > 0) { if (!fixed) add('singleExtra'); need = solo; found = 'room'; }
       if (found || sv.single) {
         var price = (c.prices || {})[t.accom], it = { kind: 'single', people: need, found: found, qty: need * (t.nights || 0), unit: price == null ? null : +price, noPrice: price == null, payer: payerFromRemark(t.remark, JS_SINGLE_RE) };
+        if (!it.payer && found !== 'room') { it.payer = 'merit'; it.assumed = true; }   // 지불 표기가 없는 싱글 = 메리트 송금(Min 2026-12-24). 방 배정에서만 드러난 1인 1실은 받을지부터 정해야 하므로 비워 둔다
         it.amount = Math.round(it.qty * (it.unit || 0));
         if (c.prepaid > 0 && !(sv.single && (sv.single.qty != null || sv.single.unit_price != null))) { it.amount = Math.round(c.prepaid); it.payer = 'merit'; it.noPrice = false; it.prepaid = true; it.unit = null; }
         put(it, sv.single);
@@ -3796,6 +3799,7 @@
     personTagN: personTagN,
     orderGroup: orderGroup,
     teamMarks: teamMarks,
+    settleSkip: settleSkip,
     fxBaseDate: fxBaseDate,
     fxApplyDate: fxApplyDate,
     yenToWon: yenToWon,

@@ -111,7 +111,7 @@
   /* 휴대폰 — 한 줄에 다섯 칸은 못 들어간다: 두 칸씩 접고 ✕ 는 끝에 */
   @media screen and (max-width:640px){ .ded-grid,.ex-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:7px 0;border-top:1px solid var(--border)} .ded-grid .hd,.ex-grid .hd{display:none} .ded-grid:has(>.hd),.ex-grid:has(>.hd){display:none} .ex-grid .ex-team{grid-column:1/-1} .ded-grid .ded-x,.ex-grid .ded-x{justify-self:start;padding:6px 16px} }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=57.0">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=57.1">
 </head>
 <body data-so-area="settle_merit">
 <div class="topbar so-bar">
@@ -141,12 +141,13 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=133"></script>
-<script src="../assets/saizen-ops.js?v=57.0"></script>
+<script src="../assets/saizen-core.js?v=134"></script>
+<script src="../assets/saizen-ops.js?v=57.1"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null, YM=null, ROWS=[], ACCOMSEL=new Set(), DEDS=[], EXTRAS={}, EXLIST=[];
 let PREPAID=[];   // 방배정에서 「메리트 선납」으로 기록된 싱글차지(팀별 합) — 가산/차감에 두 번 입력하지 않게 후보로 보여 준다
+let SKIP=[];   // 정산에서 뺀 줄(객실만 잡아 둔 예약 — SZCore.settleSkip)
 let WAITN=0, WAITPAX=0;   // 청구에서 제외한 대기 예약(팀·인원)
 let LOADERR=false;         // 이 달 자료를 못 읽었다 — 표·차감을 비우고 표 자리에 「로드 실패 + 다시 불러오기」
 const ACCOM_ORDER=['간지호텔','시즈노야도 료칸','쿠주힐즈','야마나미리조트'];
@@ -173,6 +174,7 @@ const L={
     rate:'単価', perPaxNight:'/人/泊', cntLabel:'件数', lodgeFee:'宿泊費', transFee:'送迎費', subtotal:'合計',
     noData:'表示するデータなし', loading:'読み込み中…', noMonthData:'当月のデータなし', loadFail:'読み込み失敗', reloadBtn:'再読み込み',
     cntN:n=>n+'件', cntPaxN:(c,p)=>c+'件 / '+p+'名', detailNoData:'データなし',
+    skipExcl:l=>`⚠ 精算対象外(部屋の確保のみ): ${l}`, skipN:n=>`${n}泊`,
     waitExcl:(n,p)=>`⚠ 待機予約 ${n}件(${p}名)は請求から除外`,
     grossB2B:'総売上(B2B)', dedTotal:'控除合計', net:'精算額(Net)', dedHidden:'施設を選択中は控除・精算額を表示しません', lodgeTrans:'宿泊 / 送迎', cntPax:'件数 / 人数',
     cntPaxV:(c,p)=>c+'件 / '+p+'名',
@@ -201,6 +203,7 @@ const L={
     rate:'단가', perPaxNight:'/인/박', cntLabel:'건수', lodgeFee:'숙박비', transFee:'송영비', subtotal:'합계',
     noData:'표시할 데이터 없음', loading:'불러오는 중…', noMonthData:'해당 월 데이터 없음', loadFail:'로드 실패', reloadBtn:'다시 불러오기',
     cntN:n=>n+'건', cntPaxN:(c,p)=>c+'건 / '+p+'명', detailNoData:'데이터 없음',
+    skipExcl:l=>`⚠ 정산 제외(객실만 잡아 둔 예약): ${l}`, skipN:n=>`${n}박`,
     waitExcl:(n,p)=>`⚠ 대기 예약 ${n}팀(${p}명)은 청구에서 제외`,
     grossB2B:'총 매출(B2B)', dedTotal:'차감 합계', net:'정산액(Net)', dedHidden:'숙소를 고른 동안에는 차감·정산액을 표시하지 않습니다', lodgeTrans:'숙박 / 송영', cntPax:'건수 / 인원',
     cntPaxV:(c,p)=>c+'건 / '+p+'명',
@@ -228,6 +231,7 @@ const L={
     rate:'Unit price', perPaxNight:'/pax/night', cntLabel:'Count', lodgeFee:'Lodging', transFee:'Transfer', subtotal:'Total',
     noData:'No data to show', loading:'Loading…', noMonthData:'No data for this month', loadFail:'Load failed', reloadBtn:'Reload',
     cntN:n=>n+' items', cntPaxN:(c,p)=>c+' items / '+p+' ppl', detailNoData:'No data',
+    skipExcl:l=>`⚠ Left out (room block only): ${l}`, skipN:n=>`${n} nights`,
     waitExcl:(n,p)=>`⚠ ${n} waitlisted (${p} ppl) excluded from billing`,
     grossB2B:'Gross (B2B)', dedTotal:'Deduction total', net:'Net', dedHidden:'Deductions and Net are not shown while a lodging is selected', lodgeTrans:'Lodging / Transfer', cntPax:'Items / Pax',
     cntPaxV:(c,p)=>c+' items / '+p+' ppl',
@@ -418,7 +422,7 @@ async function load(){
     WAITN=(bsAll||[]).length-bs.length;
     WAITPAX=(bsAll||[]).filter(b=>String(b.status||'').trim()==='대기').reduce((n,b)=>n+(Number(b.pax)||0),0);
     const seqs=bs.map(b=>b.event_seq);
-    if(!seqs.length){ LOADERR=false; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; $('#stat').textContent=tx('noMonthData'); ACCOMSEL.clear(); renderAccomChips(); renderAll(); return; }
+    if(!seqs.length){ SKIP=[]; LOADERR=false; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; $('#stat').textContent=tx('noMonthData'); ACCOMSEL.clear(); renderAccomChips(); renderAll(); return; }
     // guests(accom), passengers(실제 인원·英文名), settle_remarks(비고)
     const GMAP={}, PCNT={}, ENG={}, REM={};
     for(let i=0;i<seqs.length;i+=200){
@@ -490,13 +494,14 @@ async function load(){
         repName:b.rep_name||'', engName:ENG[b.event_seq]||'', dep, arr, nights, pax, paxWarn, accom, roomType:pp.roomType||'-',
         rate, rateWarn, full, segs, chk, stay, transport, extra, total:stay+transport+extra, remark:REM[b.event_seq]||'' };
     }).filter(r=>r.accom);
+    SKIP=ROWS.filter(r=>SZCore.settleSkip&&SZCore.settleSkip(r.nights)); if(SKIP.length) ROWS=ROWS.filter(r=>!SKIP.includes(r)).map((r,i)=>({...r,no:i+1}));
     ACCOMSEL.clear();
     $('#stat').textContent=tx('cntN')(ROWS.length)
-      + (WAITN? ' · '+tx('waitExcl')(WAITN,WAITPAX) : '');
+      + (WAITN? ' · '+tx('waitExcl')(WAITN,WAITPAX) : '') + (SKIP.length? ' · '+tx('skipExcl')(SKIP.map(r=>'#'+r.eventNo+' '+tx('skipN')(r.nights)).join(', ')) : '');
     renderAccomChips(); renderAll();
   }catch(e){ if(stale())return;
     //  못 읽은 달의 화면에 앞 달 표·차감을 남기지 않는다(달 이름만 바뀌고 표는 앞 달이면 잘못 읽는다)
-    LOADERR=true; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; WAITN=0; WAITPAX=0; ACCOMSEL.clear(); renderAccomChips(); renderAll();
+    LOADERR=true; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; WAITN=0; WAITPAX=0; SKIP=[]; ACCOMSEL.clear(); renderAccomChips(); renderAll();
     $('#stat').textContent=tx('loadFail'); toast(tx('loadFail')+': '+((e&&e.message)||e),'err'); }
 }
 
