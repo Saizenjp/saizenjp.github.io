@@ -73,7 +73,7 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.2">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=56.3">
 </head>
 <body data-so-area="watch">
 <div class="topbar so-bar">
@@ -115,14 +115,14 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=127"></script>
-<script src="../assets/saizen-ops.js?v=56.2"></script>
+<script src="../assets/saizen-ops.js?v=56.3"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 特異予約 監視(마스터 전용). 임포트된 전체 예약을 신원(이름+생년) 기준
 //    으로 스캔해 편법·이상 패턴을 잡는다. 서버 변경 없음(읽기 전용 클라이언트 집계).
 //  · 여러 연도가 한 테이블에 쌓이므로, 같은 신원이 작년에도 그랬는지 자동으로 드러남.
 //  · 감지: ①장기 체류(7+7 병합 의심) ②연속 예약·다른 명단(체이닝 편법 의심)
-//          ③연속 예약·동일 명단(명단 등록 오류) ④빈번 묶음 신원.
+//          ③연속 예약·동일 명단(명단 등록 오류) ④빈번 묶음 신원 ⑤며칠 띄운 예약 ⑥기간이 겹친 예약.
 // ════════════════════════════════════════════════════════════════════════
 const $=s=>document.querySelector(s);
 let supa=null, myRole=null, RESULT=null;
@@ -135,7 +135,10 @@ const FREQ_GROUP=3;    // 이 횟수 이상 묶음 예약에 등장 = 빈번 묶
 const DUP_JAC=0.6;     // 연속 예약 두 명단의 자카드 유사도 ≥ 이 값 = 동일 명단(등록 오류).
 const CAP=40;          // 카드별 표시 상한.
 
-const CATS=['long_stay','chaining','dup_roster','freq_group'];
+const CATS=['long_stay','chaining','dup_roster','near_gap','overlap','freq_group'];
+const NEAR_MAX=7;      // 띄운 예약은 이 날수까지 계산해 두고, 화면에서 1~2·1~4·1~7일을 고른다
+let GAP=2;             // 며칠 띄운 것까지 볼지(기본 2일 — Min 2026-12-24 「하루 이틀 텀만 두고 예약된 것도」)
+function shown(c){ return c.kind!=='near'||c.gap<=GAP; }
 
 const L={
   ja:{
@@ -160,6 +163,12 @@ const L={
     d_chaining:'退室日=入室日で連結された2予約の名簿が異なり、後ろが会員名義。非会員が会員特典を受ける「後半を知人会員で予約して連結」パターン。',
     n_dup_roster:'連続予約・同一名簿(名簿登録ミス)',
     d_dup_roster:'連続する2予約に同じ名簿が入っている。14泊を7+7で登録したのに両方へ同一メンバーを入れた登録ミス。',
+    n_near_gap:'数日あけた連続予約(同じ人)', gapOpt:n=>`1〜${n}日あけた予約`,
+    d_near_gap:'同じ人(氏名+生年)が、前の予約の退室から数日だけあけて次の予約に入っているもの。1〜2日だけあけて連泊に見えないようにした予約の確認用。',
+    lblNear:d=>`${d.gap}日あけ · 前 #${d.aNo}(${d.aRep}様 ${d.aDates}) → 後 #${d.bNo}(${d.bRep}様 ${d.bDates})`,
+    n_overlap:'期間が重なる予約(同じ人が2件)',
+    d_overlap:'同じ人(氏名+生年)が、日程の重なる2つの予約に入っているもの。二重登録か、代表者が自分の名前で複数チームを予約した可能性があります。',
+    lblOver:d=>`${d.same?'同じ日程':d.days+'泊 重複'} · #${d.aNo}(${d.aRep}様 ${d.aDates}) ↔ #${d.bNo}(${d.bRep}様 ${d.bDates})`,
     n_freq_group:`頻繁な結合予約(${FREQ_GROUP}回以上)`,
     d_freq_group:'複数のチームを結合(묶기)する予約に繰り返し登場する本人。結合を多用する常連の把握用。',
     lblChain:d=>`前 #${d.aNo}(${d.aRep}様 ${d.aDates}) → 後 #${d.bNo}(${d.bRep}様 ${d.bDates})`,
@@ -189,6 +198,12 @@ const L={
     d_chaining:'퇴실일=입실일로 이어진 두 예약의 명단이 다르고, 뒷건이 회원 명의. 비회원이 회원 혜택을 타는 「뒷부분을 지인 회원으로 예약해 연결」 패턴.',
     n_dup_roster:'연속 예약·동일 명단(명단 등록 오류)',
     d_dup_roster:'연속된 두 예약에 같은 명단이 들어감. 14박을 7+7로 등록하면서 양쪽에 같은 인원을 넣은 등록 오류.',
+    n_near_gap:'며칠 띄운 연속 예약(같은 사람)', gapOpt:n=>`1~${n}일 띄운 예약`,
+    d_near_gap:'같은 사람(이름+생년)이 앞 예약에서 퇴실한 뒤 며칠만 띄우고 다음 예약에 들어 있는 경우. 하루 이틀만 비워 연박으로 보이지 않게 한 예약 확인용.',
+    lblNear:d=>`${d.gap}일 띄움 · 앞 #${d.aNo}(${d.aRep}님 ${d.aDates}) → 뒤 #${d.bNo}(${d.bRep}님 ${d.bDates})`,
+    n_overlap:'기간이 겹친 예약(같은 사람이 두 건)',
+    d_overlap:'같은 사람(이름+생년)이 일정이 겹치는 두 예약에 들어 있는 경우. 중복 등록이거나, 대표자가 자기 이름으로 여러 팀을 예약했을 수 있습니다.',
+    lblOver:d=>`${d.same?'같은 일정':d.days+'박 겹침'} · #${d.aNo}(${d.aRep}님 ${d.aDates}) ↔ #${d.bNo}(${d.bRep}님 ${d.bDates})`,
     n_freq_group:`빈번한 묶음 예약(${FREQ_GROUP}회 이상)`,
     d_freq_group:'여러 팀을 묶는(연결) 예약에 반복 등장하는 본인. 묶기를 자주 쓰는 상습 파악용.',
     lblChain:d=>`앞 #${d.aNo}(${d.aRep}님 ${d.aDates}) → 뒤 #${d.bNo}(${d.bRep}님 ${d.bDates})`,
@@ -218,6 +233,12 @@ const L={
     d_chaining:'Two bookings joined checkout=checkin with different rosters, the later under a member. The "book the tail under a member acquaintance and connect" pattern letting a non-member get member perks.',
     n_dup_roster:'Consecutive · same roster (registration error)',
     d_dup_roster:'The same roster in two consecutive bookings. A registration error putting identical members on both halves of a 7+7 split.',
+    n_near_gap:'Bookings a few days apart (same person)', gapOpt:n=>`1–${n} days apart`,
+    d_near_gap:'The same person (name + birth date) is on another booking that starts only a few days after the previous checkout. For spotting stays split by a day or two so they do not look consecutive.',
+    lblNear:d=>`${d.gap} day(s) apart · before #${d.aNo}(${d.aRep} ${d.aDates}) → after #${d.bNo}(${d.bRep} ${d.bDates})`,
+    n_overlap:'Overlapping bookings (same person on two)',
+    d_overlap:'The same person (name + birth date) is on two bookings whose dates overlap. This may be a duplicate, or a lead who booked several teams under their own name.',
+    lblOver:d=>`${d.same?'same dates':d.days+' night(s) overlap'} · #${d.aNo}(${d.aRep} ${d.aDates}) ↔ #${d.bNo}(${d.bRep} ${d.bDates})`,
     n_freq_group:`Frequent grouping (≥${FREQ_GROUP} times)`,
     d_freq_group:'A person recurring across many grouped (linked) bookings. For spotting heavy repeat users of grouping.',
     lblChain:d=>`before #${d.aNo}(${d.aRep} ${d.aDates}) → after #${d.bNo}(${d.bRep} ${d.bDates})`,
@@ -332,13 +353,13 @@ function yearStat(bookings,pax){
 }
 //  같은 사람(이름+생년)이 지난 해에도 걸렸는지 — 카드 종류와 상관없이 건수만 센다
 function markPrev(res){
-  const byKey={}; CATS.forEach(k=>(res[k]||[]).forEach(c=>{ (c.keys||[]).forEach(x=>{ (byKey[x]=byKey[x]||new Set()).add(c); }); }));
+  const byKey={}; CATS.forEach(k=>(res[k]||[]).filter(shown).forEach(c=>{ (c.keys||[]).forEach(x=>{ (byKey[x]=byKey[x]||new Set()).add(c); }); }));
   CATS.forEach(k=>(res[k]||[]).forEach(c=>{ const hit=new Set(), ys=new Set();
-    (c.keys||[]).forEach(x=>byKey[x].forEach(o=>{ if(o.year<c.year){ hit.add(o); ys.add(o.year); } }));
+    (c.keys||[]).forEach(x=>(byKey[x]||[]).forEach(o=>{ if(o.year<c.year){ hit.add(o); ys.add(o.year); } }));
     c.prev=hit.size; c.prevY=[...ys].sort(); }));
 }
 function renderYears(){
-  const ys=Object.keys(YSTAT).sort().reverse(), cnt=y=>CATS.reduce((n,k)=>n+(RESULT[k]||[]).filter(c=>y==='all'||c.year===y).length,0);
+  const ys=Object.keys(YSTAT).sort().reverse(), cnt=y=>CATS.reduce((n,k)=>n+(RESULT[k]||[]).filter(c=>shown(c)&&(y==='all'||c.year===y)).length,0);
   $('#yrs').innerHTML=ys.concat(ys.length>1?['all']:[]).map(y=>`<button type="button" data-y="${esc(y)}" class="${y===YEAR?'on':''}">${esc(y==='all'?tx('yAll'):tx('yName')(y))}${y!=='all'&&YPAST[y]?` <small>${esc(tx('yPast'))}</small>`:''} <small>${cnt(y)}</small></button>`).join('');
   const st=(YEAR==='all'?ys:[YEAR]).reduce((a,y)=>{ const e=YSTAT[y]||{}; a.teams+=e.teams||0; a.named+=e.named||0; a.block+=e.block||0; return a; },{teams:0,named:0,block:0});
   $('#yinfo').textContent=tx('yInfo')(Object.assign({y:YEAR==='all'?tx('yAll'):tx('yName')(YEAR)},st));
@@ -358,7 +379,7 @@ function analyze(bookings,pax,ovr){
   const repKey=b=>{ const rn=String(b.rep_name||'').trim(), rp=(roster[b.event_seq]||[]).find(p=>String(p.name_kr||'').trim()===rn&&String(p.birth_yymmdd||'').trim()); return rp?pkey(rp):null; };
   const keep=a=>[...new Set(a.filter(k=>k&&/\|.+/.test(k)&&!/^\|/.test(k)))];
 
-  const cats={ long_stay:[], chaining:[], dup_roster:[], freq_group:[] };
+  const cats={ long_stay:[], chaining:[], dup_roster:[], near_gap:[], overlap:[], freq_group:[] };
 
   // ① 장기 체류(병합 의심)
   bookings.forEach(b=>{
@@ -405,6 +426,23 @@ function analyze(bookings,pax,ovr){
     });
   });
 
+  // ⑤ 며칠 띄운 예약 · ⑥ 기간이 겹친 예약 — 같은 사람(이름+생년)이 든 두 예약만 본다.
+  //   퇴실일=입실일은 위 ②③ 이 본다. 띄운 예약은 이름만 같은 사람까지 넣으면 동명이인이 걸리므로 생년이 있는 사람만 센다.
+  const bkOf={}; bookings.forEach(b=>{ if(!ymd(b.dep_date)||!ymd(b.arr_date)) return; keysOf(b.event_seq).forEach(k=>{ if(/^[^|]+\|.+/.test(k)) (bkOf[k]=bkOf[k]||[]).push(b); }); });
+  const pairs={};
+  Object.keys(bkOf).forEach(k=>{ const l=bkOf[k]; if(l.length<2) return; l.sort((a,b)=>ymd(a.dep_date).localeCompare(ymd(b.dep_date))||a.event_seq-b.event_seq);
+    for(let i=0;i<l.length;i++) for(let j=i+1;j<l.length;j++){ const A=l[i],B=l[j]; if(A.event_seq===B.event_seq) continue;
+      const gap=Math.round((parseD(B.dep_date)-parseD(A.arr_date))/86400000); if(gap===0) continue; if(gap>NEAR_MAX) break;
+      const id=A.event_seq+'-'+B.event_seq; (pairs[id]=pairs[id]||{A,B,gap,keys:[]}).keys.push(k); } });
+  Object.keys(pairs).forEach(id=>{ const {A,B,gap,keys}=pairs[id], nm=keys.map(k=>k.split('|')[0]);
+    const mem=keys.some(k=>[A,B].some(b=>(roster[b.event_seq]||[]).some(p=>pkey(p)===k&&pmember(p))));
+    const c={ names:nm.concat([A.rep_name,B.rep_name].map(x=>String(x||''))), member:mem, head:nm.slice(0,4).join(', ')+(nm.length>4?` +${nm.length-4}`:''), seqs:[A.event_no||A.event_seq,B.event_no||B.event_seq], year:yearOf(B), keys:keep(keys), gap,
+      detail:{ aNo:A.event_no||A.event_seq, bNo:B.event_no||B.event_seq, aRep:String(A.rep_name||'-'), bRep:String(B.rep_name||'-'), aDates:`${mmdd(A.dep_date)}~${mmdd(A.arr_date)}`, bDates:`${mmdd(B.dep_date)}~${mmdd(B.arr_date)}`, gap,
+        days:gap<0?Math.min(-gap, nightsBetween(B.dep_date,B.arr_date)):0, same:ymd(A.dep_date)===ymd(B.dep_date)&&ymd(A.arr_date)===ymd(B.arr_date) } };
+    if(gap>0){ c.kind='near'; cats.near_gap.push(c); } else { c.kind='over'; cats.overlap.push(c); } });
+  cats.near_gap.sort((a,b)=>a.gap-b.gap||b.keys.length-a.keys.length);
+  cats.overlap.sort((a,b)=>b.detail.days-a.detail.days);
+
   // ④ 빈번 묶음 신원 — 신원별 등장 묶음(team_group) 개수
   //  해마다 따로 센다 — 「3회 이상」이 여러 해를 합친 숫자가 되면, 오래 다닌 손님이 해가 갈수록 저절로 걸린다
   const byPerson={};   // 연도|pkey -> {name, member, groups:Set}
@@ -431,6 +469,8 @@ function caseLabel(c){
   if(c.kind==='long') return tx('lblLong')(d);
   if(c.kind==='chain') return tx('lblChain')(d);
   if(c.kind==='dup') return tx('lblDup')(d);
+  if(c.kind==='near') return tx('lblNear')(d);
+  if(c.kind==='over') return tx('lblOver')(d);
   if(c.kind==='freq') return tx('lblFreq')(d);
   return '';
 }
@@ -440,10 +480,10 @@ function render(){
   if(!RESULT) return;
   const q=String($('#search').value||'').trim().toLowerCase();
   const box=$('#result');
-  const sev={ long_stay:'warn', chaining:'error', dup_roster:'warn', freq_group:'warn' };
+  const sev={ long_stay:'warn', chaining:'error', dup_roster:'warn', near_gap:'warn', overlap:'error', freq_group:'warn' };
   let total=0; renderYears();
   const cards=CATS.map(k=>{
-    const all=(RESULT[k]||[]).filter(c=>(YEAR==='all'||c.year===YEAR)&&matchQ(c,q));
+    const all=(RESULT[k]||[]).filter(c=>shown(c)&&(YEAR==='all'||c.year===YEAR)&&matchQ(c,q));
     const n=all.length; total+=n;
     const s=sev[k];
     const cls=n===0?'ok':(s==='error'?'err':'warn');
@@ -461,7 +501,7 @@ function render(){
       body=`<div class="ds">${tx('d_'+k)}</div><div class="cases">${rows}${more}</div>`;
     }
     return `<div class="card ${cls}">
-      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span></div>
+      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span>${k==='near_gap'?`<select class="inp" id="gap-sel" style="padding:4px 8px;font-size:12.5px">${[2,4,7].map(v=>`<option value="${v}"${v===GAP?' selected':''}>${esc(tx('gapOpt')(v))}</option>`).join('')}</select>`:''}</div>
       ${body}
     </div>`;
   }).join('');
@@ -476,6 +516,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('#btn-connect').addEventListener('click',connect);
   $('#btn-run').addEventListener('click',runScan);
   $('#yrs').addEventListener('click',e=>{ const b=e.target.closest('[data-y]'); if(!b||!RESULT) return; YEAR=b.dataset.y; render(); });
+  $('#result').addEventListener('change',e=>{ if(e.target.id!=='gap-sel'||!RESULT) return; GAP=Number(e.target.value)||2; markPrev(RESULT); render(); });
   $('#search').addEventListener('input',()=>{ if(RESULT) render(); });
   if(($('#sb-url').value||'').trim() && ($('#sb-key').value||'').trim()){ connect(); }
 });
