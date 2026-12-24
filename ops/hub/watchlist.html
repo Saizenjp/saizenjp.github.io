@@ -71,13 +71,14 @@
   .yrs.mks{margin:9px 0 0} .yrs.mks button{font-size:12px;padding:5px 11px} .gchk{font-size:12px;font-weight:600;color:var(--text2);display:inline-flex;align-items:center;gap:5px;cursor:pointer} .btn.more{align-self:flex-start;color:#fff;font-size:12px;margin-top:2px}
   .cs .yb{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;background:var(--surface3);color:var(--text2);border:1px solid var(--border)}
   .cs .pb{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;background:var(--surface);color:var(--err);border:1px solid var(--err)}
+  .cs .btn.fok{margin-top:5px;padding:4px 12px} .cs .btn.fok.on{background:var(--surface);color:var(--accent)}
   .more{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:6px}
   #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center}
   .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.16)}
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=57.2">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=57.3">
 </head>
 <body data-so-area="watch">
 <div class="topbar so-bar">
@@ -118,8 +119,8 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=134"></script>
-<script src="../assets/saizen-ops.js?v=57.2"></script>
+<script src="../assets/saizen-core.js?v=135"></script>
+<script src="../assets/saizen-ops.js?v=57.3"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 特異予約 監視(마스터 전용). 임포트된 전체 예약을 신원(이름+생년) 기준
@@ -127,6 +128,7 @@
 //  · 여러 연도가 한 테이블에 쌓이므로, 같은 신원이 작년에도 그랬는지 자동으로 드러남.
 //  · 감지: ①장기 체류(7+7 병합 의심) ②연속 예약·다른 명단(체이닝 편법 의심)
 //          ③연속 예약·동일 명단(명단 등록 오류) ④빈번 묶음 신원 ⑤며칠 띄운 예약 ⑥기간이 겹친 예약
+//          ⓪싱글·카트 확인(룸타입·방 배정·현지비고·카트가 서로 맞는가) — 서버에 쓰는 것은 이 카드의 확인 도장(watch_ok)뿐이다.
 //          ⑦함께 다니는 사람들이 따로 잡은 예약(동행 기록·같은 회원권·비고의 팀 표기) ⑧묶인 팀인데 일정이 떨어진 것.
 // ════════════════════════════════════════════════════════════════════════
 const $=s=>document.querySelector(s);
@@ -140,14 +142,15 @@ const FREQ_GROUP=3;    // 이 횟수 이상 묶음 예약에 등장 = 빈번 묶
 const DUP_JAC=0.6;     // 연속 예약 두 명단의 자카드 유사도 ≥ 이 값 = 동일 명단(등록 오류).
 const CAP=40;          // 카드별 표시 상한.
 
-const CATS=['mates','far_group','long_stay','chaining','dup_roster','near_gap','overlap','freq_group'];
+const CATS=['field','mates','far_group','long_stay','chaining','dup_roster','near_gap','overlap','freq_group'];
 const NEAR_MAX=7;      // 띄운 예약은 이 날수까지 계산해 두고, 화면에서 1~2·1~4·1~7일을 고른다
 let GAP=2;             // 며칠 띄운 것까지 볼지(기본 2일 — Min 2026-12-24 「하루 이틀 텀만 두고 예약된 것도」)
 let MKIND='', MGRP=false;                 // 동행 카드: 볼 유형('' = 전체) · 이미 한 팀으로 묶인 것도 볼지
 const MK=['shift','near','join','same','over'];   // 하루 이틀 어긋남 → 띄움 → 이어짐 → 같은 일정 → 그 밖의 겹침(확인이 급한 순서)
 const OPEN=new Set();                     // [더 보기]를 누른 카드
+let FKIND='', FOK=false, OKS=null, RO=true;   // 싱글·카트 카드: 볼 종류 · 확인함도 볼지 · 확인 도장(null = 저장할 곳이 아직 없음) · 보기 전용
 let CODE_OK=true;                         // 회원 마스터를 읽었는가(그룹코드 권한이 없으면 0행)
-function shown(c){ return c.kind==='near'?c.gap<=GAP:c.kind==='mate'?(MGRP||!c.grouped):true; }
+function shown(c){ return c.kind==='near'?c.gap<=GAP:c.kind==='mate'?(MGRP||!c.grouped):c.kind==='field'?(FOK||!c.ok):true; }
 
 const L={
   ja:{
@@ -155,7 +158,7 @@ const L={
     connHint:'ログイン後、権限のある担当者のみ利用できます(マスター級)。',
     searchPh:'名前検索', yAll:'全期間', yPast:'過去の記録', yName:y=>`${y}年`, yPrev:(ys,n)=>`${ys}にも ${n}件`,
     yInfo:d=>`出発日が${d.y}の予約 ${d.teams}チームを見ています。名簿の氏名がすべてそろっているのは ${d.named}チームです。${d.named<d.teams?'残りは氏名が一部だけなので、名簿がそろうと件数が増えることがあります。':''}${d.block?` 旅行会社のブロック ${d.block}件はお客様の予約ではないため除いています。`:''}`,
-    intro:'エムクリック由来の全予約(step1で取込済)を<b>本人(氏名+生年)基準</b>でスキャンし、抜け道・異常パターンを検出します。<b>待機予約</b>は判定に含めません。<b>出発年ごと</b>に分けて表示し、同じ人が前の年にも該当していれば「2026年にも N件」と表示します。<b>読み取り専用</b>(データ変更なし)。',
+    intro:'エムクリック由来の全予約(step1で取込済)を<b>本人(氏名+生年)基準</b>でスキャンし、抜け道・異常パターンを検出します。<b>待機予約</b>は判定に含めません。<b>出発年ごと</b>に分けて表示し、同じ人が前の年にも該当していれば「2026年にも N件」と表示します。予約の内容は変更しません。',
     connect:'接続', connecting:'接続中…', connectedBtn:'✓ 接続済', connFailBtn:'接続 · 再試行',
     notConn:'未接続', connOk:'接続済', connFail:'接続失敗', needUrlKey:'URL·key必要', needLogin:'ログイン必要',
     needConnLogin:'ログインが必要です。', needConnLoginSub:'マスターアカウントでログイン後、再接続してください。',
@@ -166,6 +169,10 @@ const L={
     okNone:'なし ✓', casesUnit:'件', peopleUnit:'名',
     connFailHint:' (ログイン確認)',
     nightsU:n=>`${n}泊`, memBadge:'会員', genBadge:'一般',
+    n_field:'シングル・カートの確認', d_field:'これから来るチーム(2027年以降)のうち、<b>部屋タイプ・部屋割・現地備考・電動カート</b>が互いに合わないものです。直して[再スキャン]を押すと消えます。このままで正しいチームは[確認済みにする]で外せます。内容が変わるとまた出ます。',
+    fRt:'部屋タイプ', fSolo:n=>`1名で使う部屋 ${n}`, fNoRoom:'部屋割が終わっていません', fCart:n=>`カート申請 ${n}日`, fRk:'現地備考', fGoRoom:'客室割当', fGoCart:'カート', fGoDisp:'現地手配書', fOk:'確認済みにする', fUnok:'確認を外す', fOkShow:'確認済みも表示', fOkBy:n=>`${n} 確認済み`, fSaved:'確認済みにしました', fFail:'保存できませんでした: ', fNoPerm:'権限がありません',
+    fk:{singleCount:'シングル数が部屋割と違う',singleExtra:'1名1室(部屋タイプはシングルでない)',singleMix:'シングルの人数が未記載',cartNone:'カート申請が未登録',cartCheck:'カートの備考を確認',pax:'名簿が予約より多い',seg:'複合商品の泊数'},
+    fw:{singleCount:f=>`シングル ${f.single}名のはずですが、1名で使う部屋は ${f.solo}です。部屋割か部屋タイプを直してください`,singleExtra:f=>`${f.solo}名が1名で部屋を使っています。部屋割を直すか、追加料金を受け取るか決めてください`,singleMix:()=>'エムクリックの現地備考に「싱글 2」のように人数を書いてください',cartNone:()=>'現地備考に電動カートがあります。カートの画面を開くと自動で登録されます',cartCheck:()=>'備考の内容があいまいです。申請するかどうか確認してください',pax:(f,t)=>`予約 ${t.bookPax}名 · 名簿 ${t.listN}名です。エムクリックの予約人数を確認してください`,seg:()=>'エムクリックの現地備考に「야마나미 10박, 시즈노야도 3박」のように宿泊別の泊数を書いてください'},
     goDisp:'現地手配書でまとめて見る', n_mates:'一緒に回る方々の別々の予約', mAll:'すべて', mShift:'1〜2日ずれ', mNear:'1〜2日あけ', mJoin:'連泊でつながる', mSame:'同じ日程', mOver:'その他の重なり', mGrpShow:'チーム指定済みも表示', moreBtn:n=>`あと ${n}件を表示`,
     d_mates:'以前一緒に来た方、同じ会員権の方、または備考にチームと書かれた方が、<b>別々の予約</b>で同じ時期に来るもの。ホテルは水〜水、一棟貸しは木〜木が多いため、日程を合わせようとして<b>1〜2日ずれた</b>予約が一番上に出ます。一緒に動くチームなら<b>現地手配書</b>でまとめてください。',
     rRide:'以前同じ予約', rCode:'同じ会員権', rField:'現場でチーム指定', rTeam:'以前同じチーム', rNote:'備考にチーム表記', rGrouped:'チーム指定済み',
@@ -196,7 +203,7 @@ const L={
     connHint:'로그인 후, 권한이 지정된 담당자만 이용할 수 있습니다(마스터급).',
     searchPh:'이름 검색', yAll:'전체', yPast:'지난 기록', yName:y=>`${y}년`, yPrev:(ys,n)=>`${ys}에도 ${n}건`,
     yInfo:d=>`출발일 기준 ${d.y} 예약 ${d.teams}팀을 봅니다. 명단 이름이 다 들어온 팀은 ${d.named}팀입니다.${d.named<d.teams?' 나머지 팀은 이름이 일부뿐이라, 명단이 채워지면 건수가 늘 수 있습니다.':''}${d.block?` 여행사 블럭 ${d.block}건은 손님 예약이 아니라 뺐습니다.`:''}`,
-    intro:'엠클릭에서 들어온 전체 예약(step1 임포트분)을 <b>본인(이름+생년) 기준</b>으로 스캔해 편법·이상 패턴을 잡습니다. <b>대기 예약</b>은 판정에 넣지 않습니다. <b>출발 연도별</b>로 나눠 보며, 같은 사람이 지난해에도 걸렸으면 「2026년에도 N건」으로 표시합니다. <b>읽기 전용</b>(데이터 변경 없음).',
+    intro:'엠클릭에서 들어온 전체 예약(step1 임포트분)을 <b>본인(이름+생년) 기준</b>으로 스캔해 편법·이상 패턴을 잡습니다. <b>대기 예약</b>은 판정에 넣지 않습니다. <b>출발 연도별</b>로 나눠 보며, 같은 사람이 지난해에도 걸렸으면 「2026년에도 N건」으로 표시합니다. 예약 내용은 바꾸지 않습니다.',
     connect:'연결', connecting:'연결 중…', connectedBtn:'✓ 연결됨', connFailBtn:'연결 · 재시도',
     notConn:'미연결', connOk:'연결됨', connFail:'연결 실패', needUrlKey:'URL·key 필요', needLogin:'로그인 필요',
     needConnLogin:'로그인이 필요합니다.', needConnLoginSub:'마스터 계정으로 로그인 후 다시 연결하세요.',
@@ -207,6 +214,10 @@ const L={
     okNone:'없음 ✓', casesUnit:'건', peopleUnit:'명',
     connFailHint:' (로그인 확인)',
     nightsU:n=>`${n}박`, memBadge:'회원', genBadge:'일반',
+    n_field:'싱글·카트 확인', d_field:'앞으로 올 팀(2027년부터) 가운데 <b>룸타입·방 배정·현지비고·전기카트</b>가 서로 맞지 않는 팀입니다. 고친 뒤 [재스캔]을 누르면 사라집니다. 지금 내용이 맞는 팀은 [확인함]으로 넘기고, 나중에 내용이 바뀌면 다시 나옵니다.',
+    fRt:'룸타입', fSolo:n=>`혼자 쓰는 방 ${n}`, fNoRoom:'방 배정이 끝나지 않음', fCart:n=>`카트 신청 ${n}일`, fRk:'현지비고', fGoRoom:'방배정', fGoCart:'전기카트', fGoDisp:'현지 수배서', fOk:'확인함', fUnok:'확인 풀기', fOkShow:'확인한 것도 보기', fOkBy:n=>`${n} 확인`, fSaved:'확인한 것으로 넘겼습니다', fFail:'저장하지 못했습니다: ', fNoPerm:'권한이 없습니다',
+    fk:{singleCount:'싱글 수가 방 배정과 다름',singleExtra:'1인 1실인데 룸타입은 싱글 아님',singleMix:'싱글이 몇 명인지 안 적힘',cartNone:'카트 신청이 등록 안 됨',cartCheck:'카트 비고 확인',pax:'명단이 예약보다 많음',seg:'복합 상품 박수'},
+    fw:{singleCount:f=>`싱글이 ${f.single}명이어야 하는데 혼자 쓰는 방은 ${f.solo}입니다. 방 배정이나 룸타입을 고쳐 주세요`,singleExtra:f=>`${f.solo}명이 방을 혼자 씁니다. 방 배정을 고치거나 추가 요금을 받을지 정해 주세요`,singleMix:()=>'엠클릭 현지비고에 「싱글 2」처럼 인원을 적어 주세요',cartNone:()=>'현지비고에 전기카트가 있습니다. 전기카트 화면을 열면 자동으로 등록됩니다',cartCheck:()=>'비고 내용이 분명하지 않습니다. 신청하는 것인지 확인해 주세요',pax:(f,t)=>`예약 ${t.bookPax}명 · 명단 ${t.listN}명입니다. 엠클릭 예약 인원을 확인해 주세요`,seg:()=>'엠클릭 현지비고에 「야마나미 10박, 시즈노야도 3박」처럼 숙소별 박수를 적어 주세요'},
     goDisp:'현지 수배서에서 함께 보기', n_mates:'함께 다니는 분들이 따로 잡은 예약', mAll:'전체', mShift:'하루 이틀 어긋남', mNear:'1~2일 띄움', mJoin:'연박으로 이어짐', mSame:'같은 일정', mOver:'그 밖의 겹침', mGrpShow:'팀 지정된 것도 보기', moreBtn:n=>`${n}건 더 보기`,
     d_mates:'전에 함께 왔던 분들, 같은 회원권인 분들, 비고에 팀이라고 적힌 분들이 <b>따로 잡은 예약</b>으로 비슷한 때에 오는 경우. 호텔은 수~수, 독채는 목~목이 많아 일정을 맞추려다 <b>하루 이틀 어긋난</b> 예약이 맨 위에 나옵니다. 함께 다니는 팀이면 <b>현지 수배서</b>에서 묶어 주세요.',
     rRide:'전에 같은 예약', rCode:'같은 회원권', rField:'현장에서 팀 지정', rTeam:'전에 같은 팀', rNote:'비고에 팀 표기', rGrouped:'팀 지정됨',
@@ -237,7 +248,7 @@ const L={
     connHint:'After login, only staff with the assigned permission (master-level).',
     searchPh:'Search name', yAll:'All years', yPast:'past', yName:y=>`${y}`, yPrev:(ys,n)=>`also ${ys}: ${n}`,
     yInfo:d=>`Showing ${d.teams} teams departing in ${d.y}. ${d.named} of them have a complete roster.${d.named<d.teams?' The rest have only some names, so the count may rise as rosters are filled in.':''}${d.block?` ${d.block} travel-agency block(s) are left out because they are not guest bookings.`:''}`,
-    intro:'Scans all imported bookings (via step1) <b>by person (name + birth)</b> to catch loophole / anomaly patterns. <b>Waitlist bookings</b> are left out. Results are split <b>by departure year</b>, and a person who was also flagged in an earlier year is marked, e.g. “also 2026: N”. <b>Read-only</b> (no data changes).',
+    intro:'Scans all imported bookings (via step1) <b>by person (name + birth)</b> to catch loophole / anomaly patterns. <b>Waitlist bookings</b> are left out. Results are split <b>by departure year</b>, and a person who was also flagged in an earlier year is marked, e.g. “also 2026: N”. Bookings are never changed.',
     connect:'Connect', connecting:'Connecting…', connectedBtn:'✓ Connected', connFailBtn:'Connect · retry',
     notConn:'Not connected', connOk:'Connected', connFail:'Connection failed', needUrlKey:'URL·key required', needLogin:'Login required',
     needConnLogin:'Login required.', needConnLoginSub:'Log in with a master account, then reconnect.',
@@ -248,6 +259,10 @@ const L={
     okNone:'None ✓', casesUnit:'cases', peopleUnit:'people',
     connFailHint:' (check login)',
     nightsU:n=>`${n}n`, memBadge:'Member', genBadge:'General',
+    n_field:'Singles and carts to check', d_field:'Upcoming teams (from 2027) whose <b>room type, room assignment, local remarks and electric carts</b> do not agree. Fix them and press [Re-scan] and they disappear. If a team is right as it is, press [Mark as checked]. It comes back if something changes.',
+    fRt:'Room type', fSolo:n=>`${n} alone in a room`, fNoRoom:'room assignment not finished', fCart:n=>`carts on ${n} day(s)`, fRk:'Local remarks', fGoRoom:'Rooms', fGoCart:'Carts', fGoDisp:'Arrangement sheet', fOk:'Mark as checked', fUnok:'Undo check', fOkShow:'Show checked', fOkBy:n=>`checked by ${n}`, fSaved:'Marked as checked', fFail:'Could not save: ', fNoPerm:'No permission',
+    fk:{singleCount:'Singles differ from rooms',singleExtra:'Alone in room, room type not single',singleMix:'Number of singles not stated',cartNone:'Cart request not registered',cartCheck:'Check cart remark',pax:'Roster exceeds booking',seg:'Combo nights'},
+    fw:{singleCount:f=>`${f.single} single(s) expected but ${f.solo} alone in a room. Fix the rooms or the room type`,singleExtra:f=>`${f.solo} guest(s) have a room alone. Fix the rooms or decide whether to charge`,singleMix:()=>'Write the number in the M-Click local remarks, e.g. “싱글 2”',cartNone:()=>'The local remarks mention an electric cart. Opening the cart page registers it automatically',cartCheck:()=>'The remark is unclear. Check whether a cart is requested',pax:(f,t)=>`booked ${t.bookPax}, roster ${t.listN}. Check the booked number in M-Click`,seg:()=>'Write the nights per lodging in the M-Click local remarks, e.g. “야마나미 10박, 시즈노야도 3박”'},
     goDisp:'Open together in the arrangement sheet', n_mates:'Companions on separate bookings', mAll:'All', mShift:'Off by 1–2 days', mNear:'1–2 days apart', mJoin:'Back to back', mSame:'Same dates', mOver:'Other overlap', mGrpShow:'Show teams already grouped', moreBtn:n=>`Show ${n} more`,
     d_mates:'People who came together before, share a membership, or are noted as a team in the remarks, coming at about the same time on <b>separate bookings</b>. Hotels mostly run Wed–Wed and private lodges Thu–Thu, so bookings that are <b>off by a day or two</b> are listed first. If they travel together, group them in the <b>local arrangement sheet</b>.',
     rRide:'Same booking before', rCode:'Same membership', rField:'Grouped on site', rTeam:'Same team before', rNote:'Team noted in remarks', rGrouped:'Grouped',
@@ -320,7 +335,7 @@ async function connect(){
     setConn(tx('connOk'),'ok'); btn.textContent=tx('connectedBtn'); btn.classList.add('connected'); btn.disabled=false;
     // 화면 가림은 guardPage(data-so-area="watch")가 한다. 다만 권한이 없는 계정으로 열렸을 때는
     //  가림막 뒤에서 조회를 돌리지 않는다(예약·명단을 통째로 읽고 결과까지 그릴 이유가 없다).
-    const _ok=(window.SZCore&&SZCore.areaAllowed)?SZCore.areaAllowed((acc&&acc[0])||{role:myRole},['watch']):(myRole==='admin'?'write':null);
+    const _ok=(window.SZCore&&SZCore.areaAllowed)?SZCore.areaAllowed((acc&&acc[0])||{role:myRole},['watch']):(myRole==='admin'?'write':null); RO=_ok!=='write';
     if(!_ok){ $('#btn-run').disabled=true; return; }
     $('#btn-run').disabled=false;
     await runScan();
@@ -347,13 +362,14 @@ async function runScan(){
   if(!supa) return;
   const btn=$('#btn-run'); btn.disabled=true; btn.textContent=tx('running');
   try{
-    const bookings=await loadAll(()=>supa.from('bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,product_name,pax,session_ym,remark_local,remark,remark_etc,team_label').neq('status','대기'));   // 대기 예약은 판정에 넣지 않는다(Min 2026-11-20). 명단·묶음은 예약의 event_seq 로만 찾으므로 여기서 빼면 함께 빠진다
+    const bookings=await loadAll(()=>supa.from('bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,product_name,pax,room_type,session_ym,remark_local,remark,remark_etc,team_label').neq('status','대기'));   // 대기 예약은 판정에 넣지 않는다(Min 2026-11-20). 명단·묶음은 예약의 event_seq 로만 찾으므로 여기서 빼면 함께 빠진다
     const pax=await loadAll(()=>supa.from('passengers').select('event_seq,name_kr,birth_yymmdd,member_grade,member_class,member_div'));
     const ovr=await loadAll(()=>supa.from('print_overrides').select('event_seq,team_group'));
     let codes=[]; try{ codes=await loadAll(()=>supa.from('member_codes').select('member_key,code'),'member_key'); }catch(_){ /* 권한이 없으면 같은 회원권만 빼고 본다 */ }
     CODE_OK=codes.length>0;
     yearStat(bookings,pax);
     RESULT=analyze(bookings.filter(b=>!isBlock(b)),pax,ovr,codes);
+    RESULT.field=await fieldScan(bookings,pax);
     markPrev(RESULT);
     const now=new Date();
     const stamp=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
@@ -362,6 +378,27 @@ async function runScan(){
   }catch(e){ toast(tx('connFail')+': '+e.message,'err'); }
   finally{ btn.disabled=false; btn.textContent=tx('runBtn'); }
 }
+
+// ── 싱글·카트 확인(Min 2026-12-24 「담당자가 직접 확인할 수 있게」) ──
+//  앞으로 올 팀(귀국일이 지나지 않은 2027년 이후 예약) 가운데 룸타입·방 배정·현지비고·전기카트가 서로 맞지 않는 팀. 통합 정산과 같은 계산(SZCore.fieldCheck)이고 금액은 보이지 않는다.
+async function fieldScan(bookings,pax){
+  const today=new Date(Date.now()+9*3600*1000).toISOString().slice(0,10), T=bookings.filter(b=>ymd(b.dep_date)>='2027-01-01'&&ymd(b.arr_date)>=today&&!isBlock(b)&&!SZCore.settleSkip(nightsBetween(b.dep_date,b.arr_date)));
+  if(!T.length) return []; const from=T.map(b=>ymd(b.dep_date)).sort()[0];
+  const [gs,rm,cb]=await Promise.all([ loadAll(()=>supa.from('guests').select('event_seq,accom')), loadAll(()=>supa.from('rooms').select('id,event_seq,member_id,inventory_id,check_in,check_out').gte('check_out',from),'id'), loadAll(()=>supa.from('cart_bookings').select('id,event_seq,play_date,cart_code,qty').gte('play_date',from),'id') ]);
+  try{ OKS={}; (await loadAll(()=>supa.from('watch_ok').select('*'))).forEach(o=>{ OKS[o.event_seq]=o; }); }catch(e){ if(!['42P01','PGRST205'].includes(String(e&&e.code))) throw e; OKS=null; }
+  const by=l=>{ const o={}; l.forEach(x=>{ (o[x.event_seq]=o[x.event_seq]||[]).push(x); }); return o; }, RM=by(rm), CB=by(cb.filter(x=>x.cart_code==='electric')), P=by(pax), AC={}; gs.forEach(g=>{ AC[g.event_seq]=g.accom; });
+  return T.map(b=>{ const s=b.event_seq, l=P[s]||[], n=Math.max(l.length,+b.pax||0), cart=(CB[s]||[]).map(x=>({date:ymd(x.play_date),qty:+x.qty||0})), t={ event_seq:s, dep:ymd(b.dep_date), arr:ymd(b.arr_date), nights:nightsBetween(b.dep_date,b.arr_date), pax:n, listN:l.length, bookPax:+b.pax||0, accom:AC[s]||accomOf(b.product_name)||'', room_type:b.room_type||'', remark:b.remark_local||'', product:b.product_name||'' };
+    const f=SZCore.fieldCheck(t,{cart,solo:SZCore.soloCount(RM[s]||[],n)}); if(!f.issues.length||!t.accom) return null; const o=OKS&&OKS[s];
+    return { kind:'field', f, t, cart, b, ok:!!(o&&o.sig===f.sig), okBy:o||null, year:yearOf(b), names:[String(b.rep_name||''),String(b.event_no||'')], member:l.some(pmember), head:String(b.rep_name||'-') }; }).filter(Boolean).sort((a,b)=>a.t.dep<b.t.dep?-1:a.t.dep>b.t.dep?1:a.t.event_seq-b.t.event_seq);
+}
+function fieldHTML(c){ const b=c.b, f=c.f, t=c.t, L=[tx('fRt')+' '+(t.room_type?(SZCore.roomTypeLabel?SZCore.roomTypeLabel(t.room_type,lang()):t.room_type):'-'), f.solo==null?tx('fNoRoom'):tx('fSolo')(f.solo), c.cart.some(x=>x.qty>0)?tx('fCart')(c.cart.filter(x=>x.qty>0).length):''].filter(Boolean).join(' · ');
+  const go=(h,k)=>`<a class="golink" target="_blank" rel="noopener" href="${h}">${esc(tx(k))} ↗</a> `;
+  return `<div class="sub tm">${esc(tx('tmLine')({no:b.event_no||b.event_seq,rep:String(b.rep_name||'-'),dep:dayW(b.dep_date),arr:dayW(b.arr_date),n:t.nights,acc:accomL(t.accom),pax:t.pax}))}</div><div class="why">${esc(L)}${t.remark?`<br>${esc(tx('fRk'))}: ${esc(t.remark)}`:''}${f.issues.map(k=>`<br><b>${esc(tx('fk')[k])}</b> — ${esc(tx('fw')[k](f,t))}`).join('')}</div>`
+    +go(`room.html?ym=${t.dep.slice(0,7)}&date=${t.dep}&seq=${t.event_seq}`,'fGoRoom')+(f.issues.some(k=>/^cart/.test(k))?go('cart.html','fGoCart'):'')+go(`dispatch.html?seqs=${t.event_seq}&from=${t.dep}&to=${t.arr}`,'fGoDisp')
+    +(OKS&&!RO?`<button type="button" class="btn sm fok${c.ok?' on':''}" data-fok="${t.event_seq}">${esc(c.ok?tx('fUnok'):tx('fOk'))}</button>`:'')+(c.ok?` <span class="yb">${esc(tx('fOkBy')(c.okBy.by_name||''))}</span>`:''); }
+async function setOk(seq){ const c=(RESULT.field||[]).find(x=>x.t.event_seq===seq); if(!c||RO||!OKS) return;
+  try{ const {data,error}=c.ok?await supa.from('watch_ok').delete().eq('event_seq',seq).select('*'):await supa.from('watch_ok').upsert({event_seq:seq,sig:c.f.sig},{onConflict:'event_seq'}).select('*'); if(error) throw error; if(!(data||[]).length) throw new Error(tx('fNoPerm'));
+    if(c.ok){ delete OKS[seq]; c.ok=false; c.okBy=null; } else { c.okBy=OKS[seq]=data[0]; c.ok=true; toast(tx('fSaved'),'ok'); } render(); }catch(e){ toast(tx('fFail')+(e.message||e),'err'); } }
 
 // ── 연도 ────────────────────────────────────────────────────────────────
 //  연도 = 출발일의 해. 이어진 두 예약은 뒤 예약의 해로 본다(해를 넘겨 이어지면 새해 쪽에서 확인하게).
@@ -381,7 +418,7 @@ function yearStat(bookings,pax){
   if(!YEAR||(YEAR!=='all'&&!YSTAT[YEAR])) YEAR=ys.slice().sort((a,b)=>(ahead[b]||0)-(ahead[a]||0)||(a<b?1:-1))[0]||'all';   // 앞으로 올 예약이 가장 많은 해(연말에 며칠 남은 올해가 먼저 열리지 않게)
 }
 //  같은 사람(이름+생년)이 지난 해에도 걸렸는지 — 카드 종류와 상관없이 건수만 센다
-const PREV_CATS=CATS.filter(k=>k!=='mates'&&k!=='far_group');
+const PREV_CATS=CATS.filter(k=>k!=='mates'&&k!=='far_group'&&k!=='field');
 function markPrev(res){
   const CATS=PREV_CATS;   // 함께 다니는 것 자체는 이상이 아니므로 지난 해 표시에 넣지 않는다
   const byKey={}; CATS.forEach(k=>(res[k]||[]).filter(shown).forEach(c=>{ (c.keys||[]).forEach(x=>{ (byKey[x]=byKey[x]||new Set()).add(c); }); }));
@@ -556,7 +593,7 @@ function render(){
   if(!RESULT) return;
   const q=String($('#search').value||'').trim().toLowerCase();
   const box=$('#result');
-  const sev={ long_stay:'warn', chaining:'error', dup_roster:'warn', near_gap:'warn', overlap:'error', freq_group:'warn', mates:'warn', far_group:'error' };
+  const sev={ field:'error', long_stay:'warn', chaining:'error', dup_roster:'warn', near_gap:'warn', overlap:'error', freq_group:'warn', mates:'warn', far_group:'error' };
   let total=0; renderYears();
   const cards=CATS.map(k=>{
     const all=(RESULT[k]||[]).filter(c=>shown(c)&&(YEAR==='all'||c.year===YEAR)&&matchQ(c,q));
@@ -568,17 +605,17 @@ function render(){
     const cntTxt=n===0?tx('okNone'):`${n} ${unit}`;
     let body='';
     if(n>0){
-      const list=k==='mates'&&MKIND?all.filter(c=>c.mk===MKIND):all, shown=OPEN.has(k)?list:list.slice(0,CAP);
+      const list=k==='mates'&&MKIND?all.filter(c=>c.mk===MKIND):k==='field'&&FKIND?all.filter(c=>c.f.issues.includes(FKIND)):all, shown=OPEN.has(k)?list:list.slice(0,CAP);
       const rows=shown.map(c=>{
         const mb=c.member?`<span class="mb mem">${esc(tx('memBadge'))}</span>`:`<span class="mb gen">${esc(tx('genBadge'))}</span>`;
-        return `<div class="cs"><div class="h">${mb}${YEAR==='all'?`<span class="yb">${esc(c.year)}</span>`:''}<span>${esc(c.head)}</span>${c.prev?`<span class="pb">${esc(tx('yPrev')(c.prevY.map(y=>tx('yName')(y)).join('·'),c.prev))}</span>`:''}${c.kind==='mate'?`<span class="mk ${c.mk}">${esc(tx(MKK[c.mk]))}</span>`+[...c.rel].map(t=>`<span class="yb">${esc(tx(RELK[t]))}</span>`).join(''):''}${(c.why||[]).map(k=>`<span class="mk shift">${esc(tx(k))}</span>`).join('')}</div>${c.teams?teamsHTML(c):`<div class="sub">${esc(caseLabel(c))}</div>`}</div>`;
+        return `<div class="cs"><div class="h">${mb}${YEAR==='all'?`<span class="yb">${esc(c.year)}</span>`:''}<span>${esc(c.head)}</span>${c.prev?`<span class="pb">${esc(tx('yPrev')(c.prevY.map(y=>tx('yName')(y)).join('·'),c.prev))}</span>`:''}${c.kind==='mate'?`<span class="mk ${c.mk}">${esc(tx(MKK[c.mk]))}</span>`+[...c.rel].map(t=>`<span class="yb">${esc(tx(RELK[t]))}</span>`).join(''):''}${(c.why||[]).map(k=>`<span class="mk shift">${esc(tx(k))}</span>`).join('')}${c.kind==='field'?c.f.issues.map(k=>`<span class="mk shift">${esc(tx('fk')[k])}</span>`).join(''):''}</div>${c.kind==='field'?fieldHTML(c):c.teams?teamsHTML(c):`<div class="sub">${esc(caseLabel(c))}</div>`}</div>`;
       }).join('');
       const more=(list.length>shown.length)?`<button type="button" class="btn sm more" data-more="${k}">${esc(tx('moreBtn')(list.length-shown.length))}</button>`:'';
-      const kb=k==='mates'?`<div class="yrs mks">${[''].concat(MK.filter(m=>all.some(c=>c.mk===m))).map(m=>`<button type="button" data-mk="${m}" class="${m===MKIND?'on':''}">${esc(tx(m?MKK[m]:'mAll'))} <small>${m?all.filter(c=>c.mk===m).length:n}</small></button>`).join('')}</div>`:'';
+      const kb=k==='mates'?`<div class="yrs mks">${[''].concat(MK.filter(m=>all.some(c=>c.mk===m))).map(m=>`<button type="button" data-mk="${m}" class="${m===MKIND?'on':''}">${esc(tx(m?MKK[m]:'mAll'))} <small>${m?all.filter(c=>c.mk===m).length:n}</small></button>`).join('')}</div>`:k==='field'?`<div class="yrs mks">${[''].concat(SZCore.FIELD_ISSUES.filter(m=>all.some(c=>c.f.issues.includes(m)))).map(m=>`<button type="button" data-fk="${m}" class="${m===FKIND?'on':''}">${esc(m?tx('fk')[m]:tx('mAll'))} <small>${m?all.filter(c=>c.f.issues.includes(m)).length:n}</small></button>`).join('')}</div>`:'';
       body=`<div class="ds">${tx('d_'+k)}${k==='mates'&&!CODE_OK?' '+esc(tx('codeNo')):''}</div>${kb}<div class="cases">${rows}${more}</div>`;
     }
     return `<div class="card ${cls}">
-      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span>${k==='near_gap'?`<select class="inp" id="gap-sel" style="padding:4px 8px;font-size:12.5px">${[2,4,7].map(v=>`<option value="${v}"${v===GAP?' selected':''}>${esc(tx('gapOpt')(v))}</option>`).join('')}</select>`:''}${k==='mates'?`<label class="gchk"><input type="checkbox" id="m-grp"${MGRP?' checked':''}> ${esc(tx('mGrpShow'))}</label>`:''}</div>
+      <div class="hd"><span class="nm">${esc(tx('n_'+k))}</span><span class="cnt ${cntCls}">${esc(cntTxt)}</span>${k==='near_gap'?`<select class="inp" id="gap-sel" style="padding:4px 8px;font-size:12.5px">${[2,4,7].map(v=>`<option value="${v}"${v===GAP?' selected':''}>${esc(tx('gapOpt')(v))}</option>`).join('')}</select>`:''}${k==='mates'?`<label class="gchk"><input type="checkbox" id="m-grp"${MGRP?' checked':''}> ${esc(tx('mGrpShow'))}</label>`:''}${k==='field'&&OKS?`<label class="gchk"><input type="checkbox" id="f-ok"${FOK?' checked':''}> ${esc(tx('fOkShow'))} <small>${(RESULT.field||[]).filter(c=>c.ok&&(YEAR==='all'||c.year===YEAR)).length}</small></label>`:''}</div>
       ${body}
     </div>`;
   }).join('');
@@ -592,9 +629,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   applyStatic(); loadCreds();
   $('#btn-connect').addEventListener('click',connect);
   $('#btn-run').addEventListener('click',runScan);
-  $('#yrs').addEventListener('click',e=>{ const b=e.target.closest('[data-y]'); if(!b||!RESULT) return; YEAR=b.dataset.y; MKIND=''; OPEN.clear(); render(); });
-  $('#result').addEventListener('click',e=>{ const m=e.target.closest('[data-more]'), k=e.target.closest('[data-mk]'); if(!RESULT||(!m&&!k)) return; if(m) OPEN.add(m.dataset.more); else MKIND=k.dataset.mk; render(); });
-  $('#result').addEventListener('change',e=>{ if(e.target.id==='m-grp'&&RESULT){ MGRP=e.target.checked; render(); return; } if(e.target.id!=='gap-sel'||!RESULT) return; GAP=Number(e.target.value)||2; markPrev(RESULT); render(); });
+  $('#yrs').addEventListener('click',e=>{ const b=e.target.closest('[data-y]'); if(!b||!RESULT) return; YEAR=b.dataset.y; MKIND=''; FKIND=''; OPEN.clear(); render(); });
+  $('#result').addEventListener('click',e=>{ const m=e.target.closest('[data-more]'), k=e.target.closest('[data-mk]'), fk=e.target.closest('[data-fk]'), fo=e.target.closest('[data-fok]'); if(!RESULT) return; if(fo){ setOk(Number(fo.dataset.fok)); return; } if(fk){ FKIND=fk.dataset.fk; render(); return; } if(!m&&!k) return; if(m) OPEN.add(m.dataset.more); else MKIND=k.dataset.mk; render(); });
+  $('#result').addEventListener('change',e=>{ if(e.target.id==='f-ok'&&RESULT){ FOK=e.target.checked; render(); return; } if(e.target.id==='m-grp'&&RESULT){ MGRP=e.target.checked; render(); return; } if(e.target.id!=='gap-sel'||!RESULT) return; GAP=Number(e.target.value)||2; markPrev(RESULT); render(); });
   $('#search').addEventListener('input',()=>{ if(RESULT) render(); });
   if(($('#sb-url').value||'').trim() && ($('#sb-key').value||'').trim()){ connect(); }
 });

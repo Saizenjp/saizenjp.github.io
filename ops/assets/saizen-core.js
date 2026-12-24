@@ -3170,6 +3170,7 @@
     need = Math.min(need, t.pax || 0); var solo = c.solo == null ? null : +c.solo, fixed = !!(sv.single && (sv.single.qty != null || sv.single.waived));   // 사람이 수량을 정했거나 받지 않기로 한 팀만 수 확인에서 뺀다(내는 곳만 정한 것은 수를 확인한 것이 아니다)
     if (!exSingle || sv.single) {
       if (found && solo != null && need !== solo && !fixed) add('singleCount');
+      if (rt && rt.kind === 'mixed' && !mk && solo == null && !fixed) add('singleMix');   // 「싱글,트윈」인데 몇 명인지 모른다 — 방 배정이 끝나면 혼자 쓰는 방 수로 대조한다
       if (!found && solo > 0) { if (!fixed) add('singleExtra'); need = solo; found = 'room'; }
       if (found || sv.single) {
         var price = (c.prices || {})[t.accom], it = { kind: 'single', people: need, found: found, qty: need * (t.nights || 0), unit: price == null ? null : +price, noPrice: price == null, payer: payerFromRemark(t.remark, JS_SINGLE_RE) };
@@ -3193,6 +3194,21 @@
     r.won = yenToWon(r.merit, c.fx);
     r.sig = [t.pax, t.nights, f.lodge, f.transport, items.map(function (x) { return x.kind + (x.label || '') + ':' + (x.waived ? 'x' : x.amount + (x.payer || '?')); }).join(','), r.merit, r.onsite, r.open, c.fx || ''].join('|');
     return r;
+  }
+  // 혼자 쓰는 사람 수 — rs=[{id,member_id,inventory_id,check_in,check_out}](한 팀의 배정). 전원 배정이 끝나지 않았으면 null(아직 모른다)
+  function soloCount(rs, pax) {
+    var who = {}, alone = {}; (rs || []).forEach(function (x) { who[x.member_id] = 1; }); if (!(pax > 0) || Object.keys(who).length < pax) return null;
+    rs.forEach(function (x) { if (!rs.some(function (y) { return y.id !== x.id && y.inventory_id === x.inventory_id && y.check_in < x.check_out && x.check_in < y.check_out; })) alone[x.member_id] = 1; });
+    return Object.keys(alone).length;
+  }
+  // 담당자가 고칠 것(금액 없이) — 특이 예약 감시의 「싱글·카트 확인」. 통합 정산과 같은 계산에서 고칠 수 있는 것만 골라낸다.
+  //   sig = 확인함 도장에 남기는 값. 룸타입·인원·방 배정·카트·비고 가운데 하나라도 바뀌면 달라져서 다시 목록에 나온다(비고 원문은 저장하지 않는다).
+  var FIELD_ISSUES = ['singleCount', 'singleExtra', 'singleMix', 'cartNone', 'cartCheck', 'pax', 'seg'];
+  function fieldCheck(t, c) {
+    var j = jointSettle(t, { cart: c.cart, solo: c.solo, cartFee: 0, prices: {} }), is = FIELD_ISSUES.filter(function (k) { return j.issues.indexOf(k) >= 0; });
+    var sg = j.items.filter(function (x) { return x.kind === 'single'; })[0], raw = [is.join(','), t.pax, t.listN, t.room_type || '', c.solo == null ? '' : c.solo, (c.cart || []).map(function (x) { return x.date + 'x' + x.qty; }).sort().join(','), t.remark || ''].join('|'), h = 5381;
+    for (var i = 0; i < raw.length; i++) h = ((h * 33) ^ raw.charCodeAt(i)) >>> 0;
+    return { issues: is, single: sg && sg.found !== 'room' ? sg.people : 0, solo: c.solo == null ? null : +c.solo, sig: h.toString(36) + raw.length.toString(36) };
   }
   // 확인 상태 — 양쪽 도장(sig)이 지금 계산과 같으면 done. 하나라도 옛 계산이면 changed(확인한 뒤 바뀜)
   function jointState(ck, sig) {
@@ -3800,6 +3816,9 @@
     orderGroup: orderGroup,
     teamMarks: teamMarks,
     settleSkip: settleSkip,
+    soloCount: soloCount,
+    fieldCheck: fieldCheck,
+    FIELD_ISSUES: FIELD_ISSUES,
     fxBaseDate: fxBaseDate,
     fxApplyDate: fxApplyDate,
     yenToWon: yenToWon,

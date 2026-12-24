@@ -76,3 +76,17 @@ test('기준일이 은행 휴무일이면 직전 영업일 환율', () => {
 });
 
 test('60박을 넘는 줄은 정산에서 뺀다', () => { assert.deepEqual([299, 61, 60, 28, 0, null].map(C.settleSkip), [true, true, false, false, false, false]); });
+
+test('혼자 쓰는 사람 수 — 전원 배정이 끝났을 때만', () => {
+  const r = (id, m, v, a = '2027-06-02', b = '2027-06-05') => ({ id, member_id: m, inventory_id: v, check_in: a, check_out: b });
+  assert.equal(C.soloCount([r(1, 'a', 'x'), r(2, 'b', 'x'), r(3, 'c', 'y')], 3), 1); assert.equal(C.soloCount([r(1, 'a', 'x')], 2), null); assert.equal(C.soloCount([], 0), null);
+  assert.equal(C.soloCount([r(1, 'a', 'x'), r(2, 'b', 'x', '2027-06-05', '2027-06-08')], 2), 2);   // 같은 방이라도 날짜가 겹치지 않으면 따로 쓴 것
+});
+test('담당자가 고칠 것 — 금액 없는 항목만, 내용이 바뀌면 도장이 달라진다', () => {
+  const f = (t, c) => C.fieldCheck(T({ listN: 4, bookPax: 4, ...t }), { cart: [], solo: null, ...c });
+  assert.deepEqual(f({ room_type: '싱글' }).issues, []);   // 단가·내는 곳은 여기서 보지 않는다
+  assert.deepEqual(f({ room_type: '싱글,트윈' }).issues, ['singleMix']); assert.deepEqual(f({ room_type: '싱글,트윈', remark: '싱글 2' }).issues, []);
+  assert.deepEqual(f({ room_type: '싱글,트윈' }, { solo: 2 }).issues, []); assert.deepEqual(f({ room_type: '싱글,트윈' }, { solo: 0 }).issues, ['singleCount']);
+  assert.deepEqual(f({}, { solo: 1 }).issues, ['singleExtra']); assert.deepEqual(f({ remark: '전기카트 신청' }).issues, ['cartNone']);
+  const a = f({}, { solo: 1 }).sig; assert.equal(a, f({}, { solo: 1 }).sig); assert.notEqual(a, f({ remark: '메모' }, { solo: 1 }).sig); assert.notEqual(a, f({}, { solo: 2 }).sig); assert.ok(a.length <= 40);
+});
