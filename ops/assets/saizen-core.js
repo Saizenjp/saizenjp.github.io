@@ -2921,30 +2921,32 @@
     print:   ['nametag', 'keyslip', 'aircover', 'dispatch', 'dinner', 'qrcards', 'transfer', 'notice'],
     //  안내 모니터(signage)는 트리 밖 단일 키(SQL 150, Min 2026-10-26): 카드가 「안내 모니터 관리」 1장뿐이라 자식이 없다(board 와 같음).
     //  140 의 sign_lobby·sign_course·sign_dinner·sign_office 4자식은 폐지(계정은 부모 signage 로 승계). 모니터별 화면은 signage_monitors 표.
-    front:   ['frontdesk', 'inv_front'],
+    front:   ['frontdesk', 'outings', 'inv_front'],   // outings=신청제 행사(SQL 247)
     room:    ['room_assign', 'occupancy', 'staychart', 'roomstats', 'inv_room'],   // staychart=월간 숙박 현황표(SQL 153, Min 2026-10-27: 권한 관리 자기 체크표)
     hk:      ['housekeeping', 'inv_hk'],
     golf:    ['course', 'cart', 'inv_golf'],
     kitchen: ['kds', 'kds_front', 'inv_fnb'],
     pos:     ['pos_front', 'pos_golf', 'pos_restaurant', 'pos_customer'],
-    settle:  ['settle_onsite', 'settle_merit', 'settle_report'],   // settle_report=정산 보고서(일보·주보·월보·연보 + 일 마감, SQL 156, Min 2026-10-27)
+    settle:  ['settle_onsite', 'settle_joint', 'settle_merit', 'settle_report'],   // settle_joint=통합 정산(SQL 247) · settle_report=정산 보고서(일보·주보·월보·연보 + 일 마감, SQL 156, Min 2026-10-27)
     stats:   ['stats_mgmt', 'staycal'],
     shizu:   ['shizu_sheet', 'inv_shizu'],
     ganji:   ['ganji_sheet'],   // 간지호텔 예약표(SQL 226, Min 2026-12-15 「간지호텔에도 담당자 · 방배정까지」) — 시즈노야도와 따로: 한쪽 권한으로 다른 숙소 방은 못 쓴다
     partner: ['partner_kumamoto', 'partner_trial'],   // 자회사 상품(SQL 159, Min 2026-10-30): 상품별로 담당자를 따로 지정 — 카드·페이지 노출 + partner_* 표 RLS 읽기
     malaysia: ['partner_malaysia'],   // 말레이시아 상품(SQL 233, Min 2026-12-22) — partner 와 부모가 다르다: 서로의 호텔·요금 설정을 보거나 고치지 못한다
+    //  상품마다 메뉴별 체크(SQL 247, Min 2026-12-24 「합치지말고 다 나눠줘」). 키는 partner_ 로 시작해야 한다 — DB 가 「별도 상품만 보는 계정」을 그 머리로 가른다
+    partner_kumamoto: ['partner_kumamoto_ops', 'partner_kumamoto_chart'],
+    partner_trial: ['partner_trial_ops', 'partner_trial_chart'],
+    partner_malaysia: ['partner_malaysia_import', 'partner_malaysia_ops', 'partner_malaysia_chart'],
     proshop: ['inv_proshop'],   // 골프샵(SQL 194, Min 2026-11-26 「골프샵은 골프 코스 관리 등과는 완전 별개」): golf 묶음과 따로 — 골프샵 재고
     sales:   ['sales_fnb', 'sales_front', 'sales_golf', 'sales_proshop']   // sales_proshop = 골프샵 매출(SQL 195, Min 2026-11-26) · 부서별 매출(SQL 192, Min 2026-11-25 「부서장이 보게 · 별도 체크」): 부서장에게만 따로 체크 — dept_sales RPC 가 자식 키를 직접 본다(정산·관리자는 전 부서)
   };
   var AREA_PARENT = {};
   Object.keys(AREA_TREE).forEach(function (p) { AREA_TREE[p].forEach(function (c) { AREA_PARENT[c] = p; }); });
   //  보유 키 목록 → 부모(그룹 전체)면 자식 전부, 자식이면 부모도 포함한 실효 키 목록
+  //   (메뉴 → 상품 → 묶음 두 단계까지. 위로 올라간 뒤 다시 내려오지 않아 형제 메뉴로는 번지지 않는다 — DB area_expand(247) 와 같은 규칙)
+  function areaKids(k, out) { (AREA_TREE[k] || []).forEach(function (c) { out[c] = 1; areaKids(c, out); }); return out; }
   function areaExpand(keys) {
-    var out = {}; (keys || []).forEach(function (k) { if (k) out[k] = 1; });
-    (keys || []).forEach(function (k) {
-      if (AREA_TREE[k]) AREA_TREE[k].forEach(function (c) { out[c] = 1; });
-      if (AREA_PARENT[k]) out[AREA_PARENT[k]] = 1;
-    });
+    var out = {}; (keys || []).forEach(function (k) { if (k) { out[k] = 1; areaKids(k, out); for (var p = AREA_PARENT[k]; p; p = AREA_PARENT[p]) out[p] = 1; } });
     return Object.keys(out);
   }
   //  acc={role,areas,read_areas} · keys=[…](하나라도 맞으면 통과) → 'write' | 'read' | null
@@ -3829,6 +3831,7 @@
     BASE_DINNER_KO: BASE_DINNER_KO,
     baseDinnerKo: baseDinnerKo,
     AREA_TREE: AREA_TREE,
+    areaKids: areaKids,
     AREA_PARENT: AREA_PARENT,
     areaExpand: areaExpand,
     areaAllowed: areaAllowed,

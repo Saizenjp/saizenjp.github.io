@@ -9,7 +9,7 @@
   · 월 단위 1행=1팀(별도 원장 partner_bookings, step1 이 엠클릭에서 채움). 자동 칸=기간·인원·대표·여행사·항공·비고.
     담당자 입력=호텔·객실 수·싱글 요금·담당·골프 일정(날짜·코스·티타임)·배차(차량·담당)·메모 + 체크 4종(호텔 名簿·골프장 名簿·日程表·請求書).
   · 데이터: SQL 160(partner_ops·partner_golf·partner_dispatch·등록표 partner_hotels/courses/vehicles/staff·partner_settings). 미적용이면 목록만 보이고 입력은 막힌다.
-  · 권한: <body data-so-area="partner_kumamoto partner_trial">(둘 중 하나) — RLS 가 brand 로 걸러 자기 상품만 보인다.
+  · 권한: <body data-so-area="partner_kumamoto_ops partner_trial_ops">(둘 중 하나) — RLS 가 brand 로 걸러 자기 상품만 보인다.
   · 인쇄: 월 목록(A4 가로, 일본어 우선) · 팀 名簿(호텔·골프장 송부용) · 配車表(날짜별).
 ============================================================================ -->
 <head>
@@ -17,7 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 수배 목록</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=137"></script>
+<script src="../assets/saizen-core.js?v=138"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -271,10 +271,10 @@
   @media screen and (max-width:640px){ .tabs{flex-wrap:wrap} .detail{margin:0} .detail .grow{grid-template-columns:minmax(80px,1.1fr) minmax(0,1.3fr) 56px 30px 20px;gap:4px} .detail .grow.drow{grid-template-columns:minmax(80px,1fr) minmax(0,1.3fr) 56px auto} .bar .grp{flex:1 1 100%;min-width:0} .bar .grp input[type=month]{flex:1 1 0;min-width:0;padding:6px 6px} }   /* 휴대폰 */
   @media screen and (max-width:1100px){ #blocks{overflow-x:auto} .blk{grid-template-columns:92px max-content;width:max-content} .blk .nm{position:sticky;left:0;z-index:1;background:var(--surface);align-self:stretch;display:flex;flex-direction:column;justify-content:center} .blk .days{grid-template-columns:repeat(var(--n,31),30px)} .bsec{width:max-content} .bsec>h4,.bsec>.hint,#blocks>h4{position:sticky;left:0;width:calc((100vw - 78px)/1.1)} table.lt{min-width:1120px} }   /* 태블릿 세로·휴대폰 — 날짜 칸이 좁아 숫자가 겹치던 것. 옆으로 밀어 본다 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.4">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=58.5">
 </head>
-<body data-so-area="partner_kumamoto partner_trial">
-<script>(function(){ if(new URLSearchParams(location.search).get('brand')==='malaysia') document.body.setAttribute('data-so-area','partner_malaysia'); })();</script>
+<body data-so-area="partner_kumamoto_ops partner_trial_ops">
+<script>(function(){ if(new URLSearchParams(location.search).get('brand')==='malaysia') document.body.setAttribute('data-so-area','partner_malaysia_ops'); })();</script>
 <div class="topbar so-bar">
   <a class="so-logo" href="../index.html" title="홈 / ホーム"><img class="so-logo-img" src="../../assets/logo-saizen-horizontal.svg" alt="SaiZen"></a>
   <span class="step" id="t-step">熊本市内・トライアル · 手配リスト</span>
@@ -361,7 +361,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=58.4"></script>
+<script src="../assets/saizen-ops.js?v=58.5"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -796,6 +796,8 @@ async function loadRates(){   // 기간별 요금표(SQL 161). 표가 없거나 
   catch(e){ HAS_RATES=false; }
   if(!RATEROWS.length && !MY && window.SZCore&&SZCore.partnerRateRows) RATEROWS=SZCore.partnerRateRows(RATES);
 }
+//  수배 목록 권한이 있는 상품만 읽는다 — 다른 상품의 현황표만 받은 계정에게 그 상품 팀이 여기 섞이지 않게(DB 는 상품 단위로 연다)
+async function opsKeys(){ const all=PRODUCTS().map(b=>b.key); try{ const a=window.__so_meAccess&&await window.__so_meAccess(); if(a&&!a._err&&window.SZCore&&SZCore.areaAllowed){ const l=all.filter(b=>SZCore.areaAllowed(a,'partner_'+b+'_ops')); if(l.length) return l; } }catch(e){} return all; }
 async function load(){
   if(!supa||!YM) return; if(LOADING){ LOAD_AGAIN=true; return; }   // 조회 중에 달이 또 바뀌면 버리지 않는다 — 끝난 뒤 최신 달로 한 번 더 조회
   LOADING=true; LOAD_TOK++; const ymQ=ymKey(); LOADERR='';
@@ -805,7 +807,7 @@ async function load(){
     if(HAS_212==null){ const cp=await supa.from('partner_bookings').select('cancelled_at',{count:'exact',head:true}); HAS_212=!cp.error; }   // SQL 212(취소 표시·등록자·네임택 코드·더블 체크) 적용 여부
     if(HAS_SRC==null){ const sp=await supa.from('partner_bookings').select('source',{count:'exact',head:true}); HAS_SRC=!sp.error; }   // SQL 211(수배서 올리기) 적용 여부
     const {data:bs,error}=await supa.from('partner_bookings').select('event_seq,brand,event_no,status,rep_name,pax,dep_date,arr_date,seg_from,seg_to,seg_nights,seg_sure,combo,product_name,origin,airline,remark,remark_local,agency'+(HAS_SRC?',source,ext_no,form':'')+(HAS_212?',cancelled_at,cancelled_by,created_by,created_at,tag_code':''))
-      .in('brand',PRODUCTS().map(b=>b.key)).lte('seg_from',mEnd).gte('seg_to',m1).neq('status','대기').order('seg_from').order('event_seq'); if(error) throw error;
+      .in('brand',await opsKeys()).lte('seg_from',mEnd).gte('seg_to',m1).neq('status','대기').order('seg_from').order('event_seq'); if(error) throw error;
     //  취소된 예약은 지우지 않고 목록 맨 아래에 빨간 글씨로만 보인다 — 블록·배차·견적·점검은 TEAMS(살아 있는 팀)만 보므로 계산에는 들어가지 않는다
     const live=(bs||[]).filter(b=>!b.cancelled_at);
     CANC=(bs||[]).filter(b=>b.cancelled_at).map(b=>({seq:b.event_seq, brand:b.brand, no:String(b.event_no||b.event_seq), rep:b.rep_name||'', pax:Number(b.pax||0)||0, dep:String(b.seg_from||b.dep_date||'').slice(0,10), arr:String(b.seg_to||b.arr_date||'').slice(0,10), agency:b.agency||'', src:b.source||'mclick', at:b.cancelled_at, by:b.cancelled_by||''}));
@@ -1707,7 +1709,7 @@ async function pickForms(files){
   if(HAS_SRC===false){ toast(tx('fNoSql'),'err'); return; }
   try{ await loadSheetJS(); }catch(e){ toast(tx('fLib'),'err'); return; }
   const read=[]; for(const f of files) read.push(await readFormFile(f));
-  let ex=[]; { const {data,error}=await supa.from('partner_bookings').select('event_seq,ext_no,agency,seg_from,seg_to,rep_name,pax,source,cancelled_at,ref:form->>agencyRef').eq('source','form').in('brand',PRODUCTS().map(b=>b.key)).limit(5000) /* 대기 무관: 수배서로 들어온 팀(상태는 늘 확정)만 읽어 같은 팀을 찾는다 */; if(error){ toast(tx(/source|schema cache|does not exist/i.test(error.message||'')?'fNoSql':'loadFail')+(error.message?': '+error.message:''),'err'); return; } FORM_EX=ex=(data||[]).map(r=>({seq:r.event_seq, source:r.source, ext_no:r.ext_no||'', agency:r.agency||'', dep:String(r.seg_from||'').slice(0,10), arr:String(r.seg_to||'').slice(0,10), rep:r.rep_name||'', pax:Number(r.pax||0)||0, ref:r.ref||'', cx:!!r.cancelled_at})); }
+  let ex=[]; { const {data,error}=await supa.from('partner_bookings').select('event_seq,ext_no,agency,seg_from,seg_to,rep_name,pax,source,cancelled_at,ref:form->>agencyRef').eq('source','form').in('brand',await opsKeys()).limit(5000) /* 대기 무관: 수배서로 들어온 팀(상태는 늘 확정)만 읽어 같은 팀을 찾는다 */; if(error){ toast(tx(/source|schema cache|does not exist/i.test(error.message||'')?'fNoSql':'loadFail')+(error.message?': '+error.message:''),'err'); return; } FORM_EX=ex=(data||[]).map(r=>({seq:r.event_seq, source:r.source, ext_no:r.ext_no||'', agency:r.agency||'', dep:String(r.seg_from||'').slice(0,10), arr:String(r.seg_to||'').slice(0,10), rep:r.rep_name||'', pax:Number(r.pax||0)||0, ref:r.ref||'', cx:!!r.cancelled_at})); }
   const taken=new Set();   // 한 번에 올린 파일 둘이 같은 기존 팀을 가리키면 뒤의 것은 새 팀으로 두지 않고 막는다
   FORMS=read.map(x=>{ const f=x.f, it={name:x.name, f, match:null, kind:'skip', notes:[]};
     if(!f.ok){ it.kind='err'; return it; }
@@ -1906,7 +1908,7 @@ const CHART_BRANDS=PRODUCTS().map(b=>b.key);
 //  권한 없는 상품의 표는 메뉴에서 뺀다(눌러도 「권한 없음」으로 막히던 것 — 시내·트라이얼은 담당이 따로다, Min 2026-12-11).
 //  권한을 아직 못 읽었으면(null) 예전처럼 다 보인다 — 실제 차단은 그 화면의 가드가 한다.
 let CHART_OK=null;
-if(window.__so_meAccess&&window.SZCore&&SZCore.areaAllowed) window.__so_meAccess().then(acc=>{ if(acc&&!acc._err) CHART_OK=CHART_BRANDS.filter(b=>SZCore.areaAllowed(acc,'partner_'+b)); },()=>{});
+if(window.__so_meAccess&&window.SZCore&&SZCore.areaAllowed) window.__so_meAccess().then(acc=>{ if(acc&&!acc._err) CHART_OK=CHART_BRANDS.filter(b=>SZCore.areaAllowed(acc,'partner_'+b+'_chart')); },()=>{});
 function chartHref(b){ return 'staychart.html?brand='+encodeURIComponent(b)+'&ym='+encodeURIComponent(YM)+(ym2Of()>YM?'&ym2='+encodeURIComponent(ym2Of()):''); }
 $('#btn-chart').addEventListener('click',e=>{ e.stopPropagation(); const m=$('#chart-menu'); if(!m.hidden){ m.hidden=true; return; } $('#form-menu').hidden=true; const bs=[...new Set(CHART_BRANDS.concat(TEAMS.map(t=>t.brand)))].filter(b=>!CHART_OK||CHART_OK.indexOf(b)>=0); m.innerHTML=bs.map(b=>`<a href="${esc(chartHref(b))}">${esc(brandShort(b))}</a>`).join(''); m.hidden=false; });
 document.addEventListener('click',e=>{ const m=$('#chart-menu'); if(m&&!m.hidden&&!e.target.closest('#chart-menu')) m.hidden=true; });
