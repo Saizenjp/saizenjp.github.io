@@ -26,7 +26,7 @@ test('내는 곳은 그 항목이 적힌 줄에서만 읽는다', () => {
 });
 test('실제 방 배정과 다르면 알린다', () => {
   assert.ok(J({ room_type: '싱글,트윈' }, { solo: 1 }).issues.includes('singleCount')); assert.ok(!J({ room_type: '싱글,트윈' }, { solo: 2 }).issues.includes('singleCount'));
-  const r = J({ pax: 3 }, { solo: 1 }); assert.deepEqual([r.items[0].people, r.items[0].found, r.issues], [1, 'room', ['singleExtra', 'payer']]); assert.equal(r.extra, 0);   // 방 배정에서만 드러난 것은 정할 때까지 합계에 넣지 않는다
+  const r = J({ pax: 3 }, { solo: 1 }); assert.deepEqual([r.items[0].people, r.items[0].found, r.issues], [1, 'room', ['oddSingle', 'payer']]); assert.equal(r.extra, 0);   // 방 배정에서만 드러난 것은 정할 때까지 합계에 넣지 않는다
   assert.equal(J({ pax: 1, nights: 3, arr: '2027-06-05' }, { solo: 1 }).items.length, 1);
 });
 test('카트 — 신청 대수대로, 입국·귀국일 무료, 기본은 현지 지불', () => {
@@ -85,7 +85,9 @@ test('혼자 쓰는 사람 수 — 전원 배정이 끝났을 때만', () => {
 test('담당자가 고칠 것 — 금액 없는 항목만, 내용이 바뀌면 도장이 달라진다', () => {
   const f = (t, c) => C.fieldCheck(T({ listN: 4, bookPax: 4, ...t }), { cart: [], solo: null, ...c });
   assert.deepEqual(f({ room_type: '싱글' }).issues, []);   // 단가·내는 곳은 여기서 보지 않는다
-  assert.deepEqual(f({ room_type: '싱글,트윈' }).issues, ['singleMix']); assert.deepEqual(f({ room_type: '싱글,트윈', remark: '싱글 2' }).issues, []);
+  assert.deepEqual(f({ room_type: '싱글,트윈' }).issues, []);   // 4명 = 싱글2·트윈1 로 답이 하나
+  const e = (o, c) => f({ pax: 8, listN: 8, bookPax: 8, room_type: '싱글,트윈', ...o }, c).issues;
+  assert.deepEqual(e({}), ['singleMix']); assert.deepEqual(e({ remark: '싱글 2' }), []); assert.deepEqual(e({}, { solo: 4 }), []); assert.deepEqual(e({}, { solo: 0 }), ['singleMix']);
   assert.deepEqual(f({ room_type: '싱글,트윈' }, { solo: 2 }).issues, []); assert.deepEqual(f({ room_type: '싱글,트윈' }, { solo: 0 }).issues, ['singleCount']);
   assert.deepEqual(f({}, { solo: 1 }).issues, ['singleExtra']); assert.deepEqual(f({ remark: '전기카트 신청' }).issues, ['cartNone']);
   const a = f({}, { solo: 1 }).sig; assert.equal(a, f({}, { solo: 1 }).sig); assert.notEqual(a, f({ remark: '메모' }, { solo: 1 }).sig); assert.notEqual(a, f({}, { solo: 2 }).sig); assert.ok(a.length <= 40);
@@ -95,7 +97,37 @@ test('지상비·송영비를 고친 팀 — 고친 값이 먼저, 예약이 바
   const a = J({}); assert.equal(a.lodge + a.transport, a.base); assert.deepEqual(a.baseItems.map(x => x.amount), [a.lodge, a.transport]);
   const s = { transport: { qty: 3, auto_amount: a.transport }, lodge: { unit_price: 100, auto_amount: a.lodge, note: '사유' } };
   const b = J({}, { saved: s }); assert.equal(b.transport, a.transport / 4 * 3); assert.equal(b.lodge, 28 * 100); assert.equal(b.merit, b.lodge + b.transport); assert.equal(b.b2b, a.base); assert.deepEqual(b.issues, []); assert.notEqual(a.sig, b.sig);
-  assert.deepEqual(J({ pax: 5 }, { saved: s }).issues, ['baseStale']);
+  assert.deepEqual(J({ pax: 6 }, { saved: s }).issues, ['baseStale']);
   assert.equal(J({}, { saved: { transport: { waived: true, auto_amount: a.transport } } }).merit, a.lodge);
   assert.deepEqual(J({}, { saved: { transport: { qty: null, auto_amount: a.transport } } }).transport, a.transport);   // 칸을 비우면 자동 계산
+});
+
+test('홀수 인원인데 룸타입에 싱글이 없으면 메리트가 고칠 것으로', () => {
+  const o = (x, c) => C.fieldCheck(T({ pax: 3, listN: 3, bookPax: 3, ...x }), { cart: [], solo: null, ...c }).issues;
+  assert.deepEqual(o({}), ['oddSingle']); assert.deepEqual(o({}, { solo: 1 }), ['oddSingle']); assert.deepEqual(o({}, { solo: 3 }), ['oddSingle', 'singleExtra']);
+  assert.deepEqual(o({}, { solo: 0 }), []);   // 셋이 한 방(트리플)
+  assert.deepEqual(o({ room_type: '싱글,트윈' }), []); assert.deepEqual(o({ room_type: '8인(8PERSON)' }), []); assert.deepEqual(o({ dep: '2026-12-30', arr: '2027-01-02' }), []);
+  assert.deepEqual(o({ pax: 1, listN: 1, bookPax: 1, room_type: '' }), ['oddSingle']); assert.equal(C.FIELD_BY.oddSingle, 'merit');
+  assert.equal(J({ pax: 3 }, { solo: 1 }).extra, 0);   // 룸타입이 고쳐지기 전에는 합계에 넣지 않는다
+});
+
+test('팀 지정된 팀은 합쳐서 홀짝을 본다 — 밤마다', () => {
+  const g = (event_seq, pax, dep, arr, o = {}) => ({ event_seq, group: 'G1', dep, arr, accom: 'A', pax, room_type: '트윈', remark: '', ...o });
+  const a = C.groupMates([g(1, 1, '2027-04-01', '2027-04-08'), g(2, 3, '2027-04-01', '2027-04-04'), g(3, 1, '2027-04-04', '2027-04-08')]);
+  assert.deepEqual([a[1].ok, a[2].ok, a[3].ok], [true, true, true]);   // 앞뒤로 이어서 짝이 맞는다
+  const b = C.groupMates([g(1, 1, '2027-04-01', '2027-04-08'), g(2, 2, '2027-04-01', '2027-04-08')]); assert.deepEqual([b[1].ok, b[1].pax], [false, 3]);   // 합쳐 3명
+  const c = C.groupMates([g(1, 1, '2027-04-01', '2027-04-08'), g(2, 1, '2027-04-01', '2027-04-08'), g(3, 1, '2027-04-01', '2027-04-08')]); assert.deepEqual([c[1].ok, c[2].ok, c[3].ok], [true, true, false]);   // 세 명 중 한 팀만 알린다
+  assert.equal(C.groupMates([g(1, 1, '2027-04-01', '2027-04-08'), g(2, 2, '2027-04-01', '2027-04-08', { room_type: '싱글,트윈' })])[1].ok, true);   // 이미 싱글로 잡힌 팀이 있다
+  assert.deepEqual(C.groupMates([g(1, 1, '2027-04-01', '2027-04-08')]), {});
+  const t = T({ pax: 1, listN: 1, bookPax: 1 }); assert.equal(C.oddNoSingle(t), true); assert.equal(C.oddNoSingle({ ...t, mates: { ok: true, pax: 2 } }), false);
+});
+test('묶음에서 남은 사람끼리 짝짓기 — 모든 밤이 채워질 때만', () => {
+  const s = (id, dep, arr, key = 'k') => ({ id, dep, arr, key }), r = l => C.pairSolos(l).map(x => [x.host.id, ...x.mates.map(m => m.id)]);
+  assert.deepEqual(r([s('b', '2027-04-01', '2027-04-04'), s('a', '2027-04-01', '2027-04-08'), s('c', '2027-04-04', '2027-04-08')]), [['a', 'b', 'c']]);
+  assert.deepEqual(r([s('a', '2027-04-01', '2027-04-08'), s('b', '2027-04-01', '2027-04-04')]), []); assert.deepEqual(r([s('a', '2027-04-01', '2027-04-04'), s('b', '2027-04-01', '2027-04-04', 'x')]), []);
+  assert.deepEqual(r([s('a', '2027-04-01', '2027-04-04'), s('b', '2027-04-01', '2027-04-04'), s('c', '2027-04-01', '2027-04-04')]), [['a', 'b']]);
+});
+test('다른 팀과 함께 쓰는 방은 싱글이 아니다', () => {
+  const x = { id: 1, member_id: 'a', inventory_id: 'r', check_in: '2027-04-01', check_out: '2027-04-04' }, y = { ...x, id: 2, member_id: 'b' };
+  assert.equal(C.soloCount([x], 1), 1); assert.equal(C.soloCount([x], 1, { r: [x, y] }), 0);
 });

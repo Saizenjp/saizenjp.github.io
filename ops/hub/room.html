@@ -521,7 +521,7 @@
   .tl-legend .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:middle}
   @media screen and (max-width:640px){ .stage{grid-template-columns:minmax(0,1fr)} .ctrlbar{position:static} .col > h2{flex-wrap:wrap} .col-body{padding:9px;overflow-x:auto} .rtbl th,.rtbl td{padding-left:6px;padding-right:6px} .rtbl .c-ty{white-space:normal;font-size:10.5px;min-width:62px} .rtbl .c-cap{width:34px} .rtbl .c-gu{min-width:215px} }   /* 휴대폰 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=57.4">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=57.5">
 </head>
 <body data-so-area="room_assign">
 <div class="topbar so-bar">
@@ -650,8 +650,8 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-core.js?v=136"></script>
-<script src="../assets/saizen-ops.js?v=57.4"></script>
+<script src="../assets/saizen-core.js?v=137"></script>
+<script src="../assets/saizen-ops.js?v=57.5"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — STEP 2 호텔 방배정 모듈
@@ -1945,7 +1945,7 @@ async function loadDay(){
   try{
     const left=state.guests.reduce((n,g)=>n+unassignedMembers(g.event_seq).length,0);
     //  · 미배정이 없어도 팀 지정된 팀이 여러 층에 흩어져 있고 모을 수 있으면 한 번 돌린다(나중에 묶은 팀 — Min 2026-12-24)
-    const grp=(left===0 && autoRunOn() && !_autoRunning && !state.splitPending) ? gatherGroups(state.rooms.filter(r=>r.assign_source==='auto'&&!frozenRow(r)), state.rooms.filter(r=>!(r.assign_source==='auto'&&!frozenRow(r))), true) : 0;
+    const grp=(left===0 && autoRunOn() && !_autoRunning && !state.splitPending) ? pairableSolos()+gatherGroups(state.rooms.filter(r=>r.assign_source==='auto'&&!frozenRow(r)), state.rooms.filter(r=>!(r.assign_source==='auto'&&!frozenRow(r))), true) : 0;
     if((left>0||grp>0) && autoRunOn() && !_autoRunning && !state.splitPending){
       if(await isReadOnly()) return;   // 보기 전용 계정은 자동배정을 돌리지 않는다
       toast(left>0?tx('autoRunNote',left):tx('autoRunGrp',grp),'ok');
@@ -5111,6 +5111,35 @@ function placeLeftovers(g, route, leftovers, flr, pending, holds, occ, floorOrde
   }
 }
 
+// ── 팀 지정된 팀끼리 짝짓기(Min 2026-12-24 「1인 팀은 다른팀과 합쳤을 때 짝수면 트윈으로 묶어줘야돼」) ──
+//   팀마다 따로 배정하면 1인 팀·홀수 팀에서 남은 사람이 저마다 방을 하나씩 쓴다. 같은 묶음·같은 숙소에서 그렇게 남은 사람끼리 트윈 한 방에 넣는다.
+//   · 묵는 모든 밤이 짝지어질 때만(SZCore.pairSolos). 룸타입이나 비고에 싱글이 있는 팀은 건드리지 않는다. 수기·확정(D-7) 배정도 그대로 둔다.
+//   · 트윈이 없으면 원래대로 둔다(미배정을 늘리지 않는다). 짝지은 방에는 다른 팀이 들어가지 않고, 층 모으기도 이 방은 옮기지 않는다.
+function soloCands(gs, rowsOf, all, memsOf){
+  const out=[]; gs.forEach(g=>{ if(!teamGroupKey(g.event_seq)||isFrozenSeq(g.event_seq)||/싱글|single|シングル/i.test([g.room_type,g.remark_local,g.remark].join(' '))||(memsOf(g)||[]).length%2===0) return; const route=autoRoute(g); if(!route||route.unit) return;
+    const rs=rowsOf(g.event_seq), alone=rs.filter(r=>r.check_in===g.dep&&r.check_out===g.arr&&!all.some(x=>x!==r&&x.member_id!==r.member_id&&x.inventory_id===r.inventory_id&&overlaps(r.check_in,r.check_out,x.check_in,x.check_out)));
+    const no=(memsOf(g)||[]).filter(m=>!all.some(r=>r.member_id===m.id)); let m=null, row=null;
+    if(alone.length===1&&!no.length){ row=alone[0]; m=(memsOf(g)||[]).find(x=>x.id===row.member_id); } else if(!alone.length&&no.length===1) m=no[0]; if(!m) return;
+    out.push({ id:m.id, g, m, row, route, dep:g.dep, arr:g.arr, key:[teamGroupKey(g.event_seq),route.fac,route.zone||''].join('|') }); }); return out; }
+function pairableSolos(){ if(!(window.SZCore&&SZCore.pairSolos)||!Object.keys(state.tgroup||{}).length) return 0;
+  const auto=state.rooms.filter(r=>r.assign_source==='auto'&&!frozenRow(r)); return SZCore.pairSolos(soloCands(state.guests.filter(g=>!String(g.status||'').includes('대기')),sq=>auto.filter(r=>r.event_seq===sq),state.rooms,g=>teamRoster(g.event_seq))).length; }
+function pairGroupSolos(plans, pending, holds, occ){
+  if(!(window.SZCore&&SZCore.pairSolos)||!Object.keys(state.tgroup||{}).length) return pending;
+  const pl={}; let n=0; plans.forEach(p=>{ pl[p.g.event_seq]=p; });
+  SZCore.pairSolos(soloCands(plans.map(p=>p.g), sq=>pending.filter(r=>r.event_seq===sq), pending.concat(occ), g=>teamRoster(g.event_seq))).forEach(x=>{
+    const who=[x.host].concat(x.mates), h=x.host, rows=who.map(w=>w.row).filter(Boolean), rest=pending.filter(r=>!rows.includes(r)), y27=!!(SZCore.roomTypeOn&&SZCore.roomTypeOn(h.dep)), fl=(pl[h.g.event_seq]||{}).floorOrder, ord=p=>fl?poolByFloorOrder(p,fl):p;
+    let pool; if(h.route.deluxe){ const gen=ord(roomPool(y27?{...h.route,genTypes:GEN_TYPES_27,twin3:true}:h.route,'general')), dl=ord(roomPool(h.route,'deluxe')); pool=who.some(w=>isMember(w.m))?dl.concat(gen):gen.concat(dl); } else pool=ord(roomPool(h.route,'general')).filter(v=>(v.capacity||0)>=2);
+    const keep=h.row?pool.find(v=>v.id===h.row.inventory_id):null, solo=_soloSpans; _soloSpans=solo.filter(s=>!rows.some(r=>r.inventory_id===s.id&&s.ci===r.check_in&&s.co===r.check_out));   /* 혼자 쓰려고 잡아 둔 표시를 풀고 고른다 */
+    const free=v=>!roomClosure(v.id,h.dep,h.arr)&&!isSoloRoom(v.id,h.dep,h.arr)&&roomUsedFor(v.id,h.dep,h.arr,rest,occ)===0&&(v.capacity||0)>=2, inv=(keep&&free(keep)?keep:null)||pool.find(free);
+    if(!inv){ _soloSpans=solo; return; }
+    pending=rest.concat(who.map(w=>mkRow(w.g,w.m,inv))); _soloSpans.push({id:inv.id,ci:h.dep,co:h.arr}); n++;
+    who.forEach(w=>{ for(let i=holds.length-1;i>=0;i--) if(holds[i]&&holds[i].seq===w.g.event_seq&&holds[i].cat==='oddLeft') holds.splice(i,1); });
+  });
+  //  짝지어 비운 싱글 객실을, 싱글이 모자라 보류된 다른 팀의 남은 1명에게 준다(예약순)
+  if(n) holds.filter(h=>h&&h.cat==='oddLeft').forEach(h=>{ const p=pl[h.seq]; if(!p||!p.route.floorOnly) return; const no=p.roster.filter(m=>!pending.some(r=>r.member_id===m.id)&&!(occ||[]).some(r=>r.member_id===m.id)); if(no.length!==1) return; holds.splice(holds.indexOf(h),1); placeLeftovers(p.g,p.route,no,null,pending,holds,occ,p.floorOrder,null); });
+  return pending;
+}
+
 // ── 팀 지정(手配書 묶음)된 팀의 방을 한 층으로(Min 2026-12-24 「팀 지정된 팀을 한 층에 모아줘」) ──
 //   누가 어느 등급을 받는지는 위의 배정이 정한 그대로이고, 여기서는 호텔동 안에서 같은 등급의 방 번호만 맞바꾼다(SZCore.gatherTeamFloors).
 //   수기·확정(D-7)·다른 달 배정(occ)은 움직이지 않는다. 묶음의 방이 이미 그렇게 고정돼 있으면 그 층으로 모인다.
@@ -5474,6 +5503,7 @@ async function autoAssign(){
     for(const plan of plans) placePlan(plan,'member');    // ① 회원 짝 먼저(전 팀, 예약순)
     for(const plan of plans) placePlan(plan,'general');   // ② 일반 짝(전 팀, 예약순)
     placeSobo();                                          // ③ 호텔이 다 차서 전원 미배정인 관내별장 팀만 소보별장(→8명이면 아소별장)로(Min 2026-09)
+    pending=pairGroupSolos(plans, pending, holds, occ);   // ③-2 팀 지정된 팀끼리 혼자 남은 사람을 트윈으로 짝짓기(Min 2026-12-24)
     gatherGroups(pending, occ);                           // ④ 팀 지정(手配書 묶음)된 팀을 한 층으로 — 같은 등급끼리 자리만 맞바꾼다(Min 2026-12-24)
 
     // 객실 마스터에 호수(room_no)가 비어 있는 방이 있으면 insert 가 통째로 실패한다

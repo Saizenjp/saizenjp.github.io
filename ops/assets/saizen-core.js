@@ -3152,6 +3152,31 @@
   //  c = {prices:{숙소:1인 1박 싱글 단가}, cartFee, cart:[{date,qty}], solo:혼자 쓰는 방 수(배정이 끝난 팀만, 아니면 null), prepaid:선납 싱글 금액, extras:[settle_extras], saved:{single|cart: 사람이 정한 값}, manual:[손으로 넣은 줄], fx}
   // 정산에서 빼는 줄 — 60박을 넘으면 손님이 아니라 객실만 잡아 둔 것이다(2027-03 의 299박 1건, Min 2026-12-24 「정산에서 빼」). B2B 정산·통합 정산이 같이 쓴다. 뺀 줄은 화면에 행사번호로 적는다.
   function settleSkip(nights) { return +nights > 60; }
+  // 홀수 인원인데 룸타입에 싱글이 없는 예약(2027~) — 트윈만으로는 1명이 남는다. 프로그램이 바꾸지 않고 메리트가 엠클릭 룸타입을 고친다(Min 2026-12-24).
+  //   별장(「4인」「8인」)은 한 채를 함께 쓰므로 보지 않는다. 비고에 싱글이 적혀 있으면 그 요청을 따른다.
+  function oddNoSingle(t) {
+    var p = +t.pax || 0, s = String(t.room_type || ''); return !(t.mates && t.mates.ok) && roomTypeOn(t.dep) && p % 2 === 1 && !/싱글|single|シングル/i.test(s) && !/\d\s*인|person|트리플|triple/i.test(s) && !JS_SINGLE_RE.test(String(t.remark || ''));
+  }
+  // 팀 지정으로 묶인 팀은 합쳐서 본다 — 1인 팀도 다른 팀과 합쳐 짝수면 트윈이 맞다(Min 2026-12-24).
+  //   list=[{event_seq,group,dep,arr,accom,pax,room_type,remark}] → {event_seq:{ok,pax}} (묶인 팀만). 일정이 달라도 되게 밤마다 센다.
+  //   ok = 그 팀이 묵는 모든 밤에 묶음 인원이 짝수이거나 그 밤에 싱글로 잡힌 팀이 함께 있다. 남는 1명은 묶음에서 한 팀만 알린다(나머지는 ok).
+  function groupMates(list) {
+    var by = {}, out = {}, day = function (s) { return Math.round(Date.parse(String(s).slice(0, 10) + 'T00:00:00Z') / 864e5); };
+    (list || []).forEach(function (t) { if (t.group && t.dep && t.arr) { var k = t.group + '|' + (t.accom || ''); (by[k] = by[k] || []).push({ s: t.event_seq, p: +t.pax || 0, a: day(t.dep), b: day(t.arr), sg: /싱글|single|シングル/i.test(String(t.room_type || '')) || JS_SINGLE_RE.test(String(t.remark || '')) }); } });
+    Object.keys(by).forEach(function (k) { var l = by[k]; if (l.length < 2) return; var bad = {};
+      l.forEach(function (t) { bad[t.s] = []; var mx = 0; for (var n = t.a; n < t.b; n++) { var on = l.filter(function (x) { return x.a <= n && n < x.b; }), sum = on.reduce(function (z, x) { return z + x.p; }, 0); mx = Math.max(mx, sum); if (sum % 2 && !on.some(function (x) { return x.sg; })) bad[t.s].push(n); } out[t.s] = { ok: !bad[t.s].length, pax: mx }; });
+      l.filter(function (t) { return !out[t.s].ok && t.p % 2; }).forEach(function (t) { if (l.some(function (x) { return x.p % 2 && !x.sg && x.s > t.s && bad[x.s].some(function (n) { return bad[t.s].indexOf(n) >= 0; }); })) out[t.s].ok = true; });
+    });
+    return out;
+  }
+  // 묶음에서 혼자 남은 사람끼리 짝짓기 — list=[{id,dep,arr,key}](key 가 같은 사람끼리) → [{host,mates:[…]}]
+  //   한 사람이 묵는 모든 밤을 다른 사람들이 빈틈없이 채울 때만 짝을 짓는다(일정이 다르면 앞뒤로 두 사람이 이어서 채워도 된다). 하룻밤이라도 혼자면 짝짓지 않는다.
+  function pairSolos(list) {
+    var left = (list || []).slice().sort(function (a, b) { var la = Date.parse(a.arr) - Date.parse(a.dep), lb = Date.parse(b.arr) - Date.parse(b.dep); return lb - la || (a.dep < b.dep ? -1 : a.dep > b.dep ? 1 : 0); }), out = [];
+    var fill = function (from, to, pool) { if (from === to) return []; for (var i = 0; i < pool.length; i++) { var x = pool[i]; if (x.dep !== from || x.arr > to) continue; var r = fill(x.arr, to, pool.filter(function (y) { return y !== x; })); if (r) return [x].concat(r); } return null; };
+    while (left.length) { var h = left.shift(), m = fill(h.dep, h.arr, left.filter(function (x) { return x.key === h.key; })); if (m && m.length) { out.push({ host: h, mates: m }); left = left.filter(function (x) { return m.indexOf(x) < 0; }); } }
+    return out;
+  }
   function jointSettle(t, c) {
     c = c || {}; var issues = [], items = [], add = function (k) { if (issues.indexOf(k) < 0) issues.push(k); };
     var f = b2bFees(t.pax, t.nights, t.accom, t.dep, t.room_type, { remark: t.remark, product: t.product }), sv = c.saved || {};
@@ -3175,9 +3200,12 @@
     if (rt) { need = rt.kind === 'mixed' && mk ? +mk[1] : rt.n; found = 'type'; } else if (rk && rk.kind !== 'blocked') { need = mk ? +mk[1] : (rk.kind === 'all' ? t.pax : 0); found = 'remark'; }
     need = Math.min(need, t.pax || 0); var solo = c.solo == null ? null : +c.solo, fixed = !!(sv.single && (sv.single.qty != null || sv.single.waived));   // 사람이 수량을 정했거나 받지 않기로 한 팀만 수 확인에서 뺀다(내는 곳만 정한 것은 수를 확인한 것이 아니다)
     if (!exSingle || sv.single) {
-      if (found && solo != null && need !== solo && !fixed) add('singleCount');
-      if (rt && rt.kind === 'mixed' && !mk && solo == null && !fixed) add('singleMix');   // 「싱글,트윈」인데 몇 명인지 모른다 — 방 배정이 끝나면 혼자 쓰는 방 수로 대조한다
-      if (!found && solo > 0) { if (!fixed) add('singleExtra'); need = solo; found = 'room'; }
+      //  「싱글,트윈」은 3명(싱글1·트윈1)·4명(싱글2·트윈1)이면 답이 하나다. 5명부터는 몇 실인지 적혀 있어야 안다 — 안 적혔으면 방배정을 따르고, 방배정도 없거나 말이 안 되면 알린다.
+      var many = rt && rt.kind !== 'all' && !mk && t.pax !== 3 && t.pax !== 4, odd = !found && oddNoSingle(t) && solo !== 0;
+      if (many && !fixed) { if (solo > 0 && solo < t.pax && solo % 2 === t.pax % 2) need = solo; else add('singleMix'); }
+      else if (found && solo != null && need !== solo && !fixed) add('singleCount');
+      if (odd && !fixed) add('oddSingle');
+      if (!found && solo > 0) { if (!fixed && !(odd && solo === 1)) add('singleExtra'); need = solo; found = 'room'; }
       if (found || sv.single) {
         var price = (c.prices || {})[t.accom], it = { kind: 'single', people: need, found: found, qty: need * (t.nights || 0), unit: price == null ? null : +price, noPrice: price == null, payer: payerFromRemark(t.remark, JS_SINGLE_RE) };
         if (!it.payer && found !== 'room') { it.payer = 'merit'; it.assumed = true; }   // 지불 표기가 없는 싱글 = 메리트 송금(Min 2026-12-24). 방 배정에서만 드러난 1인 1실은 받을지부터 정해야 하므로 비워 둔다
@@ -3202,17 +3230,20 @@
     return r;
   }
   // 혼자 쓰는 사람 수 — rs=[{id,member_id,inventory_id,check_in,check_out}](한 팀의 배정). 전원 배정이 끝나지 않았으면 null(아직 모른다)
-  function soloCount(rs, pax) {
+  //   byRoom = {객실: 배정들}을 주면 다른 팀과 함께 쓰는 방도 함께 쓰는 것으로 센다(묶인 팀끼리 트윈을 나눠 쓴다)
+  function soloCount(rs, pax, byRoom) {
     var who = {}, alone = {}; (rs || []).forEach(function (x) { who[x.member_id] = 1; }); if (!(pax > 0) || Object.keys(who).length < pax) return null;
-    rs.forEach(function (x) { if (!rs.some(function (y) { return y.id !== x.id && y.inventory_id === x.inventory_id && y.check_in < x.check_out && x.check_in < y.check_out; })) alone[x.member_id] = 1; });
+    rs.forEach(function (x) { if (!((byRoom && byRoom[x.inventory_id]) || rs).some(function (y) { return y.id !== x.id && y.inventory_id === x.inventory_id && y.check_in < x.check_out && x.check_in < y.check_out; })) alone[x.member_id] = 1; });
     return Object.keys(alone).length;
   }
   // 담당자가 고칠 것(금액 없이) — 특이 예약 감시의 「싱글·카트 확인」. 통합 정산과 같은 계산에서 고칠 수 있는 것만 골라낸다.
   //   sig = 확인함 도장에 남기는 값. 룸타입·인원·방 배정·카트·비고 가운데 하나라도 바뀌면 달라져서 다시 목록에 나온다(비고 원문은 저장하지 않는다).
-  var FIELD_ISSUES = ['singleCount', 'singleExtra', 'singleMix', 'cartNone', 'cartCheck', 'pax', 'seg'];
+  var FIELD_ISSUES = ['oddSingle', 'singleCount', 'singleExtra', 'singleMix', 'cartNone', 'cartCheck', 'pax', 'seg'];
+  //   고칠 곳 — merit = 엠클릭(메리트), site = 이 시스템(방배정·전기카트)
+  var FIELD_BY = { oddSingle: 'merit', singleMix: 'merit', cartCheck: 'merit', pax: 'merit', seg: 'merit', singleCount: 'site', singleExtra: 'site', cartNone: 'site' };
   function fieldCheck(t, c) {
     var j = jointSettle(t, { cart: c.cart, solo: c.solo, cartFee: 0, prices: {} }), is = FIELD_ISSUES.filter(function (k) { return j.issues.indexOf(k) >= 0; });
-    var sg = j.items.filter(function (x) { return x.kind === 'single'; })[0], raw = [is.join(','), t.pax, t.listN, t.room_type || '', c.solo == null ? '' : c.solo, (c.cart || []).map(function (x) { return x.date + 'x' + x.qty; }).sort().join(','), t.remark || ''].join('|'), h = 5381;
+    var sg = j.items.filter(function (x) { return x.kind === 'single'; })[0], raw = [is.join(','), t.pax, t.mates ? t.mates.pax : '', t.listN, t.room_type || '', c.solo == null ? '' : c.solo, (c.cart || []).map(function (x) { return x.date + 'x' + x.qty; }).sort().join(','), t.remark || ''].join('|'), h = 5381;
     for (var i = 0; i < raw.length; i++) h = ((h * 33) ^ raw.charCodeAt(i)) >>> 0;
     return { issues: is, single: sg && sg.found !== 'room' ? sg.people : 0, solo: c.solo == null ? null : +c.solo, sig: h.toString(36) + raw.length.toString(36) };
   }
@@ -3825,6 +3856,10 @@
     soloCount: soloCount,
     fieldCheck: fieldCheck,
     FIELD_ISSUES: FIELD_ISSUES,
+    FIELD_BY: FIELD_BY,
+    oddNoSingle: oddNoSingle,
+    groupMates: groupMates,
+    pairSolos: pairSolos,
     fxBaseDate: fxBaseDate,
     fxApplyDate: fxApplyDate,
     yenToWon: yenToWon,
