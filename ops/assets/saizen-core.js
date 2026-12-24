@@ -3127,6 +3127,13 @@
   // ════ 통합 정산(메리트 ↔ 사이젠, Min 2026-12-24) — ops/hub/settle_joint.html ════
   //   지상비(b2bFees 와 같은 식) + 추가 비용(싱글·카트·가산/차감·손으로 넣은 줄)을 한 팀 한 줄로 만들고, 누가 내는지와 확인할 것을 가른다.
   //   원화 = 출발월 두 달 전 1일 하나은행 「현찰 살 때」 최초 회차(예: 6월 출발 → 4월 1일). 환율은 100엔당 원.
+  //  그 환율을 실제로 가져올 날 = 기준일이 은행 휴무일(토·일·신정·삼일절·근로자의날)이면 직전 영업일(Min 2026-12-24 「직전 영업일 환율」).
+  //   설·추석 연휴가 월말·월초에 걸리는 해는 사람이 화면에서 적용일을 고친다.
+  function fxApplyDate(dep) {
+    var b = fxBaseDate(dep); if (!b) return ''; var d = new Date(b + 'T00:00:00Z');
+    var off = function () { var w = d.getUTCDay(); return w === 0 || w === 6 || /-(01-01|03-01|05-01)$/.test(d.toISOString().slice(0, 10)); };
+    while (off()) d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10);
+  }
   function fxBaseDate(dep) {
     var m = /^(\d{4})-(\d{2})/.exec(String(dep == null ? '' : dep)); if (!m) return '';
     var n = +m[1] * 12 + (+m[2] - 1) - 2; return Math.floor(n / 12) + '-' + ('0' + (n % 12 + 1)).slice(-2) + '-01';
@@ -3790,6 +3797,7 @@
     orderGroup: orderGroup,
     teamMarks: teamMarks,
     fxBaseDate: fxBaseDate,
+    fxApplyDate: fxApplyDate,
     yenToWon: yenToWon,
     payerFromRemark: payerFromRemark,
     jointSettle: jointSettle,

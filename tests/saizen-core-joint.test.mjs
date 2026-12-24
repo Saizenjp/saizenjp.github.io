@@ -69,3 +69,8 @@ test('내는 곳만 정한 것은 싱글 수를 확인한 것이 아니다', () 
 test('박수가 비정상으로 긴 줄은 확인할 것으로 모인다', () => {
   assert.ok(J({ nights: 299 }).issues.includes('nights')); assert.ok(!J({ nights: 28 }).issues.includes('nights'));
 });
+
+test('기준일이 은행 휴무일이면 직전 영업일 환율', () => {
+  const w = { '2027-01': '2026-10-30', '2027-02': '2026-12-01', '2027-03': '2026-12-31', '2027-05': '2027-02-26', '2027-06': '2027-04-01', '2027-07': '2027-04-30', '2027-10': '2027-07-30' };
+  Object.keys(w).forEach(k => assert.equal(C.fxApplyDate(k), w[k], k)); assert.equal(C.fxApplyDate(''), '');
+});
