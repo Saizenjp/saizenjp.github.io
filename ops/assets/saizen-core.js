@@ -3124,6 +3124,31 @@
     return String(tag == null ? '' : tag).replace(/-(\d+)([A-Za-z]*)$/, function (m, n, s) { return s ? '-' + s : ''; });
   }
 
+  // ── 비고의 팀 표기로 짝 예약 찾기 — teamPartners(예약들, 대표 생년을 주는 함수, {loose}) → (예약) => {hits:[예약], doubt:[이름]} ──
+  //   비고에는 이름만 있으므로 동명이인·다른 방문을 걸러야 한다(2027년에 같은 이름의 대표가 여럿이다).
+  //   · 자기 이름은 찾지 않는다. · 일정이 겹치는 예약이 먼저. 겹치지 않고 이틀 안으로 붙기만 했으면 그쪽 비고에도 이 팀이 적혀 있을 때만(loose=true 면 안 적혀 있어도).
+  //   · 같은 때에 같은 이름의 다른 사람(생년이 다름)이 둘 이상이면 이 팀을 적은 쪽만. 그래도 가릴 수 없으면 묶지 않고 doubt 로 돌려준다.
+  function teamPartners(list, birthOf, o) {
+    var byRep = {}, byNo = {}, mk = {}, nm = function (b) { return String(b.rep_name || '').trim(); };
+    (list || []).forEach(function (b) { mk[b.event_seq] = teamMarks(b.remark_local); if (nm(b)) (byRep[nm(b)] = byRep[nm(b)] || []).push(b); if (b.event_no) byNo[String(b.event_no).trim()] = b; });
+    var gap = function (a, b) { return stayGap(a.dep_date, a.arr_date, b.dep_date, b.arr_date); };
+    return function (b) {
+      var m = mk[b.event_seq] || teamMarks(b.remark_local), out = [], doubt = [];
+      var add = function (x) { if (x.event_seq !== b.event_seq && out.indexOf(x) < 0) out.push(x); };
+      if (m.nos.length) { m.nos.forEach(function (n) { var x = byNo[n], g = x && gap(b, x); if (x && g != null && g <= TEAM_NEAR) add(x); }); return { hits: out, doubt: doubt }; }
+      m.names.forEach(function (n) {
+        if (n === nm(b)) return;
+        var mutual = function (x) { var k = mk[x.event_seq]; return k.names.indexOf(nm(b)) >= 0 || (b.event_no && k.nos.indexOf(String(b.event_no).trim()) >= 0); };
+        var c = (byRep[n] || []).filter(function (x) { var g = gap(b, x); return x.event_seq !== b.event_seq && g != null && g <= TEAM_NEAR; });
+        var pool = c.filter(function (x) { return gap(b, x) < 0; }); if (!pool.length) pool = (o && o.loose) ? c : c.filter(mutual);
+        var people = function (l) { var s = {}; l.forEach(function (x) { var y = birthOf(x); if (y) s[y] = 1; }); return Object.keys(s).length; };
+        if (people(pool) > 1) { var t = pool.filter(mutual); if (t.length && people(t) <= 1) pool = t; else { doubt.push(n); return; } }
+        pool.forEach(add);
+      });
+      return { hits: out, doubt: doubt };
+    };
+  }
+
   // ── 팀 지정(手配書 묶음)된 팀의 방을 한 층으로 모으기 ──
   //   자동배정이 끝난 결과에서 **자리만 맞바꾼다** — 방 등급은 그대로, 방을 잃는 사람 없음, 수기·확정(fixed) 배정은 움직이지 않는다.
   //   ① 목표 층의 같은 등급 빈 방으로 옮기고 ② 없으면 그 방의 팀(묶음이 아닌 팀)을 다른 방으로 옮긴 뒤 들어간다.
@@ -3686,6 +3711,7 @@
     personTagN: personTagN,
     orderGroup: orderGroup,
     teamMarks: teamMarks,
+    teamPartners: teamPartners,
     nearCancels: nearCancels,
     NEAR_CANCEL_DAYS: NEAR_CANCEL_DAYS,
     rosterGaps: rosterGaps,
