@@ -582,6 +582,14 @@ function repMember(t){ const ms=t.members||[]; return ms.find(m=>m.is_rep)||ms[0
 function portOf(origin,flight){ try{ return (window.SZCore&&SZCore.originPort)?SZCore.originPort(origin,flight):''; }catch(e){ return ''; } }
 function flightLine(t,mem){ const rep=repMember(t), m=(mem&&(mem.dep_flight||mem.ret_flight))?mem:rep; if(!m) return {in:'',out:''}; /* mem = 그 사람의 항공편(네임택) — 편이 비어 있으면 대표자 편 */ const port=portOf(m.origin||t.origin,m.dep_flight||t.airline);
   return { in:[m.dep_flight,hhmm(m.loc_arr_time)?hhmm(m.loc_arr_time)+'着':'',port].filter(Boolean).join(' '), out:[m.ret_flight,hhmm(m.ret_dep_time)?hhmm(m.ret_dep_time)+'発':''].filter(Boolean).join(' ') }; }
+//  名簿 인쇄의 항공 줄(Min 2026-12-27) — 항공사 이름은 편명 앞 두 자리로 정한다(가는 편과 오는 편의 항공사가 다른 팀이 있다). 모르는 코드는 명단의 항공사 값을 그대로 적는다.
+const AIR_JA={KE:'大韓航空',OZ:'アシアナ航空',TW:'トリニティ航空',ZE:'イースター航空',BX:'エアプサン',LJ:'ジンエアー','7C':'チェジュ航空',RS:'エアソウル',RF:'エアロK航空',OD:'バティック・エア',MH:'マレーシア航空',AK:'エアアジア',D7:'エアアジアX',VN:'ベトナム航空'};
+function airJa(flight,air){ const f=String(flight||'').trim().toUpperCase(), c=f.slice(0,2); return AIR_JA[c]||(/^[A-Z0-9]{2}$/.test(String(air||''))||/미정/.test(String(air||''))?'':String(air||'')); }
+//  팀 전원이 같은 편이면 IN·OUT 두 줄, 편이 갈리면 편마다 이름을 붙인다. 콤보 팀은 이 숙소 기간과 항공 날짜가 달라 날짜도 적는다.
+function rosterAir(t){ const by=new Map(); (t.members||[]).forEach(m=>{ const x=(m.dep_flight||m.ret_flight)?m:(repMember(t)||m), k=[x.dep_flight,x.ret_flight,x.loc_arr_time,x.ret_dep_time].join('|'); let g=by.get(k); if(!g) by.set(k,g={x,ns:[]}); g.ns.push(m.name_en||m.name_kr||''); });
+  const L=[...by.values()].map(({x,ns})=>{ const port=portOf(x.origin||t.origin,x.dep_flight||t.airline), one=(io,ds,fl,tm)=>`${io} ${t.combo&&ds?mmdd(ds)+' ':''}${fl?[airJa(fl,x.airline),fl,tm].filter(Boolean).join(' '):'未定'}`;
+    return [one('IN',t.fullDep,x.dep_flight,[hhmm(x.loc_arr_time)?hhmm(x.loc_arr_time)+'着':'',port?'（'+port+'）':''].join('')),one('OUT',t.fullArr,x.ret_flight,hhmm(x.ret_dep_time)?hhmm(x.ret_dep_time)+'発':'')].map(esc).join('<br>')+(by.size>1?`<small>${esc(ns.join(' ／ '))}</small>`:''); });
+  return L.join('')||'—'; }
 //  번호 줄 = 엠클릭 행사번호 + (LGC 에서 받아 이관한 예약이면) LGC 예약번호(Min 2026-11-25)
 function noLine(t){ return '#'+t.no+(t.lgc&&t.lgc!==t.no?' · '+t.lgc:''); }
 function visible(){ return TEAMS.filter(t=>!BR.size||BR.has(t.brand)); }
@@ -1486,6 +1494,7 @@ function printRoster(t){
   return popup(`roster_${t.seq}`, `@page{size:A4 portrait;margin:14mm} td,th{font-size:10.5pt;padding:2mm 2.5mm} .meta{display:grid;grid-template-columns:auto 1fr;gap:1mm 6mm;font-size:10.5pt;margin:3mm 0 5mm} .meta b{color:#333} .as{margin-top:5mm;font-size:10.5pt;break-inside:avoid} .as h3{font-size:11pt;margin:0 0 1.5mm;border-bottom:1px solid #333;padding-bottom:1mm} .as div{padding:.8mm 0} .as b{display:inline-block;min-width:22mm}`,
     `<h1>${esc(P.roster)} <small>${esc(t.rep)} 様 · ${t.pax}名 · ${esc(noLine(t))}</small></h1>
      <div class="meta"><b>${esc(P.period)}</b><span>${esc(t.dep)}（${esc(wd(t.dep))}）〜 ${esc(t.arr)}（${esc(wd(t.arr))}） ${nightsOf(t).length}${esc(P.nights)}</span><b>${esc(P.agency)}</b><span>${esc(agencyOf(t))}</span>
+       <b>${esc(P.air)}</b><span>${rosterAir(t)}</span>
        <b>${esc(P.hotel)}</b><span>${inJa(()=>esc(hotelName(h)||o.hotel_note||'—')+' '+esc(roomsText(o)))}</span><b>${esc(P.golf)}</b><span>${inJa(()=>(defCourse()?[esc(courseName(defCourse()))]:[]).concat(g.map(r=>`${esc(mmdd(r.play_date))} ${esc(courseName(courseById(r.course_id))||r.course_note||'')} ${esc(r.tee_time||'')}`)).join('<br>'))||'—'}</span></div>
      <table><thead><tr><th>${esc(P.no)}</th><th>${esc(P.name)}</th><th>${esc(P.gender)}</th>${as?`<th>${esc(P.room)}</th><th>${esc(P.grp)}</th>`:''}<th>${esc(P.note)}</th></tr></thead><tbody>${trs}</tbody></table>
      ${blocks}
