@@ -316,13 +316,14 @@
 
   // ── 예약 현황(booking_status.html, Min 2026-12-30) — 팀 단위 예약을 날짜·숙소·출발지로 센다. 대기 예약은 부르는 쪽이 뺀다. ──
   //  place = 방배정 화면의 숙소 칸(PLACE_ITEMS)과 같은 구분 — 2026 「관내별장」 상품은 호텔에 배정하므로 호텔.
-  var BK_PORTS = ['ICN', 'PUS', 'CJJ', 'KMJ', 'LOCAL', 'NONE'], BK_NIGHTS = ['n2', 'n3', 'n4', 'n6', 'n7', 'n8'];
+  var BK_PORTS = ['ICN', 'PUS', 'CJJ', 'LOCAL', 'NONE'], BK_NIGHTS = ['n2', 'n3', 'n4', 'n6', 'n7', 'n8'];
   var BK_FACS = ['야마나미리조트', '쿠주힐즈', '간지호텔', '시즈노야도 료칸'];
+  //  출발지 규칙은 방문 통계(SQL 248 visitor_stats)와 같다 — 고치면 둘 다. 「구마모토」는 도착지가 잘못 적힌 것이라 항공사로 가른다(명단에는 인천으로 들어온다).
   function bookingRow(b) {
     var dep = String(b.dep_date || '').slice(0, 10), arr = String(b.arr_date || '').slice(0, 10), fac = accomFromProduct(b.product_name) || '기타', st = saleTypeFromProduct(b.product_name, fac);
     var n = Math.max(0, Math.round((Date.parse(arr + 'T00:00:00Z') - Date.parse(dep + 'T00:00:00Z')) / 86400000)) || 0;
     var o = String(b.origin || '').trim(), al = String(b.airline || '').toUpperCase(), port;
-    if (o) port = /부산|김해/.test(o) ? 'PUS' : /인천/.test(o) ? 'ICN' : /청주/.test(o) ? 'CJJ' : /구마모토/.test(o) ? 'KMJ' : o;
+    if (o) port = /부산|김해/.test(o) ? 'PUS' : /인천/.test(o) ? 'ICN' : /청주/.test(o) ? 'CJJ' : /구마모토/.test(o) ? (/^ZE/.test(al) ? 'PUS' : 'ICN') : o;
     else port = st === '현지예약' ? 'LOCAL' : /^ZE/.test(al) ? 'PUS' : /^TW/.test(al) ? 'ICN' : 'NONE';
     var place = fac === '야마나미리조트' ? ({ '돔하우스': '돔하우스', '소보 테라스': '소보5동', '히노키 스테이': '소보별장', '아소별장': '아소별장' }[st] || '호텔') : fac === '시즈노야도 료칸' ? '시즈노야도' : fac;
     return { dep: dep, arr: arr, pax: Number(b.pax) || 0, nights: n, fac: fac, place: place, port: port, nk: n <= 2 ? 'n2' : n === 3 ? 'n3' : n === 4 ? 'n4' : n <= 6 ? 'n6' : n === 7 ? 'n7' : 'n8' };
