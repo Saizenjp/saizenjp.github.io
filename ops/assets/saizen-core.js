@@ -1781,6 +1781,12 @@
     var d = parseLocalDate(date); if (!d || isNaN(d)) return '-';
     return (d.getMonth() + 1) + '/' + d.getDate() + '(' + weekday(date, lang) + ')';
   }
+  // 기간 = 'M/D(수)~M/D(금)' · 달 = 2026년 12월 — 화면 표기 기준표(Min 2026-12-31 「표기 통일 진행」)
+  function mdWdSpan(a, b, lang) { return mdWd(a, lang) + '~' + mdWd(b, lang); }
+  function ymLabel(ym, lang) {
+    var m = /^(\d{4})-(\d{2})/.exec(String(ym == null ? '' : ym)); if (!m) return '';
+    return lang === 'ko' ? m[1] + '년 ' + Number(m[2]) + '월' : lang === 'en' ? m[1] + '-' + m[2] : m[1] + '年' + Number(m[2]) + '月';
+  }
   function isWeekendDay(date) {
     var d = parseLocalDate(date); if (!d || isNaN(d)) return false;
     var w = d.getDay(); return w === 0 || w === 6;
@@ -3841,6 +3847,8 @@
     partnerRoomSlots: partnerRoomSlots, partnerRoomLabel: partnerRoomLabel, partnerRooming: partnerRooming, partnerGolfGroups: partnerGolfGroups, partnerFormPins: partnerFormPins, partnerFlightFix: partnerFlightFix,
     nmCodeConflict: nmCodeConflict,
     weekday: weekday,
+    mdWdSpan: mdWdSpan,
+    ymLabel: ymLabel,
     mdWd: mdWd,
     isWeekendDay: isWeekendDay,
     JP_HOLIDAYS: JP_HOLIDAYS,
