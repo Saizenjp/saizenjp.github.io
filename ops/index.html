@@ -46,6 +46,9 @@
   .td-go{flex:none;font-size:12px;color:var(--muted);white-space:nowrap}
   .td-row.need{background:#fff7ed} .td-row.need .td-k{color:#9a5b12}
   .regbox{margin-top:10px;font-size:12.5px;color:var(--text2)} .regbox .old{color:#8a5a12;font-weight:700} .regbox .so-fbody{display:flex;flex-wrap:wrap;gap:6px 12px}
+  .mq{display:flex;align-items:center;gap:10px;margin:12px 0 4px} .mq input{flex:1;max-width:420px;min-width:0;font:inherit;font-size:15px;padding:9px 14px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text)}
+  .mq input:focus{outline:2px solid var(--accent);outline-offset:1px} .mq span{font-size:12.5px;color:var(--muted)}
+  .mq-off{display:none!important}
   .group{margin-top:22px}
   .group > h3{
     font-size:11px;font-weight:800;color:var(--text2);letter-spacing:.08em;
@@ -153,7 +156,7 @@
   .gnav.side a.on{background:var(--accentSoft);color:var(--accent)}
   body.gnav-side .wrap .group{scroll-margin-top:70px}
 </style>
-<link rel="stylesheet" href="assets/saizen-ops.css?v=59.7">
+<link rel="stylesheet" href="assets/saizen-ops.css?v=59.8">
 </head>
 <body>
 <div class="topbar so-bar">
@@ -207,6 +210,9 @@
     <div class="wxrow" id="wx-row-0" style="display:none"><div class="wxname" data-i18n="ix_wxYama">야마나미(아소)</div><div class="wxdays" id="wx-days-0"></div></div>
     <div class="wxrow" id="wx-row-1" style="display:none"><div class="wxname" data-i18n="ix_wxKuma">구마모토 시내</div><div class="wxdays" id="wx-days-1"></div></div>
   </div>
+
+  <!-- 메뉴 찾기 — 카드 이름·설명에서 찾는다. 보이는 카드 안에서만(권한·숨김은 그대로). Enter = 첫 카드 열기 · Esc = 지우기 -->
+  <div class="mq" id="mq" style="display:none"><input id="mq-i" type="search" autocomplete="off"><span id="mq-n"></span></div>
 
   <div id="hm-bar" class="hm-bar" style="display:none"></div>
 
@@ -595,7 +601,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script src="assets/saizen-core.js?v=142"></script>
-<script src="assets/saizen-ops.js?v=59.7"></script>
+<script src="assets/saizen-ops.js?v=59.8"></script>
 <script>
 // ── 랜딩 게이트: 미로그인=안내 / 로그인=허용 카드만 표시 ──
 (function(){
@@ -790,8 +796,24 @@
       if(g.id==='admin-group' && !HM.admin){ g.style.display='none'; return; }
       g.style.display=[].some.call(cards,function(c){ return c.style.display!=='none'; })?'':'none';
     });
-    hmBar(n); regPlace();
+    hmBar(n); regPlace(); mqRun();
   }
+  // ── 메뉴 찾기 — 지금 보이는 카드(권한·개인 숨김 반영)만 대상. 후리가나(rt)는 빼고 찾는다 ──
+  function mqText(card){ var c=card.cloneNode(true); c.querySelectorAll('rt,.hm-tools').forEach(function(x){ x.remove(); }); return c.textContent.replace(/\s+/g,'').toLowerCase(); }
+  function mqRun(){
+    var box=document.getElementById('mq'), i=document.getElementById('mq-i'); if(!box||!i) return;
+    var cards=[].filter.call(document.querySelectorAll('.wrap .group .card'),function(c){ return c.style.display!=='none'&&c.dataset.perm==='1'; });
+    box.style.display=(cards.length>=8&&!HM.edit)?'flex':'none'; if(box.style.display==='none') i.value='';
+    i.placeholder=__so_plain(t('ix_mqPh')); i.setAttribute('aria-label',i.placeholder);
+    var q=i.value.replace(/\s+/g,'').toLowerCase(), n=0;
+    cards.forEach(function(c){ var ok=!q||mqText(c).indexOf(q)>=0; if(ok) n++; c.classList.toggle('mq-off',!ok); });
+    document.querySelectorAll('.wrap .group').forEach(function(g){ g.classList.toggle('mq-off',!!q&&![].some.call(g.querySelectorAll('.card'),function(c){ return cards.indexOf(c)>=0&&!c.classList.contains('mq-off'); })); });
+    document.getElementById('mq-n').textContent=q?(n?n+__so_plain(t('ix_mqN')):__so_plain(t('ix_mqNone'))):'';
+  }
+  document.addEventListener('input',function(e){ if(e.target&&e.target.id==='mq-i') mqRun(); });
+  document.addEventListener('keydown',function(e){ if(!e.target||e.target.id!=='mq-i'||e.isComposing) return;
+    if(e.key==='Escape'){ e.target.value=''; mqRun(); }
+    else if(e.key==='Enter'&&e.target.value.trim()){ var c=[].filter.call(document.querySelectorAll('.wrap .group .card:not(.mq-off)'),function(x){ return x.style.display!=='none'&&x.getAttribute('href'); })[0]; if(c) c.click(); } });
   function hmBar(n){
     var b=document.getElementById('hm-bar'); if(!b) return;
     if(!document.querySelector('.wrap .group .card[data-perm="1"]')){ b.style.display='none'; return; }
