@@ -314,6 +314,61 @@
     return '';
   }
 
+  // ── 예약 현황(booking_status.html, Min 2026-12-30) — 팀 단위 예약을 날짜·숙소·출발지로 센다. 대기 예약은 부르는 쪽이 뺀다. ──
+  //  place = 방배정 화면의 숙소 칸(PLACE_ITEMS)과 같은 구분 — 2026 「관내별장」 상품은 호텔에 배정하므로 호텔.
+  var BK_PORTS = ['ICN', 'PUS', 'CJJ', 'KMJ', 'LOCAL', 'NONE'], BK_NIGHTS = ['n2', 'n3', 'n4', 'n6', 'n7', 'n8'];
+  var BK_FACS = ['야마나미리조트', '쿠주힐즈', '간지호텔', '시즈노야도 료칸'];
+  function bookingRow(b) {
+    var dep = String(b.dep_date || '').slice(0, 10), arr = String(b.arr_date || '').slice(0, 10), fac = accomFromProduct(b.product_name) || '기타', st = saleTypeFromProduct(b.product_name, fac);
+    var n = Math.max(0, Math.round((Date.parse(arr + 'T00:00:00Z') - Date.parse(dep + 'T00:00:00Z')) / 86400000)) || 0;
+    var o = String(b.origin || '').trim(), al = String(b.airline || '').toUpperCase(), port;
+    if (o) port = /부산|김해/.test(o) ? 'PUS' : /인천/.test(o) ? 'ICN' : /청주/.test(o) ? 'CJJ' : /구마모토/.test(o) ? 'KMJ' : o;
+    else port = st === '현지예약' ? 'LOCAL' : /^ZE/.test(al) ? 'PUS' : /^TW/.test(al) ? 'ICN' : 'NONE';
+    var place = fac === '야마나미리조트' ? ({ '돔하우스': '돔하우스', '소보 테라스': '소보5동', '히노키 스테이': '소보별장', '아소별장': '아소별장' }[st] || '호텔') : fac === '시즈노야도 료칸' ? '시즈노야도' : fac;
+    return { dep: dep, arr: arr, pax: Number(b.pax) || 0, nights: n, fac: fac, place: place, port: port, nk: n <= 2 ? 'n2' : n === 3 ? 'n3' : n === 4 ? 'n4' : n <= 6 ? 'n6' : n === 7 ? 'n7' : 'n8' };
+  }
+  //  o = { unit:'day'|'month'|'year', from, to, facs:[…], ports:[…] } (고른 것이 없으면 전체)
+  //  → { buckets:[{ key, inT, inP, outT, outP, stay, d:{fac,place,port,nk} }], tot:(같은 모양) }. d.<구분>.<값> = { t:체크인 팀, p:체크인 인원, s:숙박(인·박) }
+  //  체크인 = 현지 체크인 날, 체크아웃 = 현지 체크아웃 날, 숙박 = 그날 밤 묵는 인원(체크아웃 날 밤은 빼고, 기간 앞에 들어온 팀도 센다). 달·해는 그 날들의 합.
+  function bookingStats(rows, o) {
+    var cut = o.unit === 'year' ? 4 : o.unit === 'month' ? 7 : 10, by = {}, keys = [], DAY = 86400000;
+    var mk = function (k) { return { key: k, inT: 0, inP: 0, outT: 0, outP: 0, stay: 0, d: { fac: {}, place: {}, port: {}, nk: {} } }; }, tot = mk('');
+    var a = Date.parse(o.from + 'T00:00:00Z'), z = Date.parse(o.to + 'T00:00:00Z'), iso = function (t) { return new Date(t).toISOString().slice(0, 10); };
+    for (var t = a; t <= z; t += DAY) { var k0 = iso(t).slice(0, cut); if (!by[k0]) { by[k0] = mk(k0); keys.push(k0); } }
+    var has = function (l, v) { return !l || !l.length || l.indexOf(v) >= 0; };
+    (rows || []).forEach(function (r) {
+      if (!has(o.facs, r.fac) || !has(o.ports, r.port)) return;
+      var add = function (date, f) { [by[date.slice(0, cut)], tot].forEach(function (b) { f(b); }); };
+      var cell = function (b, f) { ['fac', 'place', 'port', 'nk'].forEach(function (g) { var c = b.d[g][r[g]] || (b.d[g][r[g]] = { t: 0, p: 0, s: 0 }); f(c); }); };
+      if (r.dep >= o.from && r.dep <= o.to) add(r.dep, function (b) { b.inT++; b.inP += r.pax; cell(b, function (c) { c.t++; c.p += r.pax; }); });
+      if (r.arr >= o.from && r.arr <= o.to) add(r.arr, function (b) { b.outT++; b.outP += r.pax; });
+      for (var x = Math.max(a, Date.parse(r.dep + 'T00:00:00Z')), e = Math.min(z + DAY, Date.parse(r.arr + 'T00:00:00Z')); x < e; x += DAY)
+        add(iso(x), function (b) { b.stay += r.pax; cell(b, function (c) { c.s += r.pax; }); });
+    });
+    return { buckets: keys.map(function (k) { return by[k]; }), tot: tot };
+  }
+  //  JPEG 그림들을 한 장에 한 쪽씩 넣은 PDF 로 묶는다(A4). pages=[{ bytes:Uint8Array, w, h }] → Uint8Array. 그림은 쪽 폭에 맞추고 위에 붙인다.
+  function pdfFromJpegs(pages, land) {
+    var W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, parts = [], off = [], len = 0;
+    var raw = function (u) { parts.push(u); len += u.length; };
+    var put = function (s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; raw(u); };
+    var obj = function (n, s) { off[n] = len; put(n + ' 0 obj\n' + s); };
+    put('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    obj(2, '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pages.map(function (_, i) { return (3 + i * 3) + ' 0 R'; }).join(' ') + '] >>\nendobj\n');
+    pages.forEach(function (p, i) {
+      var n = 3 + i * 3, k = Math.min(W / p.w, H / p.h), w = (p.w * k).toFixed(2), h = (p.h * k).toFixed(2), c = 'q ' + w + ' 0 0 ' + h + ' 0 ' + (H - h).toFixed(2) + ' cm /P Do Q';
+      obj(n, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /P ' + (n + 2) + ' 0 R >> >> /Contents ' + (n + 1) + ' 0 R >>\nendobj\n');
+      obj(n + 1, '<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream\nendobj\n');
+      obj(n + 2, '<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.bytes.length + ' >>\nstream\n');
+      raw(p.bytes); put('\nendstream\nendobj\n');
+    });
+    var at = len, N = 3 + pages.length * 3, x = 'xref\n0 ' + N + '\n0000000000 65535 f \n';
+    for (var j = 1; j < N; j++) x += ('0000000000' + off[j]).slice(-10) + ' 00000 n \n';
+    put(x + 'trailer\n<< /Size ' + N + ' /Root 1 0 R >>\nstartxref\n' + at + '\n%%EOF\n');
+    var out = new Uint8Array(len), q = 0; parts.forEach(function (u) { out.set(u, q); q += u.length; }); return out;
+  }
+
   // 엠클릭 예약리스트 「룸타입」 열 → 싱글 요청(Min 2026-11-03 「3번은 그렇게 다 설정되어 있는거야」 = 엠클릭에서 그렇게 설정된 값이니 믿고 쓴다).
   //  값: 「싱글」 / 「싱글,트윈」 / 「트윈」 / 「컴팩트」 / 「본관(개인온천X)」 / 「별채(개인온천O)」 / 「4인(4PERSON)」 / 「8인(8PERSON)」 … (2027-07 예약리스트 실측)
   //  · 「싱글」(트윈 계열 없이) = 전원 1인 1실 → {kind:'all', n:인원}
@@ -2955,12 +3010,19 @@
     var out = {}; (keys || []).forEach(function (k) { if (k) { out[k] = 1; areaKids(k, out); for (var p = AREA_PARENT[k]; p; p = AREA_PARENT[p]) out[p] = 1; } });
     return Object.keys(out);
   }
+  function isHouseStaff(acc) {
+    if (!acc) return false;
+    if (acc.role === 'admin' || acc.role === 'manager') return true;
+    return (acc.areas || []).concat(acc.read_areas || []).some(function (a) { return a && a !== 'partner' && a !== 'malaysia' && String(a).indexOf('partner_') !== 0; });
+  }
   //  acc={role,areas,read_areas} · keys=[…](하나라도 맞으면 통과) → 'write' | 'read' | null
   function areaAllowed(acc, keys) {
     if (!acc) return null;
     if (acc.role === 'admin') return 'write';
     var ks = Array.isArray(keys) ? keys : String(keys || '').split(/[\s,]+/).filter(Boolean);
     if (!ks.length) return null;
+    //  'house' = 야마나미 직원이면 누구나(따로 체크하지 않는 화면 — 예약 현황, Min 2026-12-30). DB 의 is_house_staff() 와 같은 판정: 별도 상품 권한만 있는 계정은 아니다.
+    if (ks.indexOf('house') >= 0 && isHouseStaff(acc)) return 'write';
     var w = areaExpand(acc.areas || []);
     if (ks.some(function (k) { return w.indexOf(k) >= 0; })) return 'write';
     var r = areaExpand((acc.areas || []).concat(acc.read_areas || []));
@@ -3887,6 +3949,13 @@
     TEAM_NEAR: TEAM_NEAR,
     groupClusters: groupClusters,
     splitByReps: splitByReps,
-    clusterOf: clusterOf
+    clusterOf: clusterOf,
+    isHouseStaff: isHouseStaff,
+    BK_PORTS: BK_PORTS,
+    BK_NIGHTS: BK_NIGHTS,
+    BK_FACS: BK_FACS,
+    bookingRow: bookingRow,
+    bookingStats: bookingStats,
+    pdfFromJpegs: pdfFromJpegs
   };
 });
