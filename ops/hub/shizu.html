@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 志津の宿 予約表</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<style>
-  :root{
+<!-- 인쇄용 규칙 — 이 화면을 그대로 종이에 찍는다. 화면 디자인을 바꿔도 종이 규격·글자 크기는 전과 같게 따로 둔다 -->
+<style media="print">
+:root{
     --bg:#eef1ea; --surface:#ffffff; --surface2:#f6f8f2; --surface3:#e9ede1;
     --border:#d6dccb; --border2:#bcc4ad; --text:#1f2a18; --text2:#566049; --muted:#8a937c;
     --accent:#647548; --accent2:#9a7322; --accentSoft:#e4ecd9; --accentDeep:#4F5E38;
     --purple:#7c4dab; --purple2:#5e3a86; --purpleDim:#f0e8f7;
-    --redDim:#fde8e8; --green:#15803D;   /* 미배정 배지 바탕·「신규 등록」 글자 — 공용 CSS 에 없는 이름이라 여기서 정한다(빨강 글자 = --err · 흐린 글자 = --muted, 2026-12-04 공용 이름으로 합침) */
+    --redDim:#fde8e8; --green:#15803D;
     --ok:#2f7d4f; --warn:#9a7322; --err:#b13b2c; --mono:'SFMono-Regular',Consolas,Menlo,'SZJpMono',monospace;
   }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -51,16 +52,14 @@
   .stat .l{font-size:10.5px;color:var(--muted);font-weight:700}
   .stat .v{font-size:19px;font-weight:800;color:var(--accent);font-family:var(--mono)}
   .stat .s{font-size:10px;color:var(--muted)}
-  .shz-fail{flex-basis:100%;color:var(--err);font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}   /* 일부 조회 실패 — 사라지지 않는 안내 + 다시 불러오기 */
+  .shz-fail{flex-basis:100%;color:var(--err);font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .stat.ons .v{color:var(--purple2)}
-  /* 온천 사전신청 패널 */
   .ons-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
   .ons-item{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface2);font-size:12.5px}
   .ons-item.on{background:var(--purpleDim);border-color:var(--purple)}
   .ons-item input{width:16px;height:16px;accent-color:var(--purple)}
   .ons-item .rm{font-family:var(--mono);font-size:11px;color:var(--purple2);font-weight:700}
   .ons-item .dt{font-size:10.5px;color:var(--muted)}
-  /* 予約表 미리보기 = 실제 인쇄물과 동일(흑백 WYSIWYG). 화면·인쇄 동일 서식. */
   .pv-title{font-size:16px;font-weight:700;text-align:center;margin:6px 0 12px;letter-spacing:.05em}
   .shz-pv{border-collapse:collapse;margin-bottom:14px;width:100%;min-width:900px;font-size:11px;color:#1a1a1a}
   .shz-pv-empty td{background:#f7f7f7;color:#555;font-weight:700} .shz-pv-empty .shz-pv-dt{width:78px}
@@ -75,11 +74,10 @@
   .shz-pv-dt span{font-size:10px;color:#666}
   .shz-pv-io{font-size:10px;color:#333;letter-spacing:-.02em}
   .shz-pv-bd{font-size:10px;color:#333;letter-spacing:-.02em;text-align:right;background:#fff;line-height:1.3;white-space:nowrap}
-  /* 出発地 ICN/PUS — 팀 단위 태그(代表者 칸·미배정 행거 공용) */
   .shz-port{display:inline-block;font-size:9.5px;font-weight:800;line-height:1.5;border:1px solid #888;border-radius:3px;padding:0 4px;margin-right:4px;color:#222;background:#f2f2f2;vertical-align:middle}
   .shz-pv-lb{background:#ececec;font-weight:700;color:#1a1a1a;width:78px}
-  .shz-pv-nm{text-align:right;background:#fff;font-size:11px;line-height:1.3}   /* お名前=방 전원 여러 줄 */
-  .shz-pv-rep{text-align:center;background:#f7f7f4;font-size:13px;font-weight:800;color:#222}   /* 代表者=크게(인쇄와 같은 서열) */
+  .shz-pv-nm{text-align:right;background:#fff;font-size:11px;line-height:1.3}
+  .shz-pv-rep{text-align:center;background:#f7f7f4;font-size:13px;font-weight:800;color:#222}
   .shz-onsen-chk{display:inline-block;margin-right:3px;color:#c0392b;font-weight:900;font-size:12px;background:#fdecea;border:1px solid #e3a89f;border-radius:3px;padding:0 3px;line-height:1.3;vertical-align:middle}
   .shz-loc{display:inline-block;font-size:8.5px;font-weight:800;border:1px solid #999;border-radius:3px;padding:0 3px;margin:0 2px 0 0;color:#555;line-height:1.5;vertical-align:middle;letter-spacing:0}
   .oc.local{border-style:dashed}
@@ -115,7 +113,6 @@
   .to-in b{background:#1c62a8}
   .to-out b{background:#a86a1c}
   .to-seg small{color:var(--muted);font-weight:600}
-  /* 현지 전달사항 — 체크인/체크아웃 아래 참고 목록 */
   .nt-list{columns:2;column-gap:32px} .nt-list .nt-row{break-inside:avoid} @media(max-width:1000px){.nt-list{columns:1}}
   .nt-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--border);font-size:12.5px}
   .nt-row:first-of-type{border-top:none}
@@ -147,7 +144,6 @@
   .ap-tm{flex:1;font-size:11.5px;color:var(--muted)}
   .ap-room{min-width:150px}
   .pv-wrap{overflow-x:auto}
-  /* ── 인쇄: 팝업 없이 화면 예약표 미리보기(#pv-panel)를 그대로 인쇄. 고정 크기(축소 없음)+표별 페이지 자연 넘김 ── */
   @media print{
     @page{size:A4 landscape;margin:6mm}
     body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -161,7 +157,7 @@
     .pv-title{font-size:18px;font-weight:800;text-align:center;margin:2px 0 8px;letter-spacing:.05em;color:#000}
     .shz-pv{border-collapse:collapse;width:100%;margin:0 auto 6mm;page-break-inside:avoid;break-inside:avoid;color:#000}
     .shz-pv-empty td{background:#f5f5f5!important;color:#333;font-size:12px}
-    .shz-pv th,.shz-pv td{border:1.2px solid #333;padding:2px 6px;text-align:center;vertical-align:middle;font-weight:700;line-height:1.15;background:#fff;font-size:12px}   /* 기본 크기 — 大人·合計人数·連泊 등 무클래스 셀(미지정 시 16px로 커짐) */
+    .shz-pv th,.shz-pv td{border:1.2px solid #333;padding:2px 6px;text-align:center;vertical-align:middle;font-weight:700;line-height:1.15;background:#fff;font-size:12px}
     .shz-pv-zone th{background:#e8e8e8!important;font-weight:800;font-size:12px}
     .shz-pv-zone th.bz{background:#d8d8d8!important}
     .shz-pv-hd th{background:#ececec!important;font-weight:800;font-size:14px}
@@ -173,9 +169,9 @@
     .shz-pv-bd{font-size:11px;text-align:right;line-height:1.3;white-space:nowrap}
     .shz-port{display:inline-block;font-size:10px;font-weight:800;border:1px solid #333;border-radius:3px;padding:0 4px;margin-right:4px;color:#000;background:#fff!important;vertical-align:middle}
     .shz-pv-lb{background:#e6e6e6!important;font-weight:800;width:74px;font-size:12px}
-    .shz-pv-rep{text-align:center;font-weight:800;font-size:15px;color:#111;background:#f0f0ec!important}   /* 대표자=크게 */
-    .shz-loc{border:1px solid #333;color:#000;font-size:10px;font-weight:800}                                /* 現地=흑백 또렷 */
-    .shz-pv-nm{text-align:right;font-weight:700;font-size:12.5px}                                            /* お名前=작게 */
+    .shz-pv-rep{text-align:center;font-weight:800;font-size:15px;color:#111;background:#f0f0ec!important}
+    .shz-loc{border:1px solid #333;color:#000;font-size:10px;font-weight:800}
+    .shz-pv-nm{text-align:right;font-weight:700;font-size:12.5px}
     .shz-pv-k{background:#e6e6e6!important;font-weight:800;font-size:13px}
     .shz-pv-note{text-align:left;font-weight:700;font-size:12px}
     .shz-pv-bigo{text-align:left;background:#fff!important;font-weight:700;font-size:12px;line-height:1.25}
@@ -184,11 +180,9 @@
     .shz-pv-unrow{display:none!important}
     .shz-om{text-align:left!important;vertical-align:top!important;padding:0!important} .shz-om-t{padding:3px 5px;font-weight:700;font-size:12px;line-height:1.3;white-space:pre-wrap} .shz-om-w,.shz-pv-empty .shz-om-r.none{display:none}
   }
-  /* 배정 보드(room.html식 개인 단위) */
   .brd{display:block}
   .brd-day+.brd-day{margin-top:16px;border-top:2px dashed var(--border);padding-top:14px}
   .brd-day-hd{font-weight:800;font-size:13.5px;color:var(--accent);margin-bottom:9px}
-  /* 날짜별 팀 요약 띠(담당자 가독) — 어느 팀 몇 명 어느 방 */
   .brd-tsum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
   .shz-tsum .x-sp{margin-left:6px;font-size:10.5px;font-weight:800;color:var(--accent);background:var(--surface);border:1px solid var(--accent);border-radius:99px;padding:0 7px;cursor:pointer;line-height:16px}
   .shz-tsum .x-sp:hover{background:var(--accent);color:#fff}
@@ -220,7 +214,7 @@
   .rm.empty{background:var(--surface2);border-style:dashed}
   .rm.part{border-left:3px solid var(--warn)}
   .rm.full{border-left:3px solid var(--ok)}
-  .rm.full3{border-left:3px solid var(--err);background:#fdf2f0}   /* 초과배정(3/2) — 붉게 강조 */
+  .rm.full3{border-left:3px solid var(--err);background:#fdf2f0}
   .rm-over{margin-left:5px;font-size:9.5px;font-weight:800;color:#fff;background:var(--err);border-radius:4px;padding:1px 5px}
   .cl-badge{display:inline-block;margin-left:5px;font-size:10.5px;font-weight:800;color:#fff;background:var(--err);border-radius:9px;padding:0 6px;vertical-align:middle}
   .rm.closed{background:#f3ecec;border-color:#e3bdb4;cursor:not-allowed;opacity:.75}
@@ -241,8 +235,7 @@
   .oc .x{cursor:pointer;color:var(--err);font-weight:800;border:none;background:none;font-size:12px;padding:0 2px;line-height:1}
   .oc.sel .x{color:#fff}
   .rm-closed{font-size:11px;color:var(--err);font-weight:700}
-  .rm-clsoon{font-size:10.5px;color:#c2410c;font-weight:700;margin-top:2px}   /* 예정 폐쇄(기준일 밖) — 카드에 기간 상시 표시(Min 2026-09-15) */
-  /* 드래그&드롭 */
+  .rm-clsoon{font-size:10.5px;color:#c2410c;font-weight:700;margin-top:2px}
   .chip,.oc{cursor:grab}
   .chip:active,.oc:active{cursor:grabbing}
   .rm.dragover{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accentSoft)}
@@ -253,9 +246,190 @@
   .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.16)}
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
+</style>
+<style media="screen">
+  :root{
+    --purple:var(--text2); --purple2:var(--text2); --purpleDim:var(--surface3);
+    --redDim:var(--errSoft); --green:var(--ok);   /* 미배정 배지 바탕·「신규 등록」 글자 — 공용 CSS 에 없는 이름이라 여기서 정한다(빨강 글자 = --err · 흐린 글자 = --muted, 2026-12-04 공용 이름으로 합침) */
+  }
+  .wrap{max-width:1408px;margin:0 auto;padding:18px 22px 99px}
+  .panel .desc{font-size:13px;color:var(--text2);margin-bottom:11px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .ymctrl{display:flex;align-items:center;gap:6px}
+  .ymctrl b{font-size:16px;font-family:var(--mono);min-width:86px;text-align:center}
+  .deny{padding:40px 20px;text-align:center;color:var(--err);font-size:16px;font-weight:600}
+  .deny small{display:block;margin-top:8px;color:var(--muted);font-weight:500;font-size:13px}
+  .cnt{font-size:13px;color:var(--text2);font-weight:600}
+  .daychip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--surface3);color:var(--text2);border:1px solid var(--border);cursor:pointer;font-family:inherit}
+  .daychip:hover{border-color:var(--accent)}
+  .daychip.on{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .stat{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 13px;min-width:92px;text-align:center}
+  .stat .l{font-size:12px;color:var(--muted);font-weight:600}
+  .stat .v{font-size:20px;font-weight:600;color:var(--text);font-family:var(--mono)}
+  .stat .s{font-size:11px;color:var(--muted)}
+  .shz-fail{flex-basis:100%;color:var(--err);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}   /* 일부 조회 실패 — 사라지지 않는 안내 + 다시 불러오기 */
+  .stat.ons .v{color:var(--purple2)}
+  /* 온천 사전신청 패널 */
+  .ons-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(242px,1fr));gap:6px}
+  .ons-item{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface2);font-size:13px}
+  .ons-item.on{background:var(--purpleDim);border-color:var(--purple)}
+  .ons-item input{width:18px;height:18px;accent-color:var(--purple)}
+  .ons-item .rm{font-family:var(--mono);font-size:12px;color:var(--purple2);font-weight:600}
+  .ons-item .dt{font-size:12px;color:var(--muted)}
+  /* 予約表 미리보기 = 실제 인쇄물과 동일(흑백 WYSIWYG). 화면·인쇄 동일 서식. */
+  .pv-title{font-size:16px;font-weight:700;text-align:center;margin:6px 0 12px;letter-spacing:.05em}
+  .shz-pv{border-collapse:collapse;margin-bottom:14px;width:100%;min-width:990px;font-size:12px;color:var(--text)}
+  .shz-pv-empty td{background:var(--surface2);color:var(--text2);font-weight:600} .shz-pv-empty .shz-pv-dt{width:86px}
+  .shz-pv th,.shz-pv td{border:1px solid var(--muted);padding:3px 6px;text-align:center;vertical-align:middle}
+  .shz-pv-hd th{background:var(--surface3);font-weight:600;color:var(--text)}
+  .shz-rno{display:block;font-size:11px;color:var(--text2);font-weight:600;letter-spacing:.5px}
+  .shz-pv-zone th{background:var(--surface3);font-weight:600;color:var(--text);font-size:12px;letter-spacing:.04em}
+  .shz-pv-zone th small{font-weight:600;color:var(--text2)}
+  .shz-pv-zone th.bz{background:var(--surface3)}
+  .shz-pv-hd th.bz{background:var(--surface3)}
+  .shz-pv-dt{background:var(--surface3)!important;font-size:14px;font-weight:600}
+  .shz-pv-dt span{font-size:11px;color:var(--text2)}
+  .shz-pv-io{font-size:11px;color:var(--text);letter-spacing:-.02em}
+  .shz-pv-bd{font-size:11px;color:var(--text);letter-spacing:-.02em;text-align:right;background:var(--surface);line-height:1.3;white-space:nowrap}
+  /* 出発地 ICN/PUS — 팀 단위 태그(代表者 칸·미배정 행거 공용) */
+  .shz-port{display:inline-block;font-size:11px;font-weight:600;line-height:1.5;border:1px solid var(--muted);border-radius:4px;padding:0 4px;margin-right:4px;color:var(--text);background:var(--surface3);vertical-align:middle}
+  .shz-pv-lb{background:var(--surface3);font-weight:600;color:var(--text);width:86px}
+  .shz-pv-nm{text-align:right;background:var(--surface);font-size:12px;line-height:1.3}   /* お名前=방 전원 여러 줄 */
+  .shz-pv-rep{text-align:center;background:var(--surface2);font-size:14px;font-weight:600;color:var(--text)}   /* 代表者=크게(인쇄와 같은 서열) */
+  .shz-onsen-chk{display:inline-block;margin-right:3px;color:var(--warn);font-weight:600;font-size:13px;background:var(--warnSoft);border:1px solid var(--warnLine);border-radius:4px;padding:0 3px;line-height:1.3;vertical-align:middle}
+  .shz-loc{display:inline-block;font-size:11px;font-weight:600;border:1px solid var(--muted);border-radius:4px;padding:0 3px;margin:0 2px 0 0;color:var(--text2);line-height:1.5;vertical-align:middle;letter-spacing:0}
+  .oc.local{border-style:dashed}
+  .shz-closed{background:var(--surface3)!important;color:var(--text)}
+  .shz-pv td:not(.shz-pv-lb):not(.shz-pv-k):not(.shz-pv-note):not(.shz-pv-nm){background:var(--surface)}
+  .shz-pv-k{background:var(--surface3);font-weight:600}
+  .shz-pv-note{text-align:left;background:var(--surface);outline:none;min-height:24px;font-weight:600}
+  .shz-pv-note:focus{background:var(--surface3)}
+  .shz-pv-onsen{color:var(--text);font-weight:600}
+  .shz-pv-bigo{text-align:left;background:var(--surface);font-size:12px;line-height:1.55;font-weight:600;color:var(--text)}
+  .shz-pv.fx{table-layout:fixed} .shz-pv col.c-lb{width:86px} .shz-pv col.c-k{width:92px} .shz-pv.fx td{overflow-wrap:anywhere} .shz-pv-tmemo{white-space:pre-wrap}
+  .shz-pv-tmemo{background:var(--surface);outline:none;font-size:12px;line-height:1.35;font-weight:600;color:var(--text);min-height:22px;vertical-align:top}
+  .shz-pv td.shz-om{text-align:left;vertical-align:top;background:var(--warnSoft);padding:0}
+  .shz-om-t{min-height:42px;padding:5px 8px;outline:none;font-size:13px;line-height:1.5;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere} .shz-pv-empty .shz-om-t{min-height:24px} .shz-om-t[contenteditable="true"]:hover{background:var(--warnSoft)} .shz-om-t[contenteditable="true"]:focus{background:var(--surface);box-shadow:inset 0 0 0 2px var(--accent)}
+  .shz-om-w{font-size:11px;color:var(--muted);font-weight:500;padding:0 8px 3px} .shz-om-w:empty{display:none}
+  .mo-wrap{overflow-x:auto}
+  .shz-pv-tmemo[contenteditable="true"]:hover{background:var(--surface2)}
+  .shz-pv-tmemo[contenteditable="true"]:focus{background:var(--accentSoft);box-shadow:inset 0 0 0 2px var(--accent)}
+  .shz-bigo-nm{color:var(--text);font-weight:600;margin-right:2px}
+  .shz-bigo-o{color:var(--muted);font-weight:400;font-size:11px}
+  .shz-annex{display:inline-block;background:var(--surface);color:var(--text);border:1px solid var(--muted);border-radius:4px;padding:0 6px;font-size:12px;font-weight:600;margin-right:3px}
+  .un-badge{display:inline-block;margin-left:5px;background:var(--redDim);color:var(--warn);border:1px solid var(--warn);border-radius:99px;padding:0 6px;font-size:11px;font-weight:600;vertical-align:middle}
+  .io-badge{display:inline-block;margin-left:4px;border-radius:99px;padding:0 5px;font-size:11px;font-weight:600;vertical-align:middle;letter-spacing:-.03em}
+  .io-badge.ci{background:var(--infoSoft);color:var(--info);border:1px solid var(--infoLine)}
+  .io-badge.co{background:var(--warnSoft);color:var(--warn);border:1px solid var(--warnLine)}
+  .to-panel{padding:12px 16px}
+  .to-hd{font-weight:600;font-size:14px;color:var(--text);margin-bottom:8px}
+  .to-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;padding:5px 0;border-top:1px solid var(--border);font-size:13px}
+  .to-row:first-of-type{border-top:none}
+  .to-date{flex:0 0 auto;font-weight:600;color:var(--text);min-width:77px}
+  .to-seg{flex:1;min-width:242px}
+  .to-seg b{display:inline-block;width:20px;height:20px;line-height:18px;text-align:center;border-radius:4px;font-size:12px;margin-right:5px;color:var(--surface)}
+  .to-in b{background:var(--info)}
+  .to-out b{background:var(--warn)}
+  .to-seg small{color:var(--muted);font-weight:600}
+  /* 현지 전달사항 — 체크인/체크아웃 아래 참고 목록 */
+  .nt-list{columns:2;column-gap:32px} .nt-list .nt-row{break-inside:avoid} @media(max-width:1000px){.nt-list{columns:1}}
+  .nt-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--border);font-size:13px}
+  .nt-row:first-of-type{border-top:none}
+  .shz-gr{display:inline-block;font-size:12px;font-weight:600;color:var(--text);background:var(--surface3);border-radius:99px;padding:0 7px;margin:0 2px 0 4px;line-height:1.6;vertical-align:middle;white-space:nowrap} .shz-gr.g0{color:var(--text2);background:var(--surface3)}
+  .nt-team{font-weight:600;min-width:165px}
+  .nt-team small{color:var(--muted);font-weight:600;margin-left:4px}
+  .nt-tags{display:flex;gap:4px;flex-wrap:wrap}
+  .nt-tag{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap;border:1px solid}
+  .nt-tag.combo{color:var(--info);background:var(--infoSoft);border-color:var(--infoLine)}
+  .nt-tag.annex{color:var(--text2);background:var(--surface3);border-color:var(--border)}
+  .nt-tag.triple{color:var(--warn);background:var(--warnSoft);border-color:var(--warnLine)}
+  .nt-tag.meal{color:var(--warn);background:var(--warnSoft);border-color:var(--warnLine)}
+  .nt-tag.etc{color:var(--text2);background:var(--surface3);border-color:var(--border2)}
+  .nt-txt{flex:1;min-width:242px;color:var(--text2);white-space:pre-wrap;line-height:1.45}
+  .to-none{color:var(--muted)}
+  #shz-search-results{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+  .shz-sr{cursor:pointer;font-size:13px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px}
+  .shz-sr:hover{border-color:var(--accent);background:var(--accentSoft)}
+  .shz-sr small{color:var(--muted);font-weight:600}
+  .shz-sr .mono{font-family:var(--mono);color:var(--text2)}
+  .un-badge.ok{background:var(--surface3);color:var(--ok);border-color:var(--okLine)}
+  .shz-pv-unrow .shz-pv-lb{color:var(--warn)}
+  .shz-pv-un{text-align:left!important;background:var(--warnSoft);color:var(--warn);font-weight:600;cursor:pointer}
+  .shz-pv-un:hover{background:var(--warnSoft)}
+  .shz-un-go{margin-left:10px;font-size:12px;font-weight:600;color:var(--text);text-decoration:underline}
+  .ap-row{display:flex;align-items:center;gap:8px;padding:5px 7px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)}
+  .ap-ck{display:flex;align-items:center}
+  .ap-nm{font-weight:600;font-size:14px;min-width:97px}
+  .ap-tm{flex:1;font-size:12px;color:var(--muted)}
+  .ap-room{min-width:165px}
+  .pv-wrap{overflow-x:auto}
+  /* ── 인쇄: 팝업 없이 화면 예약표 미리보기(#pv-panel)를 그대로 인쇄. 고정 크기(축소 없음)+표별 페이지 자연 넘김 ── */
+  /* 배정 보드(room.html식 개인 단위) */
+  .brd{display:block}
+  .brd-day+.brd-day{margin-top:16px;border-top:2px dashed var(--border);padding-top:14px}
+  .brd-day-hd{font-weight:600;font-size:14px;color:var(--text);margin-bottom:9px}
+  /* 날짜별 팀 요약 띠(담당자 가독) — 어느 팀 몇 명 어느 방 */
+  .brd-tsum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .shz-tsum .x-sp{margin-left:6px;font-size:12px;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--border2);border-radius:99px;padding:0 7px;cursor:pointer;line-height:16px}
+  .shz-tsum .x-sp:hover{background:var(--accent);color:var(--surface)}
+  .shz-tsum{font-size:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:3px 10px;color:var(--text2);font-weight:600;white-space:nowrap}
+  .shz-tsum b{color:var(--text);font-weight:700;margin-left:3px}
+  .shz-tsum small{color:var(--muted);font-family:var(--mono);margin-left:6px}
+  .brd-grid{display:grid;grid-template-columns:330px 1fr;gap:14px;align-items:start}
+  @media(max-width:820px){.brd-grid{grid-template-columns:1fr}}
+  .brd-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+  .brd-focus{font-size:14px;font-weight:600;color:var(--text);background:var(--surface3);border-radius:99px;padding:3px 12px}
+  .nt-orig{color:var(--muted);font-weight:500}
+  .brd-beds{font-size:13px;font-weight:600;color:var(--text2);margin:4px 0 2px}
+  .brd-beds.short{color:var(--warn)}  .brd-beds.short b{background:var(--warnSoft);border-radius:4px;padding:1px 6px;margin-left:4px}
+  .brd-selinfo{font-size:13px;font-weight:600;color:var(--text2)}
+  .brd-rack{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:726px;overflow:auto}
+  .rk-empty{color:var(--muted);font-size:13px;text-align:center;padding:16px 6px}
+  .rk-team{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--warn);border-radius:8px;padding:8px 9px;margin-bottom:8px}
+  .rk-team.annex{border-left-color:var(--purple)}
+  .rk-hd{font-size:13px;font-weight:600;color:var(--text)}
+  .rk-hd small{font-weight:600;color:var(--muted);font-size:12px}
+  .rk-mates{font-size:12px;color:var(--text);margin:2px 0 4px;font-weight:600}
+  .rk-mem{display:flex;flex-wrap:wrap;gap:4px}
+  .brd-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(167px,1fr));gap:9px}
+  .rm{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 10px;cursor:pointer;transition:.1s;min-height:88px}
+  .rm:hover{border-color:var(--accent);box-shadow:none}
+  .rm.empty{background:var(--surface2);border-style:dashed}
+  .rm.part{border-left:3px solid var(--warn)}
+  .rm.full{border-left:3px solid var(--ok)}
+  .rm.full3{border-left:3px solid var(--muted);background:var(--warnSoft)}   /* 초과배정(3/2) — 붉게 강조 */
+  .rm-over{margin-left:5px;font-size:11px;font-weight:600;color:var(--surface);background:var(--muted);border-radius:4px;padding:1px 5px}
+  .cl-badge{display:inline-block;margin-left:5px;font-size:11px;font-weight:600;color:var(--surface);background:var(--text2);border-radius:8px;padding:0 6px;vertical-align:middle}
+  .rm.closed{background:var(--surface3);border-color:var(--border2);cursor:not-allowed;opacity:.75}
+  .rm.spanbusy{background:var(--warnSoft);border-color:var(--warnLine);border-style:dashed;cursor:not-allowed;opacity:.85}
+  .rm-spanbusy{font-size:12px;color:var(--warn);font-weight:600;line-height:1.4;text-align:center;padding:6px 2px}
+  .rm-spanbusy small{display:block;font-family:var(--mono);font-weight:600;color:var(--warn);font-size:12px}
+  .rm-sb-lbl{margin-top:3px;color:var(--muted);font-weight:600;font-size:11px}
+  .rm-hd{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;margin-bottom:6px}
+  .rm-no{font-family:var(--mono);font-size:14px;color:var(--text);font-weight:600;margin-right:2px}
+  .rm-zone{font-size:11px;font-weight:600;color:var(--text);background:var(--surface3);border-radius:4px;padding:0 5px}
+  .rm-zone.bz{color:var(--purple2);background:var(--purpleDim)}
+  .rm-cap{margin-left:auto;font-size:12px;font-weight:600;color:var(--text2);font-family:var(--mono)}
+  .rm-cap.over{color:var(--muted)}
+  .oc{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:600;background:var(--surface3);border:1px solid var(--border);border-radius:8px;padding:2px 4px 2px 7px;margin:0 3px 3px 0}
+  .oc.onsen{background:var(--purpleDim);border-color:var(--purple);color:var(--purple2)}
+  .oc.sel{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+  .oc .nm{cursor:pointer}
+  .oc .x{cursor:pointer;color:var(--muted);font-weight:600;border:none;background:none;font-size:13px;padding:0 2px;line-height:1}
+  .oc.sel .x{color:var(--surface)}
+  .rm-closed{font-size:12px;color:var(--muted);font-weight:600}
+  .rm-clsoon{font-size:12px;color:var(--text2);font-weight:600;margin-top:2px}   /* 예정 폐쇄(기준일 밖) — 카드에 기간 상시 표시(Min 2026-09-15) */
+  /* 드래그&드롭 */
+  .oc{cursor:grab}
+  .chip:active,.oc:active{cursor:grabbing}
+  .rm.dragover{outline:2px dashed var(--border2);outline-offset:-2px;background:var(--surface3)}
+  .brd-rack.dragover{outline:2px dashed var(--warn);outline-offset:-3px;background:var(--warnSoft)}
+  .oc .x{cursor:pointer}
+  .toast .btn.sm{margin-left:10px;padding:3px 10px}
   @media screen and (max-width:640px){ #cx-list>div{flex-wrap:wrap;gap:3px 8px!important} #cx-list>div>span:nth-child(2){flex:0 0 auto!important} #cx-list>div>span:nth-child(3),#cx-list>div>span:nth-child(4){flex:0 0 auto!important} #cx-list>div>span:nth-child(5){flex:1 1 100%!important;padding-left:24px} }   /* 휴대폰 — 이름 칸이 밀려나 한 자씩 세로로 끊기던 것 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.1">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.2">
 </head>
 <body data-so-area="shizu_sheet">
 <div class="topbar so-bar">
@@ -282,7 +456,7 @@
 
 <!-- 🗂 등록·취소 이력 — 신규 등록(bookings.created_at)+자동 취소(cancel_log) 병합 → 상단 배치(실무 동선) -->
 <details id="cxbox" style="margin:12px 20px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden">
-  <summary id="cx-title" style="cursor:pointer;padding:10px 16px;font-weight:800;font-size:13.5px;color:var(--text);list-style:none">🗂 등록·취소 이력 <span style="font-weight:600;color:var(--muted);font-size:12px">— 시즈노야도 신규 등록·취소 (행사번호·일정·팀·영문명)</span></summary>
+  <summary id="cx-title" style="cursor:pointer;padding:10px 16px;font-weight:600;font-size:14px;color:var(--text);list-style:none">🗂 등록·취소 이력 <span style="font-weight:600;color:var(--muted);font-size:13px">— 시즈노야도 신규 등록·취소 (행사번호·일정·팀·영문명)</span></summary>
   <div style="padding:0 16px 16px">
     <div id="cx-list"><div class="cnt" id="cx-hint" style="padding:14px;color:var(--muted)">펼치면 최근 등록·취소 내역이 표시됩니다.</div></div>
     <div style="text-align:center;margin-top:10px"><button class="btn ghost sm" id="cx-more" type="button" style="display:none">더 보기</button></div>
@@ -295,7 +469,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=143"></script>
-<script src="../assets/saizen-ops.js?v=60.1"></script>
+<script src="../assets/saizen-ops.js?v=60.2"></script>
 <script>
 const $=s=>document.querySelector(s);
 // ── 숙소(Min 2026-12-15 「간지호텔에도 담당자 · 방배정까지」) — 이 화면 하나를 두 숙소가 쓴다. shizu.html = 시즈노야도 · shizu.html?lodge=ganji = 간지호텔.
@@ -545,11 +719,11 @@ function renderUI(){
           <b id="ym-label"></b>
           <button class="btn sm ghost" id="ym-next" type="button">▶</button>
         </div>
-        <label style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px;color:var(--muted)" title="${tx('rngHint')}">
+        <label style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:13px;color:var(--muted)" title="${tx('rngHint')}">
           <span>${tx('rngLbl')}</span>
-          <input class="inp sm" id="rng-from" type="date" style="width:140px">
+          <input class="inp sm" id="rng-from" type="date" style="width:154px">
           <span>~</span>
-          <input class="inp sm" id="rng-to" type="date" style="width:140px">
+          <input class="inp sm" id="rng-to" type="date" style="width:154px">
           <button class="btn sm ghost" id="rng-reset" type="button">${tx('rngReset')}</button>
         </label>
         <span style="flex:1"></span>
@@ -565,7 +739,7 @@ function renderUI(){
         <span class="cnt" style="color:var(--muted);font-weight:500">${tx('dayNote')}</span>
       </div>
       <div class="row" style="margin-top:9px;gap:8px">
-        <input class="inp" id="shz-search" placeholder="${tx('searchPh')}" style="flex:1;max-width:400px" autocomplete="off">
+        <input class="inp" id="shz-search" placeholder="${tx('searchPh')}" style="flex:1;max-width:440px" autocomplete="off">
         <span class="cnt" id="shz-search-cnt" style="color:var(--muted)"></span>
       </div>
       <div id="shz-search-results"></div>
@@ -769,7 +943,7 @@ function renderStats(){
   const unUniq=new Set(unMonth.map(r=>r.member_id)).size;
   $('#stats').innerHTML=`
     <div class="stat"><div class="l">${tx('stayN')}</div><div class="v">${uniq}</div><div class="s">${tx('nameUnit')}</div></div>
-    <div class="stat"><div class="l">${tx('rackH')}</div><div class="v"${(unUniq||_rosterFail)?' style="color:var(--err)"':''}>${_rosterFail?'?':unUniq}</div><div class="s">${tx('nameUnit')}</div></div>
+    <div class="stat"><div class="l">${tx('rackH')}</div><div class="v"${_rosterFail?' style="color:var(--err)"':unUniq?' style="color:var(--warn)"':''}>${_rosterFail?'?':unUniq}</div><div class="s">${tx('nameUnit')}</div></div>
 `
     + (_failList.length?`<div class="shz-fail">${esc(tx('partFail'))}${esc(_failList.join(' · '))} <button class="btn" type="button" onclick="load()">${esc(tx('retry'))}</button></div>`:'');
   updateCloseBadge(); renderMonth();
@@ -790,7 +964,7 @@ function onShzSearch(){
   res.sort((a,b)=>(a.dep||'').localeCompare(b.dep||''));
   if(cnt) cnt.textContent=tx('searchCnt')(res.length);
   if(box) box.innerHTML = res.length
-    ? res.slice(0,40).map(x=>`<div class="shz-sr" onclick="shzJump('${x.date}')"><b>${esc(x.name)}</b>${x.rep?` <small>${esc(x.rep)}${scr('sama')}</small>`:''} · ${x.asg?`🛏 ${esc(x.room)}`:`<span style="color:var(--err)">${esc(tx('rackH'))}</span>`} · <span class="mono">${esc((x.dep||'').slice(5))}〜${esc((x.arr||'').slice(5))}</span></div>`).join('')
+    ? res.slice(0,40).map(x=>`<div class="shz-sr" onclick="shzJump('${x.date}')"><b>${esc(x.name)}</b>${x.rep?` <small>${esc(x.rep)}${scr('sama')}</small>`:''} · ${x.asg?`🛏 ${esc(x.room)}`:`<span style="color:var(--warn)">${esc(tx('rackH'))}</span>`} · <span class="mono">${esc((x.dep||'').slice(5))}〜${esc((x.arr||'').slice(5))}</span></div>`).join('')
     : `<div class="cnt" style="color:var(--muted);padding:6px 2px">${esc(tx('searchNone'))}</div>`;
 }
 function shzJump(date){ if(!date) return; const _ax=axis(); if(!_ax.includes(date)) date=_ax.find(d=>d>date)||'';   // 체크인이 화면 기간 앞(전달 도착)이면 기간 안 첫 숙박일로, 없으면 전체 보기
@@ -965,7 +1139,7 @@ function renderBoardDay(date, showHd){
   UNASSIGNED.forEach(r=>{ if(nightsBetween(r.dep,r.arr).includes(date) && _tri(r.event_seq)) triSeqs.add(String(r.event_seq)); });
   const beds=openRooms*2, extra=triSeqs.size, short=stayN>beds+extra;
   const bedsBar=`<div class="brd-beds${short?' short':''}" title="${esc(tx('bedsT'))}">${esc(tx('bedsLbl')(stayN,beds,extra))}${short?` <b>${esc(tx('bedsShort')(stayN-beds-extra))}</b>`:''}</div>`;
-  return `<div class="brd-day">${showHd?`<div class="brd-day-hd">📅 ${fmtDate(date)}</div>`:''}${bedsBar}${tsumBar}<div class="brd-grid"><div class="brd-rack" ondragover="bDragOverRack(event,this)" ondragleave="bDragLeave(this)" ondrop="bDropRack(event,this)"><div class="cnt" style="font-weight:800;color:var(--err);margin-bottom:7px">⚠ ${tx('rackH')}</div>${rackHtml}</div><div class="brd-rooms">${roomsHtml}</div></div></div>`;
+  return `<div class="brd-day">${showHd?`<div class="brd-day-hd">📅 ${fmtDate(date)}</div>`:''}${bedsBar}${tsumBar}<div class="brd-grid"><div class="brd-rack" ondragover="bDragOverRack(event,this)" ondragleave="bDragLeave(this)" ondrop="bDropRack(event,this)"><div class="cnt" style="font-weight:600;color:var(--warn);margin-bottom:7px">⚠ ${tx('rackH')}</div>${rackHtml}</div><div class="brd-rooms">${roomsHtml}</div></div></div>`;
 }
 function bToggleSel(mid){ if(BSEL.has(mid))BSEL.delete(mid); else BSEL.add(mid); renderBoard(); }
 function bSpanBusy(){ toast(tx('spanBusyMsg'),'warn'); }   // 체류중(기간) 방 클릭 시 안내
@@ -1038,7 +1212,7 @@ async function bSetSpan(seq){
   const cur={dep:rows.reduce((a,g)=>a&&a<g.ci?a:g.ci,null), arr:rows.reduce((a,g)=>a&&a>g.co?a:g.co,null)};
   const b=BOOK[seq]||{}; const bdep=String(b.dep_date||'').slice(0,10), barr=String(b.arr_date||'').slice(0,10);
   const hint=parseShizuSpan(b.remark_local, b.product_name, bdep, barr);
-  const inp=prompt(tx('spanPrompt')(cur.dep,cur.arr,bdep,barr,hint?`${hint.dep} ~ ${hint.arr}`:''), hint?`${hint.dep} ~ ${hint.arr}`:`${cur.dep} ~ ${cur.arr}`);
+  const inp=await __so_prompt(tx('spanPrompt')(cur.dep,cur.arr,bdep,barr,hint?`${hint.dep} ~ ${hint.arr}`:''), hint?`${hint.dep} ~ ${hint.arr}`:`${cur.dep} ~ ${cur.arr}`);
   if(inp==null) return;
   const sp=shzParseSpanInput(inp, cur.dep.slice(0,4));
   if(!sp || !(sp.dep<sp.arr) || (bdep && sp.dep<bdep) || (barr && sp.arr>barr)){ toast(tx('spanBad'),'warn'); return; }
@@ -1118,7 +1292,7 @@ async function bClearAll(){
   if(!supa){ toast(tx('connFail'),'err'); return; }
   const ids=[...new Set(GUESTS.map(g=>g.member_id))];
   if(!ids.length){ toast(tx('clearAllNone'),'warn'); return; }
-  if(!confirm(tx('clearAllConfirm')(ids.length))) return;
+  if(!await __so_confirm(tx('clearAllConfirm')(ids.length))) return;
   const snap=snapMembers(ids);
   try{
     const {error}=await lgUnassign(ids);
@@ -1203,7 +1377,7 @@ async function saveOpMemo(date, el){
   MEMOS[date]=val; el.textContent=val; if(!supa) return;   // 바로 인쇄를 눌러도 방금 적은 글이 나오게 먼저 반영한다
   try{
     const {data:cur,error:e1}=await omQ('note,updated_by,updated_at').eq('memo_date',date).maybeSingle(); if(e1) throw e1;
-    if(cur&&cur.updated_at!==(pw&&pw.at)&&(cur.note||'')!==prev&&(cur.note||'')!==val&&!confirm(tx('omClash')(cur.updated_by||'?',cur.note||''))){ MEMOS[date]=cur.note||''; MEMOW[date]={by:cur.updated_by||'',at:cur.updated_at}; omShow(date); return; }
+    if(cur&&cur.updated_at!==(pw&&pw.at)&&(cur.note||'')!==prev&&(cur.note||'')!==val&&!await __so_confirm(tx('omClash')(cur.updated_by||'?',cur.note||''))){ MEMOS[date]=cur.note||''; MEMOW[date]={by:cur.updated_by||'',at:cur.updated_at}; omShow(date); return; }
     const {data,error}=await omUp({memo_date:date,note:val,updated_by:curUser(),updated_at:new Date().toISOString()}).select('updated_by,updated_at'); if(error) throw error;
     const n=(data||[])[0]||{}; MEMOW[date]={by:n.updated_by||'',at:n.updated_at}; omShow(date); toast(tx('omSaved'),'ok');
   }catch(e){ MEMOS[date]=prev; toast(tx('tmemoFail')+(e.message||e),'warn'); }   // 적은 글은 칸에 남겨 둔다 — 다시 벗어나면 저장을 다시 시도
@@ -1366,7 +1540,7 @@ async function autoAssignShizu(){
     const plan=shzPlanAssign({teams, byTeam, manual, annexPref, tripleReq, ageOf, closed:roomClosed, inv:SHZ_INV});
     const rows=plan.rows; const holds=plan.holds;
     if(!rows.length){ toast(frzRows.length?tx('autoNoneFrz')(frzRows.length):tx('autoNone'),'warn'); return; }
-    if(!confirm(tx('autoConfirm')(rows.length)+(frzRows.length?'\n\n'+tx('autoFrzNote')(frzRows.length):''))) return;
+    if(!await __so_confirm(tx('autoConfirm')(rows.length)+(frzRows.length?'\n\n'+tx('autoFrzNote')(frzRows.length):''))) return;
     // 되돌리기용: 배정 직전 auto 방 스냅샷(manual 제외 — RPC가 manual은 안 건드림)
     const autoSnap=curRows.filter(willClear).map(g=>({member_id:g.member_id,inventory_id:g.invId,room_no:g.room_no,check_in:g.ci,check_out:g.co}));
     const {data:placedN,error}=await supa.rpc('shizu_assign_rooms',{p_rows:frzRows.concat(rows),p_clear_from:start,p_clear_to:end});   // 확정 팀 행이 먼저(서버는 p_rows 순서대로 넣는다)
@@ -1389,13 +1563,13 @@ function openClosureModal(){
   const old=document.getElementById('cl-back'); if(old) old.remove();
   const roomOpts=SHZ_ROOMS.map(r=>`<option value="${r}">${(SHZ_ROOMNO[r]||'')} ${esc(rmLbl(r))}</option>`).join('');
   const back=document.createElement('div'); back.id='cl-back';
-  back.style.cssText='position:fixed;inset:0;background:rgba(20,25,15,.4);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px';
-  back.innerHTML=`<div style="background:#fff;border-radius:12px;padding:18px 20px;max-width:480px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
-    <h3 style="font-size:15px;font-weight:800;color:var(--accent);margin-bottom:10px">🔒 ${tx('closeTitle')}</h3>
+  back.style.cssText='position:fixed;inset:0;background:var(--overlay);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px';
+  back.innerHTML=`<div style="background:var(--surface);border-radius:8px;padding:18px 20px;max-width:528px;width:100%;box-shadow:var(--shadowPop)">
+    <h3 style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:10px">🔒 ${tx('closeTitle')}</h3>
     <div class="row" style="gap:6px;margin-bottom:8px">
       <select class="inp" id="cl-room">${roomOpts}</select>
-      <input class="inp" id="cl-from" type="date" style="width:145px">
-      <input class="inp" id="cl-to" type="date" style="width:145px">
+      <input class="inp" id="cl-from" type="date" style="width:160px">
+      <input class="inp" id="cl-to" type="date" style="width:160px">
     </div>
     <input class="inp" id="cl-reason" placeholder="${tx('clReason')}" style="width:100%;margin-bottom:10px">
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px">
@@ -1412,7 +1586,7 @@ function openClosureModal(){
 }
 function renderClosureList(){
   const el=$('#cl-list'); if(!el)return;
-  el.innerHTML=CLOSURES.length?CLOSURES.slice().sort((a,b)=>a.from_date.localeCompare(b.from_date)).map(c=>`<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0"><span style="flex:1">🔒 ${(SHZ_ROOMNO[c.room_no]||'')} ${esc(rmLbl(c.room_no))} · ${esc(c.from_date)}~${esc(c.to_date)}${c.reason?' · '+esc(c.reason):''} <span class="so-whoat" data-who="room_closures|${c.id}"></span></span><button class="btn ghost sm" onclick="delClosure('${c.id}')">✕</button></div>`).join(''):`<div class="cnt" style="color:var(--muted)">${tx('clNone')}</div>`; if(window.__so_whoFill) __so_whoFill(el);
+  el.innerHTML=CLOSURES.length?CLOSURES.slice().sort((a,b)=>a.from_date.localeCompare(b.from_date)).map(c=>`<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0"><span style="flex:1">🔒 ${(SHZ_ROOMNO[c.room_no]||'')} ${esc(rmLbl(c.room_no))} · ${esc(c.from_date)}~${esc(c.to_date)}${c.reason?' · '+esc(c.reason):''} <span class="so-whoat" data-who="room_closures|${c.id}"></span></span><button class="btn ghost sm" onclick="delClosure('${c.id}')">✕</button></div>`).join(''):`<div class="cnt" style="color:var(--muted)">${tx('clNone')}</div>`; if(window.__so_whoFill) __so_whoFill(el);
 }
 async function addClosure(){
   const room=$('#cl-room').value, from=$('#cl-from').value, to=$('#cl-to').value, reason=$('#cl-reason').value.trim();
@@ -1657,16 +1831,16 @@ function _cxRowHtml(c, changed_by, changed_at){
   if(team){
     // 시즈 방만 표기(다른 시설 방은 이 화면과 무관하므로 숨김). 시설명은 전부 시즈라 생략, 방(일본어)만.
     const rms=(c.rooms||[]).filter(m=>_cxShzRe.test(String(m.facility||''))).map(m=>`${esc(m.name||'')}${m.eng?(' '+esc(m.eng)):''}(${esc(m.room||'')})`).join(', ');
-    main=`<b>${esc(c.rep||'')}</b> · ${c.pax||0}${_cxT('명','名','')}${rms?` · <span style="color:var(--err)">${_cxT('방 해제','部屋解除','room freed')}: ${rms}</span>`:''}`;
+    main=`<b>${esc(c.rep||'')}</b> · ${c.pax||0}${_cxT('명','名','')}${rms?` · <span style="color:var(--text2)">${_cxT('방 해제','部屋解除','room freed')}: ${rms}</span>`:''}`;
   } else {
-    const rm=c.room?` · <span style="color:var(--err)">${esc(c.room||'')} ${_cxT('방 해제','部屋解除','room freed')}</span>`:'';
+    const rm=c.room?` · <span style="color:var(--text2)">${esc(c.room||'')} ${_cxT('방 해제','部屋解除','room freed')}</span>`:'';
     main=`${esc(c.rep||'')}${c.rep?_cxT('팀 ','チーム ',' team '):''}<b>${esc(c.name||'')}</b>${c.eng?(' '+esc(c.eng)):''}${rm}`;
   }
-  return `<div style="display:flex;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--border);font-size:12.5px">
-    <span style="flex:0 0 16px;text-align:center">${ic}</span>
-    <span style="flex:0 0 96px;font-family:var(--mono);color:var(--muted)">${when}</span>
-    <span style="flex:0 0 92px;font-family:var(--mono);color:var(--text2)">#${esc(c.no||'')}</span>
-    <span style="flex:0 0 84px;font-family:var(--mono);color:var(--muted)">${sched}</span>
+  return `<div style="display:flex;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--border);font-size:13px">
+    <span style="flex:0 0 18px;text-align:center">${ic}</span>
+    <span style="flex:0 0 106px;font-family:var(--mono);color:var(--muted)">${when}</span>
+    <span style="flex:0 0 101px;font-family:var(--mono);color:var(--text2)">#${esc(c.no||'')}</span>
+    <span style="flex:0 0 92px;font-family:var(--mono);color:var(--muted)">${sched}</span>
     <span style="flex:1;min-width:0">${main}${who}</span>
   </div>`;
 }
@@ -1675,12 +1849,12 @@ function _rgRowHtml(b){
   const when=(window.__so_ts?__so_ts(b.created_at,'short'):String(b.created_at||''));   // 등록 기록 — 초까지
   const sched=`${(b.dep_date||'').slice(5)}~${(b.arr_date||'').slice(5)}`;
   const local=/현지예약/.test(String(b.product_name||''));
-  const main=`<b>${esc(b.rep_name||'')}</b> · ${b.pax||0}${_cxT('명','名','')}${local?` <span class="shz-loc">${scr('loc')}</span>`:''} <span style="color:var(--green);font-weight:700">${_cxT('신규 등록','新規登録','New')}</span>`;
-  return `<div style="display:flex;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--border);font-size:12.5px">
-    <span style="flex:0 0 16px;text-align:center">➕</span>
-    <span style="flex:0 0 96px;font-family:var(--mono);color:var(--muted)">${when}</span>
-    <span style="flex:0 0 92px;font-family:var(--mono);color:var(--text2)">${esc(b.event_no||('#'+b.event_seq))}</span>
-    <span style="flex:0 0 84px;font-family:var(--mono);color:var(--muted)">${sched}</span>
+  const main=`<b>${esc(b.rep_name||'')}</b> · ${b.pax||0}${_cxT('명','名','')}${local?` <span class="shz-loc">${scr('loc')}</span>`:''} <span style="color:var(--green);font-weight:600">${_cxT('신규 등록','新規登録','New')}</span>`;
+  return `<div style="display:flex;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--border);font-size:13px">
+    <span style="flex:0 0 18px;text-align:center">➕</span>
+    <span style="flex:0 0 106px;font-family:var(--mono);color:var(--muted)">${when}</span>
+    <span style="flex:0 0 101px;font-family:var(--mono);color:var(--text2)">${esc(b.event_no||('#'+b.event_seq))}</span>
+    <span style="flex:0 0 92px;font-family:var(--mono);color:var(--muted)">${sched}</span>
     <span style="flex:1;min-width:0">${main}</span>
   </div>`;
 }
@@ -1716,7 +1890,7 @@ async function loadHist(reset){
   }catch(e){ $('#cx-list').innerHTML=`<div class="cnt" style="padding:14px;color:var(--muted)">${esc(e.message||e)}</div>`; }
   finally{ _cxLoading=false; }
 }
-function _cxSetTitle(){ const ttl=$('#cx-title'); if(ttl) ttl.innerHTML=`🗂 ${_cxT('등록·취소 이력','登録·キャンセル履歴','Registrations & cancellations')} <span style="font-weight:600;color:var(--muted);font-size:12px">— ${_cxT('시즈노야도 신규 등록·취소 (행사번호·일정·팀·영문명)','志津の宿の新規登録·キャンセル (行事番号·日程·チーム·英文名)','Shizu new/cancelled (event no · dates · team · eng name)')}</span>`; }
+function _cxSetTitle(){ const ttl=$('#cx-title'); if(ttl) ttl.innerHTML=`🗂 ${_cxT('등록·취소 이력','登録·キャンセル履歴','Registrations & cancellations')} <span style="font-weight:600;color:var(--muted);font-size:13px">— ${_cxT('시즈노야도 신규 등록·취소 (행사번호·일정·팀·영문명)','志津の宿の新規登録·キャンセル (行事番号·日程·チーム·英文名)','Shizu new/cancelled (event no · dates · team · eng name)')}</span>`; }
 function bindCx(){ const box=$('#cxbox'); if(!box) return;
   _cxSetTitle();
   box.addEventListener('toggle',()=>{ if(box.open && !_cxShown) loadHist(true); });

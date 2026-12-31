@@ -18,9 +18,9 @@
 <title>Yamanami 운영 관리 · 월간 숙박 현황표</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script src="../assets/saizen-core.js?v=143"></script>
-<style>
-  /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
-  :root{
+<!-- 인쇄용 규칙 — 이 화면을 그대로 종이에 찍는다. 화면 디자인을 바꿔도 종이 규격·글자 크기는 전과 같게 따로 둔다 -->
+<style media="print">
+:root{
     --bg:#f4f5f7; --surface:#ffffff; --surface2:#f6f7f9; --surface3:#eceef1;
     --border:#e3e6ea; --border2:#cdd2d8;
     --text:#1f2937; --text2:#525b66; --muted:#8b919b;
@@ -59,8 +59,6 @@
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
   .toast.warn{border-left-color:var(--warn);background:#fbf3e2;color:#7a5a16}
-
-  /* ── 페이지 전용 ── */
   main{padding:14px 20px 60px}
   .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
   .bar .grp{display:flex;align-items:center;gap:6px}
@@ -68,16 +66,13 @@
   .chips{display:flex;gap:5px;flex-wrap:wrap}
   .chip{font-size:12px;font-weight:700;padding:4px 11px;border-radius:99px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer}
   .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  /* 구마모토 시내 ↔ 트라이얼 표 전환(두 권한을 다 가진 계정만, 야마나미 표에는 없음) — 인쇄 때는 .bar 와 함께 숨는다 */
   .bsw{display:flex;gap:4px;align-items:center} .bsw a.chip{text-decoration:none} .bsw a.chip.on{cursor:default}
   .sum{font-size:12.5px;color:var(--text2);font-weight:600;margin-left:auto}
   .desc{font-size:11.5px;color:var(--muted);margin:-4px 0 10px;line-height:1.5}
   .pt{display:none}
-  /* 여러 달 기간(시내투어·트라이얼) — 달마다 표 하나, 화면에는 달 제목, 인쇄는 달마다 한 장 */
   .moh{display:none;font-size:14px;font-weight:800;margin:14px 0 6px} #charts.multi .moh{display:block} #charts.multi .mo:first-child .moh{margin-top:0} #charts.multi .wrap{max-height:none}
   body.fitm .moh{display:none!important}
   .wrap{overflow:auto;background:#fff;border:1px solid var(--border);border-radius:8px;max-height:calc(100vh - 230px)}
-  /* 화면 치수 = 촘촘한 기본(10px·0 3px) × --sz(화면 글자 배율, 툴바 A−/A＋ · PC 마다 저장. Min 2026-10-27 「PC 환경에 따라 키워도 돼, 인쇄만 지금처럼」). 인쇄·측정(body.fitm)은 --p-* 치수라 영향 없음 */
   :root{--sz:1.2}
   table.sc{border-collapse:separate;border-spacing:0;font-size:calc(10px*var(--sz));line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
   .sc th,.sc td{border-right:1px solid #cfd4da;border-bottom:1px solid #cfd4da;padding:0 calc(3px*var(--sz));text-align:center;vertical-align:middle}
@@ -92,28 +87,26 @@
   .sc th.sun .wd{color:#b3261e} .sc th.sat .wd{color:#2b5fa8} .sc th.hol .wd{color:#b3261e}
   .sc td.on{background:#dcebc8;font-weight:800;color:#1f3a12}
   .sc td.on.sun{background:#d9dfc0} .sc td.on.sat{background:#cfe0c8}
-  .sc td.on.out{background-image:linear-gradient(rgba(255,255,255,.62),rgba(255,255,255,.62));font-weight:600}   /* 떠나는 날 — 같은 색을 옅게 */
+  .sc td.on.out{background-image:linear-gradient(rgba(255,255,255,.62),rgba(255,255,255,.62));font-weight:600}
   .sc td.on.first{border-left:2px solid #4a6b2f} .sc td.on.last{border-right:2px solid #4a6b2f}
   .sc tr.grp td{background:#dfe4d8;font-weight:800;text-align:left;color:#2f3a2f}
   .sc tr.sub td{background:#f1f3ee;font-weight:800}
   .sc tr.tot td{background:#e6ebdf;font-weight:900}
   .sc tbody tr:hover td{filter:brightness(.96)}
   .sc th.tt{background:#e4e9dc}
-  .sc .sl{display:none} @media screen{ html[lang="ko"] body:not(.fitm) .sc .pj, html[lang="en"] body:not(.fitm) .sc .pj{display:none} html[lang="ko"] body:not(.fitm) .sc .sl, html[lang="en"] body:not(.fitm) .sc .sl{display:inline} }   /* 화면은 고른 언어, 인쇄·한 장 맞춤 측정은 일본어 머리글 그대로 */
-  .sc td.cls{font-size:.9em} .sc td.name{font-weight:700;line-height:1.25;padding-top:1px;padding-bottom:1px} .sc td.name small.en{white-space:nowrap;letter-spacing:-.01em;font-size:.72em;line-height:1.1;margin-top:1px}   /* 이름 줄과 영문 줄이 겹치지 않게(2026-12-11 검수) */
+  .sc .sl{display:none}
+  .sc td.cls{font-size:.9em} .sc td.name{font-weight:700;line-height:1.25;padding-top:1px;padding-bottom:1px} .sc td.name small.en{white-space:nowrap;letter-spacing:-.01em;font-size:.72em;line-height:1.1;margin-top:1px}
   body.no-ops #go-ops{display:none} body.no-ops .sc td a.go{pointer-events:none}
   .sc td a.go{color:inherit;text-decoration:none;cursor:pointer} .sc td a.go:hover{color:var(--accent);text-decoration:underline}
-  .sc tr.cxh td{background:var(--surface);color:#b13b2c;font-weight:800;text-align:left;padding:6px 8px} .sc tr.cx td{color:#b13b2c;text-align:left} .sc tr.cx td.pax{text-align:center}   /* 취소된 예약 — 지우지 않고 맨 아래 빨간 글씨(Min 2026-12-09) */
-  .sc td.kind{font-size:.9em} .sc td .unsure{color:#b13b2c;font-weight:800;font-size:.85em;margin-left:3px}   /* 자회사 모드: 区分 · 구간 못 읽음 표시 */
-  .sc td.gf{font-size:.82em;white-space:nowrap;line-height:1.25;text-align:left} .sc td.gf .gd{font-family:var(--mono);color:var(--text2)} .sc td.gf .gt{font-family:var(--mono);color:var(--accent2)}   /* 골프장: 날짜별 한 줄 */
-  .sc td.ag,.sc td.ho,.sc td.st{font-size:.9em;white-space:nowrap} .sc td.rm{font-size:.85em;white-space:nowrap;letter-spacing:.2px}   /* 자회사 모드: 여행사·호텔·객실·담당(수배 목록 입력값, Min 2026-11-03) */
+  .sc tr.cxh td{background:var(--surface);color:#b13b2c;font-weight:800;text-align:left;padding:6px 8px} .sc tr.cx td{color:#b13b2c;text-align:left} .sc tr.cx td.pax{text-align:center}
+  .sc td.kind{font-size:.9em} .sc td .unsure{color:#b13b2c;font-weight:800;font-size:.85em;margin-left:3px}
+  .sc td.gf{font-size:.82em;white-space:nowrap;line-height:1.25;text-align:left} .sc td.gf .gd{font-family:var(--mono);color:var(--text2)} .sc td.gf .gt{font-family:var(--mono);color:var(--accent2)}
+  .sc td.ag,.sc td.ho,.sc td.st{font-size:.9em;white-space:nowrap} .sc td.rm{font-size:.85em;white-space:nowrap;letter-spacing:.2px}
   .sc td.pax{font-weight:800}
-  /* 입국·귀국 날짜 칸: 토=파랑 · 일/공휴일=빨강(머리줄과 같은 색) / 4명 이상 팀: 왼쪽 정보 칸 연노랑·인원 칸 진한 노랑(Min 2026-10-26) */
   .sc td.dt.sun{color:#b3261e;font-weight:800} .sc td.dt.sat{color:#2b5fa8;font-weight:800}
   .sc tr.team.big td:not(.d){background:#fff1c2} .sc tr.team.big td.pax{background:#f6cf5d;color:#4a3200}
   .sc tr.team.big td.dt.sun{background:#fbeceb} .sc tr.team.big td.dt.sat{background:#eaf1fb}
   .sc tr.mem td.name{color:#1f3a12}
-  /* 구마모토 시내·트라이얼 모드: 묵는 칸 색 = 입국편 · 범례(Min 2026-11-13). 편별 색 규칙은 아래 FL_PAL 에서 만들어 넣는다 */
   .fll{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:12px;font-weight:700;color:var(--text);padding:0 0 7px}
   .fll:empty{display:none}
   .fll .c{display:inline-flex;align-items:center;gap:5px;white-space:nowrap} .fll .c small{font-weight:600;color:var(--muted)}
@@ -123,14 +116,10 @@
   .sc th.day{line-height:1.05} .sc th.day .wd{display:block;font-size:.85em}
   .sc th.num{font-size:.9em}
   .empty{padding:28px;text-align:center;color:var(--muted);font-weight:600}
-  /* 한 장 맞춤(Min 2026-10-26 「야마나미 제외하고 무조건 1장」): 인쇄 표 치수 = 아래 변수 × --fs(배율, fitOnePage 가 이분탐색으로 정한다).
-     body.fitm 은 화면에서 인쇄와 같은 치수로 잠깐 바꿔 높이를 재는 용도(표는 nowrap 이라 폭과 무관하게 높이가 같다). */
-  :root{--fs:1; --p-fs:7.4pt; --p-lh:1.05; --p-ph:0.8mm}   /* 인쇄 치수 = 옛 「촘촘하게」 값 하나(토글 폐지) */
+  :root{--fs:1; --p-fs:7.4pt; --p-lh:1.05; --p-ph:0.8mm}
   body.fitm table.sc{font-size:calc(var(--p-fs)*var(--fs));line-height:var(--p-lh)} body.fitm .sc th,body.fitm .sc td{padding:0 calc(var(--p-ph)*var(--fs))!important} body.fitm .sc .d{min-width:26px}
   body.fitm .pt{display:flex;align-items:baseline;gap:14px;margin:0 0 3mm;font-size:12pt;font-weight:800}
   .fitnote{font-weight:700;color:var(--accent2);margin-left:8px}
-
-  /* ⚠ @page 는 @media print 안에 넣지 않는다 — 브라우저 인쇄 창이 기본 용지(A3 가로)를 여기서 읽는다. 안에 두면 A4 로 뜬다(Min 2026-10-27). dinner.html 도 같은 방식 */
   @page{size:A3 landscape;margin:7mm}
   @media print{
     body{background:#fff;color:#000}
@@ -143,17 +132,92 @@
     .pt .sp{flex:1}
     .wrap{overflow:visible;border:0;border-radius:0;max-height:none}
     table.sc{font-size:calc(var(--p-fs)*var(--fs));line-height:var(--p-lh);width:100%;border-left:1px solid #999;border-top:1px solid #999}
-    .sc th,.sc td{border-color:#999;padding:0 calc(var(--p-ph)*var(--fs))!important}   /* !important: 화면 전용 .sc .d / tr.grp td 의 고정 padding 을 이긴다 — 측정(body.fitm)과 같은 치수 */
-    .sc .d{min-width:26px}   /* 화면 배율(--sz) 과 무관 — 인쇄 폭 고정 */
+    .sc th,.sc td{border-color:#999;padding:0 calc(var(--p-ph)*var(--fs))!important}
+    .sc .d{min-width:26px}
     .sc thead th{position:static;background:#e8ece2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     thead{display:table-header-group}
     tr{page-break-inside:avoid;break-inside:avoid}
     tr.grp{page-break-after:avoid;break-after:avoid}
     .sc td,.sc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
+/* 태그 안에 적힌 크기·색의 종이 값(data-pv) */
+[data-pv="1"]{width:190px!important}
+</style>
+<style media="screen">
+  /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
+
+  /* ── 페이지 전용 ── */
+  main{padding:14px 20px 60px}
+  .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .bar .grp{display:flex;align-items:center;gap:6px}
+  .bar label{font-size:13px;font-weight:600;color:var(--text2);display:flex;align-items:center;gap:5px;cursor:pointer}
+  .chips{display:flex;gap:5px;flex-wrap:wrap}
+  /* 구마모토 시내 ↔ 트라이얼 표 전환(두 권한을 다 가진 계정만, 야마나미 표에는 없음) — 인쇄 때는 .bar 와 함께 숨는다 */
+  .bsw{display:flex;gap:4px;align-items:center} .bsw a.chip{text-decoration:none} .bsw a.chip.on{cursor:default}
+  .sum{font-size:13px;color:var(--text2);font-weight:600;margin-left:auto}
+  .desc{font-size:12px;color:var(--muted);margin:-4px 0 10px;line-height:1.5}
+  .pt{display:none}
+  /* 여러 달 기간(시내투어·트라이얼) — 달마다 표 하나, 화면에는 달 제목, 인쇄는 달마다 한 장 */
+  .moh{display:none;font-size:14px;font-weight:600;margin:14px 0 6px} #charts.multi .moh{display:block} #charts.multi .mo:first-child .moh{margin-top:0} #charts.multi .wrap{max-height:none}
+  body.fitm .moh{display:none!important}
+  .wrap{overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px;max-height:calc(100vh - 253px)}
+  /* 화면 치수 = 촘촘한 기본(10px·0 3px) × --sz(화면 글자 배율, 툴바 A−/A＋ · PC 마다 저장. Min 2026-10-27 「PC 환경에 따라 키워도 돼, 인쇄만 지금처럼」). 인쇄·측정(body.fitm)은 --p-* 치수라 영향 없음 */
+  :root{--sz:1.2}
+  table.sc{border-collapse:separate;border-spacing:0;font-size:calc(10px*var(--sz));line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sc th,.sc td{border-right:1px solid var(--border2);border-bottom:1px solid var(--border2);padding:0 calc(3px*var(--sz));text-align:center;vertical-align:middle}
+  .sc thead th{background:var(--surface3);font-weight:600;position:sticky;z-index:2;border-top:1px solid var(--border2)}
+  .sc thead tr:nth-child(1) th{top:0} .sc thead tr:nth-child(2) th{top:24px} .sc thead tr:nth-child(3) th{top:44px} .sc thead tr:nth-child(4) th{top:64px} .sc thead tr:nth-child(5) th{top:84px}
+  .sc th small,.sc td small{display:block;font-size:.78em;font-weight:600;color:var(--muted);line-height:1.1}
+  .sc th.l,.sc td.l{text-align:left}
+  .sc td.mono,.sc th.mono{font-family:var(--mono);font-size:.95em}
+  .sc .d{min-width:calc(29px*var(--sz))}
+  .bar .zoom{display:flex;align-items:center;gap:4px} .bar .zoom b{font-size:13px;font-weight:600;color:var(--text2);min-width:42px;text-align:center}
+  .sc th.sun,.sc td.sun{background:var(--sunSoft)} .sc th.sat,.sc td.sat{background:var(--infoSoft)}
+  .sc th.sun .wd{color:var(--sun)} .sc th.sat .wd{color:var(--info)} .sc th.hol .wd{color:var(--sun)}
+  .sc td.on{background:var(--accentSoft);font-weight:600;color:var(--ok)}
+  .sc td.on.sun{background:var(--accentSoft)} .sc td.on.sat{background:var(--accentSoft)}
+  .sc td.on.out{background-image:linear-gradient(var(--surface),var(--surface));font-weight:600}   /* 떠나는 날 — 같은 색을 옅게 */
+  .sc td.on.first{border-left:2px solid var(--accent)} .sc td.on.last{border-right:2px solid var(--accent)}
+  .sc tr.grp td{background:var(--surface3);font-weight:600;text-align:left;color:var(--text)}
+  .sc tr.sub td{background:var(--surface3);font-weight:600}
+  .sc tr.tot td{background:var(--surface3);font-weight:600}
+  .sc tbody tr:hover td{filter:brightness(.96)}
+  .sc th.tt{background:var(--surface3)}
+  .sc .sl{display:none} @media screen{ html[lang="ko"] body:not(.fitm) .sc .pj, html[lang="en"] body:not(.fitm) .sc .pj{display:none} html[lang="ko"] body:not(.fitm) .sc .sl, html[lang="en"] body:not(.fitm) .sc .sl{display:inline} }   /* 화면은 고른 언어, 인쇄·한 장 맞춤 측정은 일본어 머리글 그대로 */
+  .sc td.cls{font-size:.9em} .sc td.name{font-weight:600;line-height:1.25;padding-top:1px;padding-bottom:1px} .sc td.name small.en{white-space:nowrap;letter-spacing:-.01em;font-size:.72em;line-height:1.1;margin-top:1px}   /* 이름 줄과 영문 줄이 겹치지 않게(2026-12-11 검수) */
+  body.no-ops #go-ops{display:none} body.no-ops .sc td a.go{pointer-events:none}
+  .sc td a.go{color:inherit;text-decoration:none;cursor:pointer} .sc td a.go:hover{color:var(--accent);text-decoration:underline}
+  .sc tr.cxh td{background:var(--surface);color:var(--text2);font-weight:600;text-align:left;padding:6px 8px} .sc tr.cx td{color:var(--text2);text-align:left} .sc tr.cx td.pax{text-align:center}   /* 취소된 예약 — 지우지 않고 맨 아래 빨간 글씨(Min 2026-12-09) */
+  .sc td.kind{font-size:.9em} .sc td .unsure{color:var(--warn);font-weight:600;font-size:.85em;margin-left:3px}   /* 자회사 모드: 区分 · 구간 못 읽음 표시 */
+  .sc td.gf{font-size:.82em;white-space:nowrap;line-height:1.25;text-align:left} .sc td.gf .gd{font-family:var(--mono);color:var(--text2)} .sc td.gf .gt{font-family:var(--mono);color:var(--text2)}   /* 골프장: 날짜별 한 줄 */
+  .sc td.ag,.sc td.ho,.sc td.st{font-size:.9em;white-space:nowrap} .sc td.rm{font-size:.85em;white-space:nowrap;letter-spacing:.2px}   /* 자회사 모드: 여행사·호텔·객실·담당(수배 목록 입력값, Min 2026-11-03) */
+  .sc td.pax{font-weight:600}
+  /* 입국·귀국 날짜 칸: 토=파랑 · 일/공휴일=빨강(머리줄과 같은 색) / 4명 이상 팀: 왼쪽 정보 칸 연노랑·인원 칸 진한 노랑(Min 2026-10-26) */
+  .sc td.dt.sun{color:var(--sun);font-weight:600} .sc td.dt.sat{color:var(--info);font-weight:600}
+  .sc tr.team.big td:not(.d){background:var(--warnSoft)} .sc tr.team.big td.pax{background:var(--warnLine);color:var(--warn)}
+  .sc tr.team.big td.dt.sun{background:var(--sunSoft)} .sc tr.team.big td.dt.sat{background:var(--infoSoft)}
+  .sc tr.mem td.name{color:var(--ok)}
+  /* 구마모토 시내·트라이얼 모드: 묵는 칸 색 = 입국편 · 범례(Min 2026-11-13). 편별 색 규칙은 아래 FL_PAL 에서 만들어 넣는다 */
+  .fll{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:13px;font-weight:600;color:var(--text);padding:0 0 7px}
+  .fll:empty{display:none}
+  .fll .c{display:inline-flex;align-items:center;gap:5px;white-space:nowrap} .fll .c small{font-weight:600;color:var(--muted)}
+  .fll .note{font-weight:600;color:var(--muted)}
+  .fll i{display:inline-block;width:26px;height:14px;border-left:3px solid;border-right:3px solid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.fitm .fll{font-size:8pt;gap:1mm 5mm;padding:0 0 2mm} body.fitm .fll i{width:7mm;height:3mm}
+  .sc th.day{line-height:1.05} .sc th.day .wd{display:block;font-size:.85em}
+  .sc th.num{font-size:.9em}
+  .empty{padding:28px;text-align:center;color:var(--muted);font-weight:600}
+  /* 한 장 맞춤(Min 2026-10-26 「야마나미 제외하고 무조건 1장」): 인쇄 표 치수 = 아래 변수 × --fs(배율, fitOnePage 가 이분탐색으로 정한다).
+     body.fitm 은 화면에서 인쇄와 같은 치수로 잠깐 바꿔 높이를 재는 용도(표는 nowrap 이라 폭과 무관하게 높이가 같다). */
+  :root{--fs:1; --p-fs:7.4pt; --p-lh:1.05; --p-ph:0.8mm}   /* 인쇄 치수 = 옛 「촘촘하게」 값 하나(토글 폐지) */
+  body.fitm table.sc{font-size:calc(var(--p-fs)*var(--fs));line-height:var(--p-lh)} body.fitm .sc th,body.fitm .sc td{padding:0 calc(var(--p-ph)*var(--fs))!important} body.fitm .sc .d{min-width:29px}
+  body.fitm .pt{display:flex;align-items:baseline;gap:14px;margin:0 0 3mm;font-size:12pt;font-weight:600}
+  .fitnote{font-weight:600;color:var(--warn);margin-left:8px}
+
+  /* ⚠ @page 는 @media print 안에 넣지 않는다 — 브라우저 인쇄 창이 기본 용지(A3 가로)를 여기서 읽는다. 안에 두면 A4 로 뜬다(Min 2026-10-27). dinner.html 도 같은 방식 */
   @media screen and (max-width:640px){ .bar .grp{flex-wrap:wrap} }   /* 휴대폰 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.1">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.2">
 </head>
 <body data-so-area="staychart">
 <script>(function(){ var b=new URLSearchParams(location.search).get('brand')||''; if(/^(kumamoto|trial|malaysia)$/.test(b)) document.body.setAttribute('data-so-area','partner_'+b+'_chart'); })();</script>
@@ -190,7 +254,7 @@
     </div>
     <div class="bsw" id="brand-sw" role="group" hidden></div>
     <div class="chips" id="accom-chips"></div>
-    <input class="inp" type="search" id="q" autocomplete="off" style="padding:5px 8px;width:190px">
+    <input class="inp" type="search" id="q" autocomplete="off" style="padding:5px 8px;width:209px" data-pv="1">
     <label><input type="checkbox" id="opt-group" checked> <span id="t-group"></span></label>
     <span class="zoom" id="zoom"><button class="btn xs ghost" id="zoom-dn" type="button">A−</button><b id="zoom-v">120%</b><button class="btn xs ghost" id="zoom-up" type="button">A＋</button></span>
     <a class="btn sm ghost" id="go-ops" href="partner_ops.html" style="text-decoration:none" hidden></a>
@@ -206,7 +270,7 @@
 
 <div id="toast"></div>
 
-<script src="../assets/saizen-ops.js?v=60.1"></script>
+<script src="../assets/saizen-ops.js?v=60.2"></script>
 <script>
 const $=s=>document.querySelector(s);
 const L={

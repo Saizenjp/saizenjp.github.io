@@ -451,7 +451,7 @@
       so_auditH: '🕘 変更履歴 — 誰が·いつ·何を変えたか',
       so_auditLoad: '読み込み中…', so_auditEmpty: '変更履歴はありません。', so_auditMore: 'さらに表示', so_auditFail: '履歴を取得できませんでした: ', so_auditLogin: 'ログイン後に利用できます。',
       so_ncH: '出発直前のキャンセル', so_ncSub: '出発14日以内にキャンセルされた予約です。印刷済みの名札・ルームキー・手配書、カート・夕食・ゴルフの手配を確認してください。', so_ncTeam: 'チーム全体', so_ncPer: '一部', so_ncPax: '名', so_ncDep: '出発', so_ncRoom: '部屋', so_ncAt: 'キャンセル', so_ncOk: '確認しました', so_ncOkT: '確認すると、このアカウントではどの画面にも出なくなります。新しいキャンセルが入るとまた出ます。',
-      so_auditIns: '登録', so_auditUpd: '修正', so_auditDel: '削除', so_jpgLib: 'JPG変換の部品を読み込めませんでした(ネットワークを確認)', so_piiH: 'ダウンロードしたファイルは必ず削除してください', so_piiB: 'この文書にはお客様の個人情報(氏名·生年月日·旅券など)が含まれています。保存したJPG·PDF·エクセルファイルは、送付·使用後すぐにPCのダウンロードフォルダとごみ箱から削除してください。メッセンジャーやメールに上げた写しも、用が済んだら削除してください。', so_piiOk: '確認しました', so_piiNo: 'キャンセル', so_auditFresh: 'まだ見ていない変更(他の人が直したもの)',
+      so_auditIns: '登録', so_auditUpd: '修正', so_auditDel: '削除', so_askOk: 'OK', so_askNo: 'キャンセル', so_jpgLib: 'JPG変換の部品を読み込めませんでした(ネットワークを確認)', so_piiH: 'ダウンロードしたファイルは必ず削除してください', so_piiB: 'この文書にはお客様の個人情報(氏名·生年月日·旅券など)が含まれています。保存したJPG·PDF·エクセルファイルは、送付·使用後すぐにPCのダウンロードフォルダとごみ箱から削除してください。メッセンジャーやメールに上げた写しも、用が済んだら削除してください。', so_piiOk: '確認しました', so_piiNo: 'キャンセル', so_auditFresh: 'まだ見ていない変更(他の人が直したもの)',
       me_cat: r('区分','くぶん'),
       me_grp: r('大分類','だいぶんるい'),
       me_sub: r('小分類','しょうぶんるい'),
@@ -877,7 +877,7 @@
       so_auditH: '🕘 변경 이력 — 누가·언제·무엇을 바꿨는지',
       so_auditLoad: '불러오는 중…', so_auditEmpty: '변경 이력이 없습니다.', so_auditMore: '더 보기', so_auditFail: '이력을 불러오지 못했습니다: ', so_auditLogin: '로그인 후 이용 가능합니다.',
       so_ncH: '출발 임박 취소', so_ncSub: '출발 14일 안쪽에 취소된 예약입니다. 이미 뽑은 네임택·룸키·수배서와 카트·석식·골프 준비를 확인하세요.', so_ncTeam: '팀 전체', so_ncPer: '일부', so_ncPax: '명', so_ncDep: '출발', so_ncRoom: '방', so_ncAt: '취소', so_ncOk: '확인했습니다', so_ncOkT: '확인하면 이 계정에서는 어느 화면에도 나오지 않습니다. 새 취소가 들어오면 다시 나옵니다.',
-      so_auditIns: '등록', so_auditUpd: '수정', so_auditDel: '삭제', so_jpgLib: 'JPG 변환 부품을 불러오지 못했습니다(네트워크 확인)', so_piiH: '내려받은 파일은 꼭 삭제해 주세요', so_piiB: '이 문서에는 손님 개인정보(이름·생년월일·여권 등)가 들어 있습니다. 저장한 JPG·PDF·엑셀 파일은 보내거나 쓴 뒤 바로 PC의 다운로드 폴더와 휴지통에서 삭제해 주세요. 메신저·메일에 올린 사본도 필요가 끝나면 지워 주세요.', so_piiOk: '확인했습니다', so_piiNo: '취소', so_auditFresh: '아직 안 본 수정(다른 사람이 고친 것)',
+      so_auditIns: '등록', so_auditUpd: '수정', so_auditDel: '삭제', so_askOk: '확인', so_askNo: '취소', so_jpgLib: 'JPG 변환 부품을 불러오지 못했습니다(네트워크 확인)', so_piiH: '내려받은 파일은 꼭 삭제해 주세요', so_piiB: '이 문서에는 손님 개인정보(이름·생년월일·여권 등)가 들어 있습니다. 저장한 JPG·PDF·엑셀 파일은 보내거나 쓴 뒤 바로 PC의 다운로드 폴더와 휴지통에서 삭제해 주세요. 메신저·메일에 올린 사본도 필요가 끝나면 지워 주세요.', so_piiOk: '확인했습니다', so_piiNo: '취소', so_auditFresh: '아직 안 본 수정(다른 사람이 고친 것)',
       me_cat: '정산 구분',
       me_grp: '큰 구분',
       me_sub: '소분류',
@@ -1307,7 +1307,7 @@
       so_auditH: '🕘 Change history — who changed what, when',
       so_auditLoad: 'Loading…', so_auditEmpty: 'No change history.', so_auditMore: 'Show more', so_auditFail: 'Could not load the history: ', so_auditLogin: 'Available after sign-in.',
       so_ncH: 'Late cancellations', so_ncSub: 'Cancelled within 14 days of departure. Check name tags, room keys and sheets already printed, and the cart, dinner and golf arrangements.', so_ncTeam: 'whole team', so_ncPer: 'part of team', so_ncPax: ' pax', so_ncDep: 'departs', so_ncRoom: 'rooms', so_ncAt: 'cancelled', so_ncOk: 'Got it', so_ncOkT: 'Once confirmed, this is hidden on every screen for this account. It comes back when a new cancellation arrives.',
-      so_auditIns: 'Added', so_auditUpd: 'Edited', so_auditDel: 'Deleted', so_jpgLib: 'Could not load the JPG converter (check the network)', so_piiH: 'Delete downloaded files afterwards', so_piiB: 'This document contains guests\u2019 personal data (names, dates of birth, passports). Once a saved JPG, PDF or Excel file has been sent or used, delete it right away from the Downloads folder and the trash. Delete copies sent by messenger or email when no longer needed.', so_piiOk: 'Understood', so_piiNo: 'Cancel', so_auditFresh: 'Not seen yet (changed by someone else)',
+      so_auditIns: 'Added', so_auditUpd: 'Edited', so_auditDel: 'Deleted', so_askOk: 'OK', so_askNo: 'Cancel', so_jpgLib: 'Could not load the JPG converter (check the network)', so_piiH: 'Delete downloaded files afterwards', so_piiB: 'This document contains guests\u2019 personal data (names, dates of birth, passports). Once a saved JPG, PDF or Excel file has been sent or used, delete it right away from the Downloads folder and the trash. Delete copies sent by messenger or email when no longer needed.', so_piiOk: 'Understood', so_piiNo: 'Cancel', so_auditFresh: 'Not seen yet (changed by someone else)',
       me_cat: 'Billing category',
       me_grp: 'Group',
       me_sub: 'Sub',
@@ -1627,7 +1627,7 @@
       wrap.style.display = '';
       var label = knownName || (user.email || '');
       var sub = (acc && (acc.dept || acc.title))
-        ? ' <span class="so-auth-sub" style="font-size:11px;color:var(--muted)">(' + escU([deptLabelOf(acc.dept), acc.title].filter(Boolean).join('·')) + ')</span>'
+        ? ' <span class="so-auth-sub" style="font-size:12px;color:var(--muted)">(' + escU([deptLabelOf(acc.dept), acc.title].filter(Boolean).join('·')) + ')</span>'
         : '';
       var honor = LANG === 'ja' ? '様' : (LANG === 'en' ? '' : ' 님');
       wrap.innerHTML = '<span class="so-auth-ic"></span>'
@@ -1679,7 +1679,7 @@
     var s = String(label), h = 0, i; for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
     var e = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
     var list = (Array.isArray(tags) ? tags : String(tags || '').split('·')).map(function (t) { return String(t || '').split('-')[0]; }).filter(Boolean).filter(function (t, k, a) { return a.indexOf(t) === k; });
-    return '<span class="so-tgb"' + (title ? ' title="' + e(title) + '"' : '') + ' style="display:inline-block;background:hsl(' + h + ',55%,93%);color:hsl(' + h + ',65%,30%);border:1px solid hsl(' + h + ',45%,75%);border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700;white-space:normal">🔗 ' + e(list.join('·') || s) + (n > 1 ? ' (' + n + ')' : '') + '</span>';
+    return '<span class="so-tgb"' + (title ? ' title="' + e(title) + '"' : '') + ' style="display:inline-block;background:hsl(' + h + ',55%,93%);color:hsl(' + h + ',65%,30%);border:1px solid hsl(' + h + ',45%,75%);border-radius:8px;padding:1px 7px;font-size:12px;font-weight:600;white-space:normal">🔗 ' + e(list.join('·') || s) + (n > 1 ? ' (' + n + ')' : '') + '</span>';
   };
   global.__so_groupTags = async function (supa, seqs) {
     var out = {};
@@ -1928,10 +1928,93 @@
     w.document.write(html); w.document.close();
   }
 
+  //  확인·입력·알림 창 — 브라우저 기본 confirm/prompt/alert 대신 쓴다(2026-12-31). 모두 Promise 를 돌려준다.
+  //   await __so_confirm(글) → true/false · await __so_prompt(글, 처음값) → 글자/null(취소) · await __so_alert(글)
+  //   기본 창과 손놀림이 같다: 열리면 [확인](입력 창은 입력칸)에 초점 → Enter = 확인 · Esc = 취소. 바깥을 눌러도 닫히지 않는다.
+  //   두 번 눌러 연 창에서 두 번째 누름이 [확인]에 떨어지지 않게 열린 뒤 0.25초 동안은 마우스·터치 누름을 받지 않는다(글쇠는 바로 받는다).
+  //   <dialog> 로 띄워 다른 창 위에 항상 보이고, 창이 떠 있는 동안 글쇠는 뒤 화면으로 새지 않는다. 겹쳐 부르면 차례로 보인다.
+  var _askQ = Promise.resolve();
+  function _askCss() { if (document.querySelector('link[href*="saizen-ops.css"],style[data-common]') || document.getElementById('so-ask-css')) return;
+    var s = document.createElement('style'); s.id = 'so-ask-css';   // 공통 CSS 를 쓰지 않는 화면(공지문)용 최소 모양 — 색은 브라우저 기본색
+    s.textContent = '.so-ask{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;padding:20px;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:9800}.so-ask-box{background:Canvas;color:CanvasText;border-radius:14px;max-width:440px;width:100%;padding:20px;font-size:14px;line-height:1.65;white-space:pre-line}.so-ask-b{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.so-ask-b button{min-height:44px;min-width:104px;border-radius:8px;border:1px solid ButtonBorder;font:inherit;font-weight:600;cursor:pointer}.so-ask-i input{width:100%;min-height:44px;font-size:16px;margin-top:10px;padding:6px 10px}@media print{.so-ask{display:none!important}}';
+    document.head.appendChild(s); }
+  function _ask(kind, msg, def) {
+    var run = function () { return new Promise(function (res) {
+      _askCss();
+      var d = document.createElement('dialog'), at = Date.now(), done = false, back = document.activeElement, no = kind === 'prompt' ? null : false;
+      d.className = 'so-ask'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-describedby', 'so-ask-m');
+      d.innerHTML = '<div class="so-ask-box"><div class="so-ask-m" id="so-ask-m"></div>' + (kind === 'prompt' ? '<div class="so-ask-i"><input class="inp" type="text" autocomplete="off" aria-describedby="so-ask-m"></div>' : '')
+        + '<div class="so-ask-b">' + (kind === 'alert' ? '' : '<button type="button" class="btn ghost" data-ask="no"></button>') + '<button type="button" class="btn" data-ask="ok"></button></div></div>';
+      d.querySelector('.so-ask-m').textContent = String(msg == null ? '' : msg);
+      var ok = d.querySelector('[data-ask="ok"]'), cancel = d.querySelector('[data-ask="no"]'), inp = d.querySelector('input');
+      ok.textContent = t('so_askOk'); if (cancel) cancel.textContent = t('so_askNo'); if (inp) inp.value = def == null ? '' : String(def);
+      var fin = function (yes) { if (done) return; done = true; var v = yes ? (inp ? inp.value : true) : no; try { if (d.close && d.open) d.close(); } catch (e) {} d.remove(); try { if (back && back.focus && back.isConnected) back.focus({ preventScroll: true }); } catch (e) {} res(v); };
+      var tap = function (yes) { return function (e) { if (e.detail && Date.now() - at < 250) return; fin(yes); }; };   // e.detail 0 = 글쇠로 누름
+      ok.addEventListener('click', tap(true)); if (cancel) cancel.addEventListener('click', tap(false));
+      d.addEventListener('cancel', function (e) { e.preventDefault(); fin(false); });
+      d.addEventListener('click', function (e) { e.stopPropagation(); });
+      ['keyup', 'keypress', 'input', 'change'].forEach(function (k) { d.addEventListener(k, function (e) { e.stopPropagation(); }); });
+      d.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.isComposing) return;   // 한글·일본어 조합 중의 Enter 는 글자 확정
+        if (e.key === 'Escape') { e.preventDefault(); fin(false); }
+        else if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); if (!e.repeat) fin(true); }
+        else if (e.key === 'Enter' && e.repeat) e.preventDefault(); });
+      document.body.appendChild(d); try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+      if (inp) { inp.focus(); inp.select(); } else ok.focus();
+    }); };
+    var p = _askQ.then(run, run); _askQ = p.then(function () {}, function () {}); return p;
+  }
+  global.__so_confirm = function (msg) { return _ask('confirm', msg); };
+  global.__so_prompt = function (msg, def) { return _ask('prompt', msg, def); };
+  global.__so_alert = function (msg) { return _ask('alert', msg); };
+
+
+  //  선 아이콘 — 화면에 보이는 이모지·기호를 인라인 SVG 로 바꿔 그린다(2026-12-31 A안: 이모지 아이콘 금지).
+  //   글자(원래 기호)는 .so-emo-t 에 숨겨 그대로 둔다 → textContent 로 판단하는 코드와 종이(인쇄 때는 원래 기호가 나온다)는 전과 같다.
+  //   인쇄 창 문서는 다른 창이라 여기 걸리지 않는다. 새 화면을 만들 때는 __so_ic('print') 처럼 직접 넣어도 된다.
+  var IC = {
+    print: '<path d="M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3"/><path d="M7 14h10v7H7z"/>', warn: '<path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.4v.1"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+    left: '<path d="m14.5 6-6 6 6 6"/>', right: '<path d="m9.5 6 6 6-6 6"/>', down: '<path d="m6 9.5 6 6 6-6"/>', refresh: '<path d="M19.5 11a7.6 7.6 0 1 0-1.9 6"/><path d="M20 5v6h-6"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', unlock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/>', pin: '<path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10z"/><path d="M12 13.5V21"/>', place: '<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>',
+    depart: '<path d="M3 20.5h18M3.5 12.5l2 3.2 14.6-5.3a1.7 1.7 0 0 0-1.2-3.2L14.5 9 8.3 4.6l-1.9.7 3.7 5.3-4 1.4-1.8-1.1z"/>', arrive: '<path d="M3 20.5h18M4.6 6v3.8l14.5 5.4a1.7 1.7 0 0 0 1.2-3.2l-4.2-1.6L12.3 4l-1.9-.7.6 6.4-4-1.5-.6-2.1z"/>',
+    wand: '<path d="m4 20 11-11M13.2 7.2l3.6 3.6"/><path d="M18 3v3M16.5 4.5h3M20 13v2.4M18.8 14.2h2.4M9 3.5v2.4M7.8 4.7h2.4"/>', bed: '<path d="M3 18.5v-13M3 15h18v3.5M21 15v-2.5a3 3 0 0 0-3-3h-7V15"/><circle cx="7" cy="11" r="1.8"/>', search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 5 5"/>',
+    download: '<path d="M12 4v11M7.5 10.8 12 15.3l4.5-4.5M4.5 19.5h15"/>', upload: '<path d="M12 15.5v-11M7.5 9 12 4.5 16.5 9M4.5 19.5h15"/>', save: '<path d="M5 4h11l4 4v12H4V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', monitor: '<rect x="3" y="4.5" width="18" height="12" rx="1.8"/><path d="M8.5 20.5h7M12 16.5v4"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>', wait: '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 5.5 8 8.500s-8 3.5-8 8.500M16 3.500c0 5-8 5.5-8 8.500s8 3.5 8 8.5"/>', calendar: '<rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>',
+    users: '<circle cx="9" cy="8.5" r="3.3"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5.500a3.3 3.3 0 0 1 0 6.200M17.5 14.500A6 6 0 0 1 21 20"/>', user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.500a7 7 0 0 1 14 0"/>', meal: '<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21v-7.500M17 13.500c-1.8 0-2.8-1.5-2.8-4.500S15.5 3 17 3z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', cut: '<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.7 7.9 20 17.500M8.7 16.1 20 6.5"/>', snow: '<path d="M12 3v18M4.2 7.500l15.6 9M19.8 7.500l-15.6 9M9.5 4.5 12 7l2.5-2.500M9.5 19.5 12 17l2.5 2.5"/>',
+    yen: '<circle cx="12" cy="12" r="8.5"/><path d="m8.8 7.5 3.2 4.5 3.2-4.500M12 12v5M9.3 12.500h5.400M9.3 14.900h5.4"/>', tag: '<path d="M3.5 12.500v-8a1 1 0 0 1 1-1h8l8 8a1.4 1.4 0 0 1 0 2l-7 7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.3"/>', receipt: '<path d="M5.5 3.500v17l2.2-1.5 2.2 1.5 2.1-1.5 2.1 1.5 2.2-1.5 2.2 1.500v-17z"/><path d="M9 8.500h6M9 12.500h6"/>',
+    edit: '<path d="M4 20h4L19 9a2 2 0 0 0 0-2.800L17.8 5A2 2 0 0 0 15 5L4 16z"/><path d="m13.5 6.5 4 4"/>', ban: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>', hotel: '<path d="M5 21V4h14v17M3 21h18M9 8h1.500M13.5 8H15M9 12h1.500M13.5 12H15M10.5 21v-4.500h3V21"/>', flag: '<path d="M8 21V3.500l9 4-9 4M5 21h8"/>', book: '<path d="M12 6.500C10 5 7 4.5 3.5 4.500v14C7 18.5 10 19 12 20.500c2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.500zM12 6.500v14"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V4h5v3M6.5 7l1 13.500h9l1-13.500M10.3 11v5.500M13.7 11v5.5"/>', bus: '<rect x="4" y="5" width="16" height="12.5" rx="2"/><path d="M4 11.500h16M7.5 17.500V20M16.5 17.500V20M7.5 14.500h.1M16.5 14.500h.1"/>', phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2"/><path d="M11 18.300h2"/>', camera: '<path d="M4 7.500h3.500L9 5h6l1.5 2.500H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+    clip: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3.500h6V5M8.5 11h7M8.5 15h7"/>', spa: '<path d="M4 15c0 4 16 4 16 0 0-1.5-2-2.6-4.5-3M4 15c0-1.5 2-2.6 4.5-3M8.5 4c-1.5 2 1.5 3 0 6M12 3.500c-1.5 2 1.5 3.5 0 7M15.5 4c-1.5 2 1.5 3 0 6"/>', broom: '<path d="M14.5 9.5 20 4M9 9.500l5.5 5.5-3 5.500c-3-.5-6.5-3.5-7.5-7.500z"/><path d="m8 16 2-2M11 18.500l1.5-2"/>', chart: '<path d="M4 20.500h16M7 17v-5M12 17V6M17 17V9.5"/>', trend: '<path d="m4 16 5-5 4 3.5 7-8M15.5 6.500H20V11"/>',
+    qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500M20 14v.1M14 20h2M20 17.500V20h-1.5"/>', bug: '<rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M8 13H4M20 13h-4M8 10 5 7.500M16 10l3-2.500M8.5 16.5 5.5 19M15.5 16.500l3 2.5"/>', wrench: '<path d="M20 7.500a5 5 0 0 1-6.7 5L7.5 19a2 2 0 0 1-3-3L11 10.500A5 5 0 0 1 16.5 4l-2.7 2.7 3 3z"/>', bulb: '<path d="M9 18h6M10 21h4M9 15.500c0-1.5-3-3-3-6.500a6 6 0 0 1 12 0c0 3.5-3 5-3 6.500z"/>',
+    door: '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16M14.5 12v.1"/>', compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', folder: '<path d="M3.5 6a1 1 0 0 1 1-1H9l2 2.500h8.500a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/>', bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.500h-15zM10 21h4"/>', bag: '<path d="M5 8h14l1 12.500H4zM8.5 8a3.5 3.5 0 0 1 7 0"/>', star: '<path d="m12 3.8 2.5 5.3 5.8.7-4.3 4 1.1 5.700L12 16.700l-5.1 2.800L8 13.800l-4.3-4 5.8-.7z"/>', boxOn: '<rect x="4.5" y="4.5" width="15" height="15" rx="2.5"/><path d="m8.5 12.3 2.5 2.5 4.5-5"/>', boxOff: '<rect x="4.5" y="4.5" width="15" height="15" rx="2.5"/>',
+    help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.500a2.4 2.4 0 1 1 3.3 2.200c-.7.3-1 .800-1 1.600M12 16.200v.1"/>', home: '<path d="M4 11 12 4.5 20 11v9h-5.500v-5.500h-5V20H4z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v2.300M12 18.200v2.300M3.5 12h2.300M18.2 12h2.300M6 6l1.6 1.600M16.4 16.4 18 18M18 6l-1.6 1.600M7.6 16.4 6 18"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.400M18.4 5.6 17 7M7 17l-1.4 1.4"/>', partly: '<path d="M8.5 5.200V3.800M4.3 9H3M5.3 5.800l-.9-.9M12 5.800l.9-.9M5.5 11.500A3.5 3.5 0 1 1 12 9"/><path d="M9 19.500a3.5 3.5 0 0 1 0-7 5 5 0 0 1 9.5 1.200A3 3 0 0 1 18 19.500z"/>', cloud: '<path d="M7.5 18.500a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.300A3.4 3.4 0 0 1 17.7 18.500z"/>', fog: '<path d="M7.5 13a4 4 0 0 1 .300-7.500A5.3 5.3 0 0 1 18 7.3 3 3 0 0 1 18 13M4 16.500h16M6.5 20h11"/>',
+    rain: '<path d="M7.5 14a4 4 0 0 1 .300-8A5.3 5.3 0 0 1 18 7.800a3.1 3.1 0 0 1-.300 6.200M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3"/>', snowy: '<path d="M7.5 14a4 4 0 0 1 .300-8A5.3 5.3 0 0 1 18 7.800a3.1 3.1 0 0 1-.300 6.200M8 17.500v.1M12 17v.1M16 17.500v.1M10 20.500v.1M14 20.500v.1"/>', thunder: '<path d="M7.5 14a4 4 0 0 1 .300-8A5.3 5.3 0 0 1 18 7.800a3.1 3.1 0 0 1-.300 6.200M13 12.500l-3 4.500h3.500L11 21"/>', drop: '<path d="M12 4s5.5 6 5.5 10a5.5 5.5 0 0 1-11 0C6.5 10 12 4 12 4z"/>'
+  };
+  var EMO = { '🖨': 'print', '⚠': 'warn', '✓': 'check', '✔': 'check', '✅': 'check', '✕': 'x', '✖': 'x', '✗': 'x', '◀': 'left', '▶': 'right', '▸': 'right', '▾': 'down', '↻': 'refresh', '🔄': 'refresh', '🔁': 'refresh', '↺': 'refresh', '↩': 'undo', '↪': 'redo', '🔒': 'lock', '🔐': 'lock', '🔓': 'unlock', '📌': 'pin', '📍': 'place', '🛫': 'depart', '🛬': 'arrive', '🪄': 'wand', '🛏': 'bed', '🔎': 'search', '🔍': 'search',
+    '⬇': 'download', '⬆': 'upload', '💾': 'save', '🖥': 'monitor', '🕘': 'clock', '⏳': 'wait', '📅': 'calendar', '🔗': 'link', '👥': 'users', '👤': 'user', '🙋': 'user', '🍽': 'meal', '➕': 'plus', '➖': 'minus', '✂': 'cut', '❄': 'snow', '💴': 'yen', '💰': 'yen', '🏷': 'tag', '🧾': 'receipt', '📝': 'edit', '✏': 'edit', '✎': 'edit', '🚫': 'ban', '⛔': 'ban', '🏨': 'hotel', '⛳': 'flag', '📖': 'book', '🗑': 'trash', '🚌': 'bus', '📱': 'phone', '📷': 'camera', '📋': 'clip', '♨': 'spa', '🧹': 'broom', '📊': 'chart', '📈': 'trend', '🔳': 'qr', '🐛': 'bug', '🔧': 'wrench', '💡': 'bulb', '🚪': 'door', '🧭': 'compass', '🗂': 'folder', '🔔': 'bell', '🛍': 'bag', '★': 'star', '☆': 'star', '☑': 'boxOn', '☐': 'boxOff',
+    '☀': 'sun', '🌤': 'partly', '☁': 'cloud', '🌫': 'fog', '🌧': 'rain', '🌦': 'rain', '🌨': 'snowy', '⛈': 'thunder', '💧': 'drop' };
+  var EMO_RE = new RegExp('(' + Object.keys(EMO).join('|') + ')\\uFE0F?'), EMO_ATTR = /(?:[\u{1F000}-\u{1FAFF}]|[⚠⛳⛔⏳✅➕➖♨❄☀☁⛈⬇⬆✂✏])\uFE0F?\s*/gu, EMO_SKIP = 'script,style,textarea,input,option,select,title,[contenteditable],.so-emo,.so-noic,svg';
+  function icSvg(name, on) { return IC[name] ? '<svg class="so-ic' + (on ? ' fill' : '') + '" viewBox="0 0 24 24" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[name] + '</svg>' : ''; }
+  global.__so_ic = icSvg;
+  function icText(n) { var s = n.nodeValue, m; if (!s || !(m = EMO_RE.exec(s))) return; var p = n.parentElement; if (!p || p.closest(EMO_SKIP)) return;
+    var f = document.createDocumentFragment(); while (m) { if (m.index) f.appendChild(document.createTextNode(s.slice(0, m.index))); var w = document.createElement('span'); w.className = 'so-emo'; w.innerHTML = icSvg(EMO[m[1]], m[1] === '★'); var t0 = document.createElement('span'); t0.className = 'so-emo-t'; t0.textContent = m[0]; w.appendChild(t0); f.appendChild(w); s = s.slice(m.index + m[0].length); m = EMO_RE.exec(s); }
+    if (s) f.appendChild(document.createTextNode(s)); p.replaceChild(f, n); }
+  function icAttr(e) { ['title', 'placeholder'].forEach(function (k) { var v = e.getAttribute(k); if (v) { var x = v.replace(EMO_ATTR, ''); if (x !== v) e.setAttribute(k, x); } });
+    if (e.tagName === 'OPTION' && e.hasAttribute('value')) { var o = e.textContent, y = o.replace(EMO_ATTR, ''); if (y !== o) e.textContent = y; } }
+  function icTree(root) { if (root.nodeType === 3) { icText(root); return; } if (root.nodeType !== 1 || root.closest('.so-emo,.so-noic')) return;
+    icAttr(root); var a = root.querySelectorAll('[title],[placeholder],option'); for (var i = 0; i < a.length; i++) icAttr(a[i]);
+    if (!EMO_RE.test(root.textContent)) return; var w = document.createTreeWalker(root, 4), l = [], n; while ((n = w.nextNode())) if (EMO_RE.test(n.nodeValue)) l.push(n); l.forEach(icText); }
+  function mountIcons() { if (/(^|\/)(bill|pos_customer|signage|notice)\.html$/.test(location.pathname) || /[?&]tv=1/.test(location.search)) return;   // 손님 화면·모니터·공지문은 그대로
+    if (document.body) icTree(document.body);
+    new MutationObserver(function (l) { for (var i = 0; i < l.length; i++) { var m = l[i]; if (m.type === 'attributes') icAttr(m.target); else if (m.type === 'characterData') icText(m.target); else for (var j = 0; j < m.addedNodes.length; j++) { var n = m.addedNodes[j]; if (n.isConnected) icTree(n); } } })
+      .observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] }); }
+  try { mountIcons(); } catch (e) {}
+
   //  페이지마다 토스트 구현이 다르다 → 있으면 쓰고 없으면 alert
   function rcToast(msg, isErr) {
     try { if (typeof global.toast === 'function') { global.toast(msg, isErr ? 'err' : 'warn'); return; } } catch (e) {}
-    global.alert(msg);
+    global.__so_alert(msg);
   }
 
   //  발행 팝업(宛名·但し書き·금액) — 페이지 CSS에 기대지 않게 전부 inline 스타일
@@ -1943,21 +2026,21 @@
     var cash = Math.round(Number(opts.cash) || 0);
     var bg = document.createElement('div');
     bg.setAttribute('data-so-receipt', '1');
-    bg.style.cssText = 'position:fixed;inset:0;background:rgba(40,39,34,.42);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px';
-    var ip = 'width:100%;padding:8px 10px;border:1px solid #c9cec2;border-radius:6px;font-size:13px;font-family:inherit;background:#fff;color:#262f26';
-    var hint = 'font-size:11.5px;color:#6b7166;font-weight:600;display:block;margin-bottom:4px';
-    bg.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:430px;width:100%;max-height:86vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:18px 20px">'
-      + '<h3 style="margin:0 0 2px;font-size:15px;font-weight:800;color:#647548">' + rcEsc(R.title) + '</h3>'
-      + '<div style="font-size:13px;font-weight:800;color:#647548;margin-bottom:10px">' + rcEsc(opts.tag || '') + ' ' + rcEsc(opts.repName || '') + '</div>'
+    bg.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px';
+    var ip = 'width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:14px;font-family:inherit;background:var(--surface);color:var(--text)';
+    var hint = 'font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:4px';
+    bg.innerHTML = '<div style="background:var(--surface);border-radius:14px;max-width:473px;width:100%;max-height:86vh;overflow:auto;box-shadow:var(--shadowPop);padding:18px 20px">'
+      + '<h3 style="margin:0 0 2px;font-size:16px;font-weight:600;color:var(--text2)">' + rcEsc(R.title) + '</h3>'
+      + '<div style="font-size:14px;font-weight:600;color:var(--text2);margin-bottom:10px">' + rcEsc(opts.tag || '') + ' ' + rcEsc(opts.repName || '') + '</div>'
       + '<label style="' + hint + '">' + rcEsc(R.to) + '</label>'
       + '<input id="so-rc-to" type="text" value="' + rcEsc(opts.repName || '') + '" placeholder="' + rcEsc(R.toPh) + '" style="' + ip + ';margin-bottom:9px">'
       + '<label style="' + hint + '">' + rcEsc(R.plang) + '</label>'
       + '<div id="so-rc-lang" style="display:flex;gap:6px;margin-bottom:10px">'
       + ['ko', 'ja'].map(function (L2) {
           var on = (plang === L2);
-          return '<button type="button" data-pl="' + L2 + '" style="flex:1;font-family:inherit;font-size:13px;font-weight:800;'
-            + 'padding:9px 10px;min-height:42px;border-radius:8px;cursor:pointer;border:1.5px solid ' + (on ? '#647548' : '#c9cec2') + ';'
-            + 'background:' + (on ? '#647548' : '#fff') + ';color:' + (on ? '#fff' : '#4a5147') + '">'
+          return '<button type="button" data-pl="' + L2 + '" style="flex:1;font-family:inherit;font-size:14px;font-weight:600;'
+            + 'padding:9px 10px;min-height:46px;border-radius:8px;cursor:pointer;border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--border2)') + ';'
+            + 'background:' + (on ? 'var(--accent)' : 'var(--surface)') + ';color:' + (on ? 'var(--surface)' : 'var(--text2)') + '">'
             + (L2 === 'ko' ? '한국어' : '日本語') + '</button>';
         }).join('')
       + '</div>'
@@ -1965,20 +2048,20 @@
       + '<select id="so-rc-for" style="' + ip + ';margin-bottom:9px"></select>'
       + '<label style="' + hint + '">' + rcEsc(R.amt) + ' <span style="font-weight:400">— ' + rcEsc(R.amtHint) + '</span></label>'
       + '<input id="so-rc-amt" type="number" min="0" step="1" value="' + paid + '" style="' + ip + ';margin-bottom:6px">'
-      + (paid <= 0 ? '<div style="font-size:11.5px;color:#b13b2c;font-weight:700;margin-bottom:6px">' + rcEsc(R.noPaid) + '</div>' : '')
+      + (paid <= 0 ? '<div style="font-size:12px;color:var(--err);font-weight:600;margin-bottom:6px">' + rcEsc(R.noPaid) + '</div>' : '')
       + '<div id="so-rc-meth" style="display:none;margin-bottom:8px">'
-      + '<label style="' + hint + ';color:#b13b2c">' + rcEsc(R.meth) + ' <span id="so-rc-diff" style="font-weight:800"></span></label>'
+      + '<label style="' + hint + ';color:var(--warn)">' + rcEsc(R.meth) + ' <span id="so-rc-diff" style="font-weight:600"></span></label>'
       + '<div style="display:flex;gap:6px">'
       + [['cash', R.mCash], ['card', R.mCard]].map(function (m) {
-          return '<button type="button" data-pm="' + m[0] + '" style="flex:1;font-family:inherit;font-size:13px;font-weight:800;'
-            + 'padding:9px 10px;min-height:42px;border-radius:8px;cursor:pointer;border:1.5px solid #c9cec2;background:#fff;color:#4a5147">'
+          return '<button type="button" data-pm="' + m[0] + '" style="flex:1;font-family:inherit;font-size:14px;font-weight:600;'
+            + 'padding:9px 10px;min-height:46px;border-radius:8px;cursor:pointer;border:1.5px solid var(--border2);background:var(--surface);color:var(--text2)">'
             + rcEsc(m[1]) + '</button>';
         }).join('')
       + '</div></div>'
-      + '<div style="font-size:11.5px;color:#6b7166;margin-bottom:12px">' + rcEsc(R.stamp) + '</div>'
+      + '<div style="font-size:12px;color:var(--muted);margin-bottom:12px">' + rcEsc(R.stamp) + '</div>'
       + '<div style="display:flex;gap:8px;justify-content:flex-end">'
-      + '<button type="button" id="so-rc-x" style="font-family:inherit;font-size:12px;font-weight:700;border-radius:7px;padding:6px 13px;border:1px solid #c9cec2;background:#fff;color:#4a5147;cursor:pointer">' + rcEsc(R.close) + '</button>'
-      + '<button type="button" id="so-rc-go" style="font-family:inherit;font-size:12px;font-weight:700;border-radius:7px;padding:6px 13px;border:1px solid #647548;background:#647548;color:#fff;cursor:pointer">' + rcEsc(R.make) + '</button>'
+      + '<button type="button" id="so-rc-x" style="font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 13px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer">' + rcEsc(R.close) + '</button>'
+      + '<button type="button" id="so-rc-go" style="font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 13px;border:1px solid var(--accent);background:var(--accent);color:var(--surface);cursor:pointer">' + rcEsc(R.make) + '</button>'
       + '</div></div>';
     document.body.appendChild(bg);
     //  但し書き 목록은 고른 인쇄 언어를 따라간다(인쇄물에 그대로 찍히는 글이라).
@@ -1996,9 +2079,9 @@
         try { localStorage.setItem(RC_PLANG_KEY, plang); } catch (e) {}
         bg.querySelectorAll('#so-rc-lang [data-pl]').forEach(function (x) {
           var on = (x.dataset.pl === plang);
-          x.style.borderColor = on ? '#647548' : '#c9cec2';
-          x.style.background = on ? '#647548' : '#fff';
-          x.style.color = on ? '#fff' : '#4a5147';
+          x.style.borderColor = on ? 'var(--accent)' : 'var(--border2)';
+          x.style.background = on ? 'var(--accent)' : 'var(--surface)';
+          x.style.color = on ? 'var(--surface)' : 'var(--text2)';
         });
         fillFors();
       });
@@ -2018,9 +2101,9 @@
         meth = b.dataset.pm;
         bg.querySelectorAll('#so-rc-meth [data-pm]').forEach(function (x) {
           var on = (x.dataset.pm === meth);
-          x.style.borderColor = on ? '#647548' : '#c9cec2';
-          x.style.background = on ? '#647548' : '#fff';
-          x.style.color = on ? '#fff' : '#4a5147';
+          x.style.borderColor = on ? 'var(--accent)' : 'var(--border2)';
+          x.style.background = on ? 'var(--accent)' : 'var(--surface)';
+          x.style.color = on ? 'var(--surface)' : 'var(--text2)';
         });
       });
     });
@@ -2190,29 +2273,29 @@
   function loginCard() {
     var card = document.createElement('div');
     card.className = 'so-login-card';
-    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:0 12px 44px rgba(31,42,24,.16);padding:30px 28px;width:330px;max-width:85vw;text-align:center');
+    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:var(--shadowPop);padding:30px 28px;width:363px;max-width:85vw;text-align:center');
     renderLogin(card);
     return card;
   }
   global.__so_loginCard = loginCard;
-  function lcInput() { return 'padding:11px 13px;border:1px solid var(--border2);border-radius:9px;font-size:14px;font-family:inherit;background:var(--surface);color:var(--text);width:100%'; }
-  function lcBtn() { return 'width:100%;padding:11px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-weight:800;font-size:14.5px;border-radius:9px;cursor:pointer;font-family:inherit'; }
-  function lcLink() { return 'color:var(--accent);font-weight:700;font-size:12px;text-decoration:none;cursor:pointer'; }
+  function lcInput() { return 'padding:11px 13px;border:1px solid var(--border2);border-radius:8px;font-size:14px;font-family:inherit;background:var(--surface);color:var(--text);width:100%'; }
+  function lcBtn() { return 'width:100%;padding:11px;border:1px solid var(--accent);background:var(--accent);color:var(--surface);font-weight:600;font-size:14px;border-radius:8px;cursor:pointer;font-family:inherit'; }
+  function lcLink() { return 'color:var(--text);font-weight:600;font-size:13px;text-decoration:none;cursor:pointer'; }
 
   function renderLogin(card) {
     var savedEm = '';
     try { savedEm = localStorage.getItem('saizen_last_email') || ''; } catch (e) {}
     card.innerHTML =
-        '<div style="font-size:20px;font-weight:800;color:var(--accent);letter-spacing:-.01em"' + di('au_login') + '</div>'
-      + '<div style="margin-top:6px;color:var(--text2);font-size:12.5px"' + di('ix_heroH') + '</div>'
+        '<div style="font-size:20px;font-weight:600;color:var(--text);letter-spacing:-.01em"' + di('au_login') + '</div>'
+      + '<div style="margin-top:6px;color:var(--text2);font-size:13px"' + di('ix_heroH') + '</div>'
       + '<input id="so-lc-em" type="email"' + dph('au_email') + ' autocomplete="username" spellcheck="false" value="' + escU(savedEm) + '" style="margin-top:18px;' + lcInput() + '">'
       + '<input id="so-lc-pw" type="password"' + dph('au_pw') + ' autocomplete="current-password" style="margin-top:10px;' + lcInput() + '">'
-      + '<label style="display:flex;align-items:center;gap:6px;margin-top:11px;font-size:12.5px;color:var(--text2);cursor:pointer;user-select:none">'
-      + '<input id="so-lc-rm" type="checkbox"' + (savedEm ? ' checked' : '') + ' style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"><span' + di('au_remember') + '</span></label>'
-      + '<div id="so-lc-err" style="display:none;margin-top:10px;color:#b13b2c;font-size:12.5px;font-weight:600"></div>'
+      + '<label style="display:flex;align-items:center;gap:6px;margin-top:11px;font-size:13px;color:var(--text2);cursor:pointer;user-select:none">'
+      + '<input id="so-lc-rm" type="checkbox"' + (savedEm ? ' checked' : '') + ' style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer"><span' + di('au_remember') + '</span></label>'
+      + '<div id="so-lc-err" style="display:none;margin-top:10px;color:var(--warn);font-size:13px;font-weight:600"></div>'
       + '<button type="button" id="so-lc-go" style="margin-top:14px;' + lcBtn() + '"' + di('au_login') + '</button>'
       + '<div style="margin-top:11px"><a id="so-lc-fp" style="' + lcLink() + '"' + di('au_forgot') + '</a></div>'
-      + '<div style="margin-top:14px;color:var(--muted);font-size:11.5px"' + di('au_issued') + '</div>'
+      + '<div style="margin-top:14px;color:var(--muted);font-size:12px"' + di('au_issued') + '</div>'
       + '<div style="margin-top:6px"><a id="so-lc-req" style="' + lcLink() + '"' + di('au_reqLink') + '</a></div>';
     var em = card.querySelector('#so-lc-em'), pw = card.querySelector('#so-lc-pw'),
         rm = card.querySelector('#so-lc-rm'),
@@ -2249,11 +2332,11 @@
   }
   function renderForgot(card, presetEmail) {
     card.innerHTML =
-        '<div style="font-size:19px;font-weight:800;color:var(--accent)"' + di('au_fpH') + '</div>'
-      + '<div style="margin-top:6px;color:var(--text2);font-size:12px;line-height:1.5"' + di('au_fpP') + '</div>'
+        '<div style="font-size:20px;font-weight:600;color:var(--text)"' + di('au_fpH') + '</div>'
+      + '<div style="margin-top:6px;color:var(--text2);font-size:13px;line-height:1.5"' + di('au_fpP') + '</div>'
       + '<input id="so-fp-em" type="email"' + dph('au_email') + ' autocomplete="username" spellcheck="false" value="' + escU(presetEmail || '') + '" style="margin-top:16px;' + lcInput() + '">'
-      + '<div id="so-fp-err" style="display:none;margin-top:10px;color:#b13b2c;font-size:12.5px;font-weight:600"></div>'
-      + '<div id="so-fp-ok" style="display:none;margin-top:12px;color:#2f7d4f;font-size:12.5px;font-weight:700;line-height:1.6"></div>'
+      + '<div id="so-fp-err" style="display:none;margin-top:10px;color:var(--warn);font-size:13px;font-weight:600"></div>'
+      + '<div id="so-fp-ok" style="display:none;margin-top:12px;color:var(--ok);font-size:13px;font-weight:600;line-height:1.6"></div>'
       + '<button type="button" id="so-fp-go" style="margin-top:16px;' + lcBtn() + '"' + di('au_fpSend') + '</button>'
       + '<div style="margin-top:12px"><a id="so-fp-back" style="' + lcLink() + '"' + di('au_back') + '</a></div>';
     var em = card.querySelector('#so-fp-em'), err = card.querySelector('#so-fp-err'),
@@ -2283,13 +2366,13 @@
   //   이메일 확인(Supabase 설정 Confirm email)이 켜져 있으면 세션 없이 돌아온다 → 「확인 메일」 안내 / 꺼져 있으면 바로 로그인 → 「승인 대기」.
   function renderRequest(card) {
     card.innerHTML =
-        '<div style="font-size:19px;font-weight:800;color:var(--accent)"' + di('au_suH') + '</div>'
-      + '<div style="margin-top:6px;color:var(--text2);font-size:12px;line-height:1.5"' + di('au_suP') + '</div>'
+        '<div style="font-size:20px;font-weight:600;color:var(--text)"' + di('au_suH') + '</div>'
+      + '<div style="margin-top:6px;color:var(--text2);font-size:13px;line-height:1.5"' + di('au_suP') + '</div>'
       + '<input id="so-rq-nm" type="text"' + dph('au_name') + ' autocomplete="name" style="margin-top:16px;' + lcInput() + '">'
       + '<input id="so-rq-em" type="email"' + dph('au_rqEmail') + ' autocomplete="email" spellcheck="false" style="margin-top:10px;' + lcInput() + '">'
       + '<input id="so-rq-pw" type="password"' + dph('au_pw') + ' autocomplete="new-password" style="margin-top:10px;' + lcInput() + '">'
       + '<input id="so-rq-pw2" type="password"' + dph('au_pw2') + ' autocomplete="new-password" style="margin-top:10px;' + lcInput() + '">'
-      + '<div id="so-rq-err" style="display:none;margin-top:10px;color:#b13b2c;font-size:12.5px;font-weight:600"></div>'
+      + '<div id="so-rq-err" style="display:none;margin-top:10px;color:var(--warn);font-size:13px;font-weight:600"></div>'
       + '<button type="button" id="so-rq-go" style="margin-top:16px;' + lcBtn() + '"' + di('au_suGo') + '</button>'
       + '<div style="margin-top:12px"><a id="so-rq-back" style="' + lcLink() + '"' + di('au_back') + '</a></div>';
     var nm = card.querySelector('#so-rq-nm'), em = card.querySelector('#so-rq-em'), pw = card.querySelector('#so-rq-pw'), pw2 = card.querySelector('#so-rq-pw2'),
@@ -2298,9 +2381,9 @@
     function done(hKey, pKey, e) {
       var P = function () { return t(pKey).replace('{em}', escU(e)); };
       card.innerHTML =
-          '<div style="font-size:34px">✓</div>'
-        + '<div style="margin-top:8px;font-size:17px;font-weight:800;color:var(--accent)"' + di(hKey) + '</div>'
-        + '<div id="so-rq-donep" style="margin-top:8px;color:var(--text2);font-size:13px;line-height:1.55">' + P() + '</div>'
+          '<div style="font-size:20px">✓</div>'
+        + '<div style="margin-top:8px;font-size:16px;font-weight:600;color:var(--text)"' + di(hKey) + '</div>'
+        + '<div id="so-rq-donep" style="margin-top:8px;color:var(--text2);font-size:14px;line-height:1.55">' + P() + '</div>'
         + '<button type="button" id="so-rq-ok" style="margin-top:18px;' + lcBtn() + '"' + di('au_toLogin') + '</button>';
       card._relang = function () { var x = card.querySelector('#so-rq-donep'); if (x) x.innerHTML = P(); };
       card.querySelector('#so-rq-ok').addEventListener('click', function () { card._relang = null; location.reload(); });
@@ -2570,7 +2653,7 @@
     window.scrollTo(0, Math.max(0, y + top - off - 8));
     var b = document.createElement('button'); b.id = 'so-backlist'; b.type = 'button';
     b.textContent = '\u2191 ' + (({ ja: '一覧へ', ko: '목록으로', en: 'Back to list' })[LANG] || '목록으로');
-    b.style.cssText = 'position:fixed;left:14px;bottom:18px;z-index:60;font-family:inherit;font-size:13px;font-weight:800;color:#fff;background:var(--accent);border:0;border-radius:99px;padding:11px 17px;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer';
+    b.style.cssText = 'position:fixed;left:14px;bottom:18px;z-index:60;font-family:inherit;font-size:14px;font-weight:600;color:var(--surface);background:var(--accent);border:0;border-radius:99px;padding:11px 17px;box-shadow:var(--shadowPop);cursor:pointer';
     b.onclick = function () { b.remove(); window.scrollTo(0, y); };
     document.body.appendChild(b);
   };
@@ -2599,10 +2682,10 @@
   };
   global.__so_piiNotice = function(doc, next){ doc = doc || document; if (doc.getElementById('so-pii')) return;
     var d = doc.createElement('div'); d.id = 'so-pii'; d.setAttribute('role', 'alertdialog');
-    d.setAttribute('style', 'position:fixed;inset:0;background:rgba(17,24,39,.4);display:flex;align-items:center;justify-content:center;z-index:2147483000');
-    d.innerHTML = '<div style="background:#fff;max-width:470px;margin:16px;border-radius:10px;padding:18px 20px;border-top:5px solid #b13b2c;box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:inherit">'
-      + '<b style="font-size:15px;color:#b13b2c">' + escU(t('so_piiH')) + '</b><p style="font-size:13px;line-height:1.65;margin:10px 0 14px;color:#1f2937">' + escU(t('so_piiB')) + '</p>'
-      + '<button type="button" style="background:#b13b2c;color:#fff;border:0;border-radius:6px;padding:8px 18px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">' + escU(t('so_piiOk')) + '</button>' + (next ? ' <button type="button" data-no style="background:#fff;color:#1f2937;border:1px solid #c9cfd6;border-radius:6px;padding:7px 16px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;margin-left:6px">' + escU(t('so_piiNo')) + '</button>' : '') + '</div>';
+    d.setAttribute('style', 'position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;justify-content:center;z-index:2147483000');
+    d.innerHTML = '<div style="background:var(--surface);max-width:517px;margin:16px;border-radius:8px;padding:18px 20px;border-top:5px solid var(--text2);box-shadow:var(--shadowPop);font-family:inherit">'
+      + '<b style="font-size:16px;color:var(--warn)">' + escU(t('so_piiH')) + '</b><p style="font-size:14px;line-height:1.65;margin:10px 0 14px;color:var(--info)">' + escU(t('so_piiB')) + '</p>'
+      + '<button type="button" style="background:var(--text2);color:var(--surface);border:0;border-radius:8px;padding:8px 18px;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit">' + escU(t('so_piiOk')) + '</button>' + (next ? ' <button type="button" data-no style="background:var(--surface);color:var(--info);border:1px solid var(--border2);border-radius:8px;padding:7px 16px;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit;margin-left:6px">' + escU(t('so_piiNo')) + '</button>' : '') + '</div>';
     d.querySelector('button').onclick = function(){ d.remove(); if (next) next(); }; var no = d.querySelector('[data-no]'); if (no) no.onclick = function(){ d.remove(); }; doc.body.appendChild(d); d.querySelector('button').focus(); };
 
   //  __so_piiPrint(창, 뒤에) — 개인정보 안내 → [확인했습니다] → 그 창의 인쇄 화면. 손님 이름·연락처가 든 인쇄 창과 화면은 모두 이것으로 인쇄한다(Min 2026-12-22 「다른 부분에도 적용」).
@@ -2690,7 +2773,7 @@
     if (document.getElementById('so-guard')) return;
     var d = document.createElement('div');
     d.id = 'so-guard';
-    d.setAttribute('style', 'position:fixed;inset:0;z-index:25;background:rgba(238,241,234,.97);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px');
+    d.setAttribute('style', 'position:fixed;inset:0;z-index:25;background:var(--surface);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px');
     //  라이브러리를 못 받은 화면: 각 화면의 연결 코드가 띄우는 영어 오류 토스트(「Cannot read properties of undefined …」)가 이 안내 위에 겹치지 않게 가린다(saizen-ops.css .so-nolib).
     if (kind === 'lib') document.documentElement.classList.add('so-nolib');
     if (kind === 'login') {
@@ -2698,14 +2781,14 @@
     } else {
       var H = kind === 'blocked' ? 'gd_blockedH' : (kind === 'error' ? 'gd_errH' : (kind === 'lib' ? 'gd_libH' : (kind === 'pending' ? 'gd_pendH' : 'gd_denyH')));
       var Pk = kind === 'blocked' ? 'gd_blockedP' : (kind === 'error' ? 'gd_errP' : (kind === 'lib' ? 'gd_libP' : (kind === 'pending' ? 'gd_pendP' : 'gd_denyP')));
-      var gbtn = 'border:1px solid var(--border2);background:var(--surface);color:var(--text2);font-weight:700;border-radius:6px;padding:6px 14px;cursor:pointer;font-family:inherit;font-size:13px';
+      var gbtn = 'border:1px solid var(--border2);background:var(--surface);color:var(--text2);font-weight:600;border-radius:8px;padding:6px 14px;cursor:pointer;font-family:inherit;font-size:14px';
       var act = (kind === 'blocked' || kind === 'pending') ? '<button type="button" id="so-gd-out" style="' + gbtn + '"' + di('au_logout') + '</button>'
         : kind === 'error' ? '<button type="button" id="so-gd-retry" style="' + gbtn + '"' + di('gd_retry') + '</button>'
         : kind === 'lib' ? '<button type="button" id="so-gd-retry" style="' + gbtn + '"' + di('gd_reload') + '</button>'
-        : '<a href="../index.html" style="color:var(--accent);font-weight:700;text-decoration:none"' + di('gd_home') + '</a>';
+        : '<a href="../index.html" style="color:var(--text);font-weight:600;text-decoration:none"' + di('gd_home') + '</a>';
       var w = document.createElement('div');
-      w.innerHTML = '<div style="font-size:18px;font-weight:800;color:#b13b2c"' + di(H) + '</div>'
-        + '<div style="margin-top:10px;color:var(--text2);font-size:13.5px;max-width:440px;line-height:1.6"' + di(Pk) + '</div>'
+      w.innerHTML = '<div style="font-size:20px;font-weight:600;color:var(--warn)"' + di(H) + '</div>'
+        + '<div style="margin-top:10px;color:var(--text2);font-size:14px;max-width:484px;line-height:1.6"' + di(Pk) + '</div>'
         + '<div style="margin-top:16px">' + act + '</div>';
       d.appendChild(w);
       var bo = w.querySelector('#so-gd-out'); if (bo) bo.addEventListener('click', authLogout);
@@ -2717,7 +2800,7 @@
     if (document.getElementById('so-readonly')) return;
     var b = document.createElement('div');
     b.id = 'so-readonly';
-    b.setAttribute('style', 'position:sticky;top:0;z-index:24;background:var(--accent2);color:#fff;font-size:12.5px;font-weight:800;text-align:center;padding:6px 12px;letter-spacing:.3px');
+    b.setAttribute('style', 'position:sticky;top:0;z-index:24;background:var(--text2);color:var(--surface);font-size:13px;font-weight:600;text-align:center;padding:6px 12px;letter-spacing:.3px');
     b.setAttribute('data-i18n', 'gd_readOnly');
     b.innerHTML = t('gd_readOnly');
     document.body.insertBefore(b, document.body.firstChild);
@@ -2743,7 +2826,7 @@
     var b = document.getElementById('so-auth-banner');
     if (!b) {
       b = document.createElement('div'); b.id = 'so-auth-banner';
-      b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#fbeeeb;color:#8a2a1c;border-bottom:2px solid var(--err);font-weight:800;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.15)';
+      b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--surface3);color:var(--text2);border-bottom:2px solid var(--text2);font-weight:600;font-size:14px;box-shadow:var(--shadowPop)';
       document.body.appendChild(b);
     }
     b.innerHTML = '';
@@ -2863,19 +2946,19 @@
   // 화면 전체를 덮는 카드(상단의 언어 버튼이 가려진다) 안에 두는 언어 고르기 줄
   function langRow() {
     var d = document.createElement('div');
-    d.setAttribute('style', 'margin-top:16px;font-size:11.5px;color:var(--muted)');
+    d.setAttribute('style', 'margin-top:16px;font-size:12px;color:var(--muted)');
     d.innerHTML = [['ja', '日本語'], ['ko', '한국어'], ['en', 'English']].map(function (x) {
-      return '<a data-l="' + x[0] + '" style="cursor:pointer;margin:0 7px;color:var(--text2);font-weight:700;text-decoration:none">' + x[1] + '</a>';
+      return '<a data-l="' + x[0] + '" style="cursor:pointer;margin:0 7px;color:var(--text2);font-weight:600;text-decoration:none">' + x[1] + '</a>';
     }).join('·');
     d.addEventListener('click', function (e) { var l = e.target && e.target.getAttribute ? e.target.getAttribute('data-l') : ''; if (l) setLang(l); });
     return d;
   }
   function authOverlay(width) {
     var ov = document.createElement('div');
-    ov.setAttribute('style', 'position:fixed;inset:0;z-index:100000;background:rgba(31,42,24,.55);display:flex;align-items:center;justify-content:center;padding:20px');
+    ov.setAttribute('style', 'position:fixed;inset:0;z-index:100000;background:var(--overlay);display:flex;align-items:center;justify-content:center;padding:20px');
     var card = document.createElement('div');
     card.className = 'so-auth-card';
-    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:0 12px 44px rgba(31,42,24,.16);padding:30px 28px;width:' + width + 'px;max-width:85vw;text-align:center');
+    card.setAttribute('style', 'background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:var(--shadowPop);padding:30px 28px;width:' + width + 'px;max-width:85vw;text-align:center');
     ov.appendChild(card);
     return { ov: ov, card: card };
   }
@@ -2883,8 +2966,8 @@
     var expired = /otp_expired|expired/i.test(raw);
     var o = authOverlay(380), card = o.card;
     card.innerHTML =
-        '<div style="margin-top:2px;font-size:18px;font-weight:800;color:#b13b2c"' + di(expired ? 'ie_hExpired' : 'ie_hInvalid') + '</div>'
-      + '<div style="margin-top:10px;color:var(--text2);font-size:13px;line-height:1.65;text-align:left"' + di('ie_p') + '</div>'
+        '<div style="margin-top:2px;font-size:20px;font-weight:600;color:var(--warn)"' + di(expired ? 'ie_hExpired' : 'ie_hInvalid') + '</div>'
+      + '<div style="margin-top:10px;color:var(--text2);font-size:14px;line-height:1.65;text-align:left"' + di('ie_p') + '</div>'
       + '<button type="button" id="so-ie-ok" style="margin-top:18px;' + lcBtn() + '"' + di('sp_toLogin') + '</button>';
     card.appendChild(langRow());
     document.body.appendChild(o.ov);
@@ -2898,16 +2981,16 @@
     var hKey = kind === 'recovery' ? 'sp_hRecovery' : 'sp_h';
     var pKey = kind === 'recovery' ? 'sp_pRecovery' : (kind === 'invite' ? 'sp_pInvite' : 'sp_pNeutral');
     card.innerHTML =
-        '<div style="font-size:20px;font-weight:800;color:var(--accent)"' + di(hKey) + '</div>'
-      + '<div style="margin-top:6px;color:var(--text2);font-size:12.5px;line-height:1.55"' + di(pKey) + '</div>'
+        '<div style="font-size:20px;font-weight:600;color:var(--text)"' + di(hKey) + '</div>'
+      + '<div style="margin-top:6px;color:var(--text2);font-size:13px;line-height:1.55"' + di(pKey) + '</div>'
       + '<input id="so-sp-pw" type="password"' + dph('sp_new') + ' autocomplete="new-password" style="margin-top:18px;' + lcInput() + '">'
       + '<input id="so-sp-pw2" type="password"' + dph('sp_again') + ' autocomplete="new-password" style="margin-top:10px;' + lcInput() + '">'
-      + '<div id="so-sp-hint" style="margin-top:9px;font-size:11.5px;text-align:left;line-height:1.8">'
+      + '<div id="so-sp-hint" style="margin-top:9px;font-size:12px;text-align:left;line-height:1.8">'
       +   '<div data-rule="len" style="color:var(--muted)"></div>'
       +   '<div data-rule="an" style="color:var(--muted)"></div>'
       +   '<div style="color:var(--muted)"' + di('sp_rSym') + '</div>'
       + '</div>'
-      + '<div id="so-sp-err" style="display:none;margin-top:10px;color:#b13b2c;font-size:12.5px;font-weight:600"></div>'
+      + '<div id="so-sp-err" style="display:none;margin-top:10px;color:var(--warn);font-size:13px;font-weight:600"></div>'
       + '<button type="button" id="so-sp-go" style="margin-top:14px;' + lcBtn() + '"' + di('sp_go') + '</button>';
     card.appendChild(langRow());
     document.body.appendChild(o.ov);
@@ -2916,7 +2999,7 @@
     var hLen = card.querySelector('[data-rule="len"]'), hAn = card.querySelector('[data-rule="an"]');
     function rule(el, ok, label) {
       el.textContent = (ok ? '✓ ' : '○ ') + label;
-      el.style.color = ok ? '#3f7d34' : 'var(--muted)';
+      el.style.color = ok ? 'var(--ok)' : 'var(--muted)';
       el.style.fontWeight = ok ? '700' : '400';
     }
     function okLen(p) { return p.length >= 8; }
@@ -2939,9 +3022,9 @@
       c.auth.updateUser({ password: p }).then(function (res) {
         if (res && res.error) { fail(tp('sp_fail') + res.error.message + tp('sp_failTail')); return; }
         card._relang = null;
-        card.innerHTML = '<div style="font-size:34px">✓</div>'
-          + '<div style="margin-top:8px;font-size:17px;font-weight:800;color:var(--accent)"' + di('sp_doneH') + '</div>'
-          + '<div style="margin-top:8px;color:var(--text2);font-size:13px"' + di('sp_doneP') + '</div>'
+        card.innerHTML = '<div style="font-size:20px">✓</div>'
+          + '<div style="margin-top:8px;font-size:16px;font-weight:600;color:var(--text)"' + di('sp_doneH') + '</div>'
+          + '<div style="margin-top:8px;color:var(--text2);font-size:14px"' + di('sp_doneP') + '</div>'
           + '<button type="button" id="so-sp-ok" style="margin-top:18px;' + lcBtn() + '"' + di('sp_toLogin') + '</button>';
         card.appendChild(langRow());
         card.querySelector('#so-sp-ok').addEventListener('click', function () {
@@ -2972,8 +3055,8 @@
     el = document.createElement('div');
     el.id = 'so-netoff';
     el.setAttribute('data-i18n', 'so_netOff');
-    el.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2000;background:#b0422c;color:#fff;' +
-      'font-weight:800;font-size:13px;line-height:1.4;text-align:center;padding:7px 12px;box-shadow:0 2px 10px rgba(0,0,0,.25)');
+    el.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2000;background:var(--text2);color:var(--surface);' +
+      'font-weight:600;font-size:14px;line-height:1.4;text-align:center;padding:7px 12px;box-shadow:var(--shadowPop)');
     document.body.appendChild(el);
     applyLang();
   }
@@ -2990,7 +3073,7 @@
     if (document.querySelector('.so-footer')) return;
     var f = document.createElement('footer');
     f.className = 'so-footer';
-    f.setAttribute('style', 'margin-top:48px;padding:18px 14px 24px;text-align:center;font-size:11px;line-height:1.7;color:var(--muted);opacity:.65;border-top:1px solid var(--border)');
+    f.setAttribute('style', 'margin-top:48px;padding:18px 14px 24px;text-align:center;font-size:12px;line-height:1.7;color:var(--muted);opacity:.65;border-top:1px solid var(--border)');
     var s1 = document.createElement('span');
     s1.setAttribute('data-i18n', 'so_footer');
     f.appendChild(s1);
@@ -2998,14 +3081,14 @@
     var pv = document.createElement('a');
     pv.href = '/privacy.html';
     pv.setAttribute('data-i18n', 'so_privacy');
-    pv.style.cssText = 'font-size:10px;color:inherit;text-decoration:underline;opacity:.9';
+    pv.style.cssText = 'font-size:11px;color:inherit;text-decoration:underline;opacity:.9';
     f.appendChild(pv);
     var sep = document.createElement('span');
-    sep.style.cssText = 'font-size:10px;opacity:.6;margin:0 6px';
+    sep.style.cssText = 'font-size:11px;opacity:.6;margin:0 6px';
     sep.textContent = '·';
     f.appendChild(sep);
     var s2 = document.createElement('span');
-    s2.style.cssText = 'font-size:10px;opacity:.85';
+    s2.style.cssText = 'font-size:11px;opacity:.85';
     s2.textContent = '© ' + new Date().getFullYear() + ' Merit Tour. All rights reserved.';
     f.appendChild(s2);
     document.body.appendChild(f);
@@ -3104,7 +3187,7 @@
   function ensureHelpBadgeCss(){
     if (document.getElementById('so-help-badge-css')) return;
     var s = document.createElement('style'); s.id = 'so-help-badge-css';
-    s.textContent = '.page-help .ph-date{margin-left:10px;font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.page-help .ph-new{display:inline-block;margin-left:8px;background:#e5484d;color:#fff;font-size:10px;font-weight:800;line-height:1.4;border-radius:99px;padding:0 7px;vertical-align:middle;box-shadow:0 1px 4px rgba(229,72,77,.5);animation:sohelppulse 1.25s ease-in-out infinite}'
+    s.textContent = '.page-help .ph-date{margin-left:10px;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.page-help .ph-new{display:inline-block;margin-left:8px;background:var(--text2);color:var(--surface);font-size:11px;font-weight:600;line-height:1.4;border-radius:99px;padding:0 7px;vertical-align:middle;box-shadow:var(--shadowPop);animation:sohelppulse 1.25s ease-in-out infinite}'
       + '@keyframes sohelppulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.14);opacity:.75}}';
     document.head.appendChild(s);
   }
@@ -3127,21 +3210,21 @@
   function helpWinCss(){
     if (document.getElementById('so-helpwin-css')) return;
     var s = document.createElement('style'); s.id = 'so-helpwin-css';
-    s.textContent = '.page-help .ph-open{all:unset;display:flex;align-items:center;gap:0;cursor:pointer;padding:11px 16px;font-weight:800;font-size:13.5px;color:var(--accent);width:100%;box-sizing:border-box}'
-      + '.page-help .ph-open:hover{background:var(--surface2)} .page-help .ph-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}'
-      + '.page-help .ph-open .ph-go{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--muted)}'
-      + '.so-helpwin{position:fixed;top:88px;right:20px;width:440px;height:min(70vh,640px);min-width:280px;min-height:160px;max-width:calc((100vw - 16px)/1.1);max-height:calc((100vh - 16px)/1.1);resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--accent);border-radius:11px;box-shadow:0 14px 36px rgba(17,24,39,.2);z-index:9000}'
+    s.textContent = '.page-help .ph-open{all:unset;display:flex;align-items:center;gap:0;cursor:pointer;padding:11px 16px;font-weight:600;font-size:14px;color:var(--text);width:100%;box-sizing:border-box}'
+      + '.page-help .ph-open:hover{background:var(--surface2)} .page-help .ph-open:focus-visible{outline:2px solid var(--border2);outline-offset:-2px}'
+      + '.page-help .ph-open .ph-go{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted)}'
+      + '.so-helpwin{position:fixed;top:88px;right:20px;width:484px;height:min(70vh,704px);min-width:308px;min-height:176px;max-width:calc(100vw - 18px);max-height:calc(100vh - 18px);resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--border2);border-radius:8px;box-shadow:var(--shadowPop);z-index:9000}'
       + '.so-helpwin .hw-head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-bottom:1px solid var(--border);background:var(--surface2);cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}'
-      + '.so-helpwin .hw-title{font-size:13px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .so-helpwin .hw-date{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}'
-      + '.so-helpwin .hw-sp{flex:1} .so-helpwin .hw-btn{border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:6px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}'
-      + '.so-helpwin .hw-btn:hover{border-color:var(--accent);color:var(--accent)} .so-helpwin .ph-body{flex:1;overflow:auto;padding:4px 18px 16px}'
+      + '.so-helpwin .hw-title{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .so-helpwin .hw-date{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}'
+      + '.so-helpwin .hw-sp{flex:1} .so-helpwin .hw-btn{border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}'
+      + '.so-helpwin .hw-btn:hover{border-color:var(--border2);color:var(--text)} .so-helpwin .ph-body{flex:1;overflow:auto;padding:4px 18px 16px}'
       + '@media (max-width:640px){.so-helpwin{left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto!important;height:60vh!important;resize:none}}'
       + '@media print{.so-helpwin{display:none!important}}';
     document.head.appendChild(s);
   }
   var HW_KEY = 'saizen_help_win';
   function hwLoad(){ try { var v = JSON.parse(localStorage.getItem(HW_KEY) || 'null'); return (v && typeof v === 'object') ? v : null; } catch (e) { return null; } }
-  //  화면 배율(본문 zoom 110%) 때문에 getBoundingClientRect 는 확대된 값, style 은 확대 전 값 — z 로 나눠 맞춘다(안 맞추면 열 때마다 창이 밀린다)
+  //  화면 배율이 걸려 있으면 getBoundingClientRect 는 확대된 값, style 은 확대 전 값 — z 로 나눠 맞춘다(지금은 배율이 없어 z=1)
   function hwZ(w){ var r = w.getBoundingClientRect(); return (w.offsetWidth && r.width) ? (r.width / w.offsetWidth) : 1; }
   function hwSave(w){ try { var r = w.getBoundingClientRect(), z = hwZ(w); localStorage.setItem(HW_KEY, JSON.stringify({ l: Math.round(r.left / z), t: Math.round(r.top / z), w: Math.round(w.offsetWidth), h: Math.round(w.offsetHeight) })); } catch (e) {} }
   function hwClamp(w){ var r = w.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, z = hwZ(w);
@@ -3170,8 +3253,8 @@
       w.querySelector('[data-hw="close"]').onclick = closeHelpWin;
       w.querySelector('[data-hw="win"]').onclick = function(){
         var nw = window.open('', 'so_help_' + file.replace(/[^a-z0-9]/gi, '_'), 'width=560,height=780');
-        if (!nw) { alert(hwText('blocked')); return; }
-        var css = 'body{font-family:Pretendard,"Noto Sans KR","Noto Sans JP",sans-serif;color:#1f2937;margin:0;padding:16px 22px;font-size:13.5px;line-height:1.75} h1{font-size:15px;color:#4f5e38;margin:0 0 2px} .d{font-size:11.5px;color:#6b7280;margin-bottom:8px} h4{font-size:13px;margin:13px 0 2px} ul{margin:3px 0 0 18px} b{color:#111827} code{background:#eef0f3;padding:1px 5px;border-radius:4px}';
+        if (!nw) { rcToast(hwText('blocked'), true); return; }
+        var css = 'body{font-family:Pretendard,"Noto Sans KR","Noto Sans JP",sans-serif;color:var(--info);margin:0;padding:16px 22px;font-size:14px;line-height:1.75} h1{font-size:16px;color:var(--text);margin:0 0 2px} .d{font-size:12px;color:var(--cat-etc);margin-bottom:8px} h4{font-size:14px;margin:13px 0 2px} ul{margin:3px 0 0 18px} b{color:var(--info)} code{background:var(--surface3);padding:1px 5px;border-radius:4px}';
         nw.document.open();
         nw.document.write('<!DOCTYPE html><html lang="' + escU(LANG) + '"><head><meta charset="utf-8"><title>' + escU(helpSummaryLabel().replace(/^\S+\s/, '')) + '</title><style>' + css + '</style></head><body><h1>'
           + escU(helpSummaryLabel()) + '</h1><div class="d">' + escU(document.title) + (helpDateLabel(file) ? ' · ' + escU(helpDateLabel(file)) : '') + '</div>' + helpBodyFor(file) + '</body></html>');
@@ -3270,8 +3353,8 @@
     // ⚠ innerHTML — 일본어 라벨에 후리가나 루비(<ruby><rt>)가 들어 있어 textContent 로 넣으면
     //    태그가 글자로 노출된다(applyLang 의 data-i18n 처리와 동일하게 innerHTML).
     b.innerHTML = t('so_update'); b.title = stripRuby(t('so_updateT'));
-    b.style.cssText = 'font-family:inherit;font-size:12px;font-weight:800;color:#fff;background:#b5402f;'
-      + 'border:1px solid #963427;border-radius:99px;padding:5px 12px;cursor:pointer;white-space:nowrap;'
+    b.style.cssText = 'font-family:inherit;font-size:13px;font-weight:600;color:var(--surface);background:var(--text2);'
+      + 'border:1px solid var(--warn);border-radius:99px;padding:5px 12px;cursor:pointer;white-space:nowrap;'
       + 'animation:so-updp 1.8s ease-in-out infinite';
     b.addEventListener('click', function () { location.reload(); });
     box.insertBefore(b, box.firstChild);
@@ -3340,12 +3423,12 @@
     if (document.getElementById('so-totop')) return;   // 페이지 자체 버튼이 있으면 중복 방지
     var b = document.createElement('button');
     b.id = 'so-totop'; b.type = 'button'; b.setAttribute('data-i18n-title', 'so_toTop'); b.title = stripRuby(t('so_toTop')); b.setAttribute('aria-label', stripRuby(t('so_toTop')));
-    b.innerHTML = '<span style="font-size:22px;line-height:1">↑</span><span style="font-size:9px;font-weight:800;letter-spacing:.5px;margin-top:-3px">TOP</span>';
+    b.innerHTML = '<span style="font-size:20px;line-height:1">↑</span><span style="font-size:11px;font-weight:600;letter-spacing:.5px;margin-top:-3px">TOP</span>';
     var base = '0 6px 20px rgba(20,40,15,.34)';
-    b.style.cssText = 'display:none;position:fixed;right:22px;bottom:26px;z-index:60;width:52px;height:52px;'
+    b.style.cssText = 'display:none;position:fixed;right:22px;bottom:26px;z-index:60;width:57px;height:57px;'
       + 'flex-direction:column;align-items:center;justify-content:center;'
-      + 'border-radius:50%;border:2px solid rgba(255,255,255,.85);background:var(--accent);'
-      + 'color:#fff;cursor:pointer;box-shadow:' + base + ';transition:transform .15s ease, box-shadow .15s ease';
+      + 'border-radius:50%;border:2px solid rgba(255,255,255,.85);background:var(--border);'
+      + 'color:var(--surface);cursor:pointer;box-shadow:' + base + ';transition:transform .15s ease, box-shadow .15s ease';
     document.body.appendChild(b);
     // 스크롤 내려가면 노출(부드러운 페이드)
     var onScroll = function () {
@@ -3381,8 +3464,8 @@
       rail.setAttribute('aria-label', '빠른 이동');
       rail.style.cssText = 'position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:55;'
         + 'display:none;flex-direction:column;gap:3px;max-height:74vh;overflow:auto;padding:6px 5px;'
-        + 'background:rgba(255,255,255,.92);border:1px solid var(--border);border-radius:11px;'
-        + 'box-shadow:0 6px 18px rgba(20,40,15,.14);scrollbar-width:none';
+        + 'background:var(--surface);border:1px solid var(--border);border-radius:8px;'
+        + 'box-shadow:var(--shadowPop);scrollbar-width:none';
       document.body.appendChild(rail);
     }
     var io = null;
@@ -3397,9 +3480,9 @@
         b.type = 'button';
         b.textContent = String(labelFn(el, i) || (i + 1));
         b.title = String((opts.title ? opts.title(el, i) : b.textContent) || '');
-        b.style.cssText = 'font-family:inherit;font-size:10.5px;font-weight:800;line-height:1.15;'
-          + 'max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
-          + 'padding:5px 7px;border-radius:7px;border:1px solid transparent;background:transparent;'
+        b.style.cssText = 'font-family:inherit;font-size:12px;font-weight:600;line-height:1.15;'
+          + 'max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+          + 'padding:5px 7px;border-radius:8px;border:1px solid transparent;background:transparent;'
           + 'color:var(--text2);cursor:pointer;text-align:right';
         b.addEventListener('click', function () {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3415,7 +3498,7 @@
           var i = items.indexOf(e.target); if (i < 0 || !btns[i]) return;
           if (e.isIntersecting) {
             btns.forEach(function (x) { x.style.background = 'transparent'; x.style.color = 'var(--text2)'; x.style.borderColor = 'transparent'; });
-            btns[i].style.background = 'var(--accent)'; btns[i].style.color = '#fff';
+            btns[i].style.background = 'var(--accent)'; btns[i].style.color = 'var(--surface)';
             var r = btns[i].getBoundingClientRect(), rr = rail.getBoundingClientRect();
             if (r.top < rr.top || r.bottom > rr.bottom) btns[i].scrollIntoView({ block: 'nearest' });
           }

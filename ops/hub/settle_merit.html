@@ -6,8 +6,10 @@
 <title>Yamanami 운영 관리 · 現地精算表(Merit B2B)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
-<style>
-  :root{
+<!-- 인쇄용 규칙 — 이 화면을 그대로 종이에 찍는다. 화면 디자인을 바꿔도 종이 규격·글자 크기는 전과 같게 따로 둔다 -->
+<style media="print">
+:root{--minus:var(--err)}   /* 차감 금액 — 종이는 전과 같이 빨강 */
+:root{
     --bg:#eef1ea; --surface:#ffffff; --surface2:#f6f8f2; --surface3:#e9ede1;
     --border:#d6dccb; --border2:#bcc4ad; --text:#1f2a18; --text2:#566049; --muted:#8a937c;
     --accent:#647548; --accent2:#9a7322; --accentSoft:#e4ecd9; --accentDeep:#4F5E38;
@@ -64,7 +66,7 @@
   table.list tr.sec td{background:var(--surface3);font-weight:800;color:var(--accent);font-size:12px}
   table.list tr.tot td{background:#eef1e6;font-weight:800}
   table.list input.rem{width:100%;border:1px solid var(--border);border-radius:4px;padding:3px 5px;font-size:11px;font-family:inherit}
-  table.list .rem-p{display:none}   /* 인쇄 전용 비고 글자(화면에서는 입력칸) */
+  table.list .rem-p{display:none}
   .ded-grid{display:grid;grid-template-columns:178px 130px minmax(0,1fr) 170px 34px;gap:6px;align-items:center;margin-bottom:6px}
   .ded-grid .hd{font-size:10px;color:var(--muted)}
   .ded-grid .so-whoat{grid-column:1/-1;margin-top:-3px}
@@ -75,9 +77,8 @@
   .ex-grid input,.ex-grid select{border:1px solid var(--border2);border-radius:5px;padding:5px 7px;font-size:12px}
   .ex-pick:hover{background:var(--accentSoft)}
   .ded-x{background:#f7e6e2;border:1px solid #e3bdb4;color:var(--err);border-radius:5px;cursor:pointer;font-size:12px;padding:4px 8px}
-  /* 인쇄 — 화면 chrome·컨트롤 숨기고 정산표(요약·차감·명세)만 깔끔히 */
   .print-only{display:none}
-  @page{size:A4 landscape;margin:10mm}   /* @page 는 항상 최상위에 — @media print 안에 두면 인쇄 창이 용지 기본값으로 읽지 않는다(CLAUDE.md 2026-10-27 규칙) */
+  @page{size:A4 landscape;margin:10mm}
   @media print{
     .topbar,.conn,.page-help,.no-print,.ded-x,#btn-add-ded{display:none!important}
     .print-only{display:block!important;margin-bottom:10px}
@@ -85,16 +86,14 @@
     .wrap{padding:0;max-width:none}
     .panel{box-shadow:none;border:1px solid #ccc;margin:0 0 10px;padding:10px 12px;break-inside:avoid}
     .panel h3{font-size:13px;break-after:avoid}
-    .panel.det{break-inside:auto}   /* 명세표는 요약 바로 아래에서 이어 시작하고 장마다 제목 줄을 되풀이한다 — 통째로 다음 장에 밀려 첫 장 절반이 비던 것 */
+    .panel.det{break-inside:auto}
     table.list thead{display:table-header-group} table.list tr{break-inside:avoid} table.list tr.sec{break-after:avoid}
-    table.list td.mono,table.list td.c{white-space:nowrap}   /* 날짜·상태가 「2026-12-/20」「確/定」으로 끊기지 않게 */
+    table.list td.mono,table.list td.c{white-space:nowrap}
     .det>div{overflow:visible!important} table.list td.rep{white-space:nowrap} table.list td.mono:nth-child(6){white-space:normal} table.list th:nth-child(12){min-width:56px}
-    /* 비어 있는 항목 상자와 입력 안내 문구는 종이에 넣지 않는다(읽지 못했다는 안내는 남긴다) */
     .panel:has(#ded-rows>.none-p),.panel:has(#ex-rows>.none-p):has(#ex-prepaid:empty){display:none}
     .panel h3 .cnt{display:none} .ded-grid select,.ex-grid select{appearance:none;-webkit-appearance:none;border:none;background:transparent} .ded-grid input,.ex-grid input{border:none;background:transparent} .ded-grid ::placeholder,.ex-grid ::placeholder{color:transparent}
     table.list{font-size:10px}
     .ded-row input{border:none!important;background:transparent!important;padding:2px 0!important}
-    /* 명세표(18열)를 A4 가로 폭에 맞춘다 — 머리글 줄바꿈 허용·여백 축소, 비고는 입력칸 대신 글자(줄바꿈)로 */
     table.list th{white-space:normal;padding:4px 3px}
     table.list td{padding:3px 3px}
     table.list th:last-child{min-width:110px}
@@ -105,13 +104,82 @@
   .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;padding:10px 18px;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.16)}
   .toast.err{border-left-color:var(--err);background:#fbeeeb;color:#8a2a1c}
   .toast.ok{border-left-color:var(--ok);background:var(--accentSoft);color:#234d2f}
+  .ded-grid input,.ded-grid select,.ex-grid input,.ex-grid select{min-width:0;width:100%}
+/* 태그 안에 적힌 크기·색의 종이 값(data-pv) */
+[data-pv="1"]{height:20px!important}
+[data-pv="2"]{min-width:46px!important}
+[data-pv="3"]{background:#15803d!important;border-color:#15803d!important}
+[data-pv="4"]{font-size:11px!important}
+[data-pv="5"]{min-width:220px!important;max-width:380px!important;border-radius:6px!important;font-size:13px!important}
+[data-pv="6"]{box-shadow:0 8px 24px rgba(0,0,0,.14)!important;max-height:260px!important;min-width:300px!important}
+[data-pv="7"]{font-weight:700!important;color:var(--accent2)!important}
+[data-pv="8"]{max-width:420px!important}
+[data-pv="9"]{font-size:18px!important;font-weight:800!important;color:#1a2540!important}
+[data-pv="10"]{font-size:11px!important;color:#555!important}
+[data-pv="11"]{max-width:300px!important}
+[data-pv="12"]{font-size:12px!important;font-weight:700!important}
+[data-pv="13"]{color:#ff9d8a!important}
+[data-pv="14"]{font-size:9px!important;font-weight:800!important;color:var(--err)!important}
+[data-pv="15"]{font-size:10.5px!important}
+[data-pv="16"]{font-size:10px!important;font-weight:700!important}
+[data-pv="17"]{font-size:9px!important;font-weight:800!important;color:var(--accent2)!important}
+[data-pv="18"]{font-size:12px!important}
+[data-pv="19"]{font-size:13px!important}
+[data-pv="20"]{border-radius:9px!important;font-size:12.5px!important}
+[data-pv="21"]{font-weight:700!important}
+</style>
+<style media="screen">
+:root{--minus:var(--text2)}
+  :root{ --red:var(--err);
+  }
+  .wrap{max-width:1408px;margin:0 auto;padding:18px 22px 99px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .ymctrl{display:flex;align-items:center;gap:6px}
+  .ymctrl b{font-size:16px;font-family:var(--mono);min-width:86px;text-align:center}
+  .deny{padding:40px 20px;text-align:center;color:var(--err);font-size:16px;font-weight:600}
+  .deny small{display:block;margin-top:8px;color:var(--muted);font-weight:500;font-size:13px}
+  .cnt{font-size:13px;color:var(--text2);font-weight:600}
+  .boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(242px,1fr));gap:10px;margin-top:6px}
+  .sbox{border:1px solid var(--border);border-left:4px solid var(--border2);border-radius:12px;padding:11px 13px;background:var(--surface2)}
+  .sbox .lab{font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px}
+  .sbox .sr{display:flex;justify-content:space-between;font-size:13px;color:var(--text2);padding:1.5px 0}
+  .sbox .sr .v{font-family:var(--mono);font-weight:600;color:var(--text)}
+  .sbox .sr.tot{border-top:1px solid var(--border);margin-top:5px;padding-top:5px;font-weight:600}
+  .sbox .sr.tot .v{color:var(--text2);font-size:14px}
+  .grand{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:var(--text2);color:var(--surface);border-radius:8px;padding:13px 18px;margin-top:10px}
+  .grand .g{display:flex;flex-direction:column}
+  .grand .g .gl{font-size:12px;opacity:.8}
+  .grand .g .gv{font-size:20px;font-weight:600;font-family:var(--mono)}
+  .grand .g .gv.net{color:var(--warnLine)}
+  table.list{width:100%;border-collapse:collapse;font-size:13px}
+  table.list th{background:var(--surface3);color:var(--text2);border:1px solid var(--border2);padding:6px 7px;font-weight:600;white-space:nowrap;font-size:12px}
+  table.list td{border:1px solid var(--border);padding:5px 7px}
+  table.list td.c{text-align:center}
+  table.list td.num{text-align:right;font-family:var(--mono)}
+  table.list td.mono{font-family:var(--mono);font-size:12px} table.list td.nw{white-space:nowrap}
+  table.list tr.sec td{background:var(--surface3);font-weight:600;color:var(--text);font-size:13px}
+  table.list tr.tot td{background:var(--surface3);font-weight:600}
+  table.list input.rem{width:100%;border:1px solid var(--border);border-radius:4px;padding:3px 5px;font-size:12px;font-family:inherit}
+  table.list .rem-p{display:none}   /* 인쇄 전용 비고 글자(화면에서는 입력칸) */
+  .ded-grid{display:grid;grid-template-columns:196px 143px minmax(0,1fr) 187px 37px;gap:6px;align-items:center;margin-bottom:6px}
+  .ded-grid .hd{font-size:11px;color:var(--muted)}
+  .ded-grid .so-whoat{grid-column:1/-1;margin-top:-3px}
+  .ded-grid .so-whoat:empty{display:none}
+  .ded-grid input,.ded-grid select{border:1px solid var(--border2);border-radius:4px;padding:5px 7px;font-size:13px}
+  .ex-grid{display:grid;grid-template-columns:198px 165px 114px 121px minmax(0,1fr) 37px;gap:6px;align-items:center;margin-bottom:6px}
+  .ex-grid .hd{font-size:11px;color:var(--muted)}
+  .ex-grid input,.ex-grid select{border:1px solid var(--border2);border-radius:4px;padding:5px 7px;font-size:13px}
+  .ex-pick:hover{background:var(--accentSoft)}
+  .ded-x{background:var(--surface3);border:1px solid var(--border2);color:var(--muted);border-radius:4px;cursor:pointer;font-size:13px;padding:4px 8px}
+  /* 인쇄 — 화면 chrome·컨트롤 숨기고 정산표(요약·차감·명세)만 깔끔히 */
+  .print-only{display:none}   /* @page 는 항상 최상위에 — @media print 안에 두면 인쇄 창이 용지 기본값으로 읽지 않는다(CLAUDE.md 2026-10-27 규칙) */
   @media screen and (max-width:1250px){ table.list td{white-space:nowrap} }   /* 태블릿·휴대폰 — 표는 옆으로 밀어 본다 */
   .ded-grid input,.ded-grid select,.ex-grid input,.ex-grid select{min-width:0;width:100%}
-  @media screen and (max-width:1100px){ .ded-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.2fr) 34px} .ex-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr) 34px} }
+  @media screen and (max-width:1100px){ .ded-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.2fr) 37px} .ex-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr) 37px} }
   /* 휴대폰 — 한 줄에 다섯 칸은 못 들어간다: 두 칸씩 접고 ✕ 는 끝에 */
   @media screen and (max-width:640px){ .ded-grid,.ex-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:7px 0;border-top:1px solid var(--border)} .ded-grid .hd,.ex-grid .hd{display:none} .ded-grid:has(>.hd),.ex-grid:has(>.hd){display:none} .ex-grid .ex-team{grid-column:1/-1} .ded-grid .ded-x,.ex-grid .ded-x{justify-self:start;padding:6px 16px} }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.1">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.2">
 </head>
 <body data-so-area="settle_merit">
 <div class="topbar so-bar">
@@ -142,7 +210,7 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=143"></script>
-<script src="../assets/saizen-ops.js?v=60.1"></script>
+<script src="../assets/saizen-ops.js?v=60.2"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null, YM=null, ROWS=[], ACCOMSEL=new Set(), DEDS=[], EXTRAS={}, EXLIST=[];
@@ -349,12 +417,12 @@ function renderUI(){
           <b id="ym-label"></b>
           <button class="btn sm ghost" id="ym-next" type="button">▶</button>
         </div>
-        <span style="width:1px;height:20px;background:var(--border)"></span>
-        <span class="cnt" style="min-width:46px">${esc(tx('lodging'))}</span>
+        <span style="width:1px;height:22px;background:var(--border)" data-pv="1"></span>
+        <span class="cnt" style="min-width:51px" data-pv="2">${esc(tx('lodging'))}</span>
         <div id="accomchips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
         <span style="flex:1"></span>
         <span class="cnt" id="stat"></span>
-        <button class="btn" id="btn-print" type="button" disabled style="background:#15803d;border-color:#15803d">${esc(tx('print'))}</button>
+        <button class="btn" id="btn-print" type="button" disabled style="background:var(--ok);border-color:var(--ok)" data-pv="3">${esc(tx('print'))}</button>
         <button class="btn ghost" id="btn-xlsx" type="button" disabled>${esc(tx('xlsx'))}</button>
       </div>
     </div>
@@ -362,7 +430,7 @@ function renderUI(){
       <h3>${esc(tx('panelSummary'))}</h3>
       <div id="boxes" class="boxes"></div>
       <div class="grand" id="grand"></div>
-      <div class="print-only" id="local-prt" style="margin:8px 0 0;font-size:11px"></div>
+      <div class="print-only" id="local-prt" style="margin:8px 0 0;font-size:12px" data-pv="4"></div>
     </div>
     <div class="panel">
       <h3>${esc(tx('panelDed'))} <span class="cnt">${esc(tx('dedHint'))}</span></h3>
@@ -372,16 +440,16 @@ function renderUI(){
     <div class="panel">
       <h3>${esc(tx('panelExtra'))} <span class="cnt">${esc(tx('extraHint'))}</span></h3>
       <div class="row no-print" style="gap:8px;margin-bottom:10px;position:relative">
-        <input id="ex-search" placeholder="${esc(tx('extraSearchPh'))}" autocomplete="off" style="flex:1;min-width:220px;max-width:380px;border:1px solid var(--border2);border-radius:6px;padding:7px 9px;font-size:13px">
-        <div id="ex-picks" style="display:none;position:absolute;top:100%;left:0;z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:260px;overflow:auto;min-width:300px;margin-top:2px"></div>
+        <input id="ex-search" placeholder="${esc(tx('extraSearchPh'))}" autocomplete="off" style="flex:1;min-width:242px;max-width:418px;border:1px solid var(--border2);border-radius:8px;padding:7px 9px;font-size:14px" data-pv="5">
+        <div id="ex-picks" style="display:none;position:absolute;top:100%;left:0;z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadowPop);max-height:286px;overflow:auto;min-width:330px;margin-top:2px" data-pv="6"></div>
       </div>
       <div id="ex-prepaid"></div>
       <div id="ex-rows"></div>
     </div>
     <div class="panel det">
-      <h3>${esc(tx('panelDetail'))} <span class="cnt" id="list-qc" style="font-weight:700;color:var(--accent2)"></span></h3>
+      <h3>${esc(tx('panelDetail'))} <span class="cnt" id="list-qc" style="font-weight:600;color:var(--text2)" data-pv="7"></span></h3>
       <div class="no-print" style="margin:0 0 9px"><input class="inp" id="list-q" type="search" autocomplete="off"
-        placeholder="${esc(tx('listSearchPh'))}" style="width:100%;max-width:420px"></div>
+        placeholder="${esc(tx('listSearchPh'))}" style="width:100%;max-width:462px" data-pv="8"></div>
       <div style="overflow:auto"><table class="list" id="list"><thead></thead><tbody></tbody></table></div>
     </div>
     <div class="panel no-print" id="local-box" style="display:none"></div>`;
@@ -397,8 +465,8 @@ $('#ym-prev').addEventListener('click',()=>{YM=shiftYM(YM,-1);load();});
 }
 function fillPrintHead(){
   const ph=$('#print-head');
-  if(ph) ph.innerHTML=`<div style="font-size:18px;font-weight:800;color:#1a2540">現地精算表 — ${YM}</div>`
-    +`<div style="font-size:11px;color:#555">阿蘇やまなみリゾート ／ 株式会社SaiZen · 発行 ${today()}</div>`;
+  if(ph) ph.innerHTML=`<div style="font-size:20px;font-weight:600;color:var(--info)" data-pv="9">現地精算表 — ${YM}</div>`
+    +`<div style="font-size:12px;color:var(--text2)" data-pv="10">阿蘇やまなみリゾート ／ 株式会社SaiZen · 発行 ${today()}</div>`;
 }
 function printReport(){ fillPrintHead(); __so_piiPrint(window); }
 window.addEventListener('beforeprint',fillPrintHead);   // Ctrl+P·브라우저 메뉴 인쇄, 월 이동 뒤에도 머리글(대상 월·발행일)이 지금 상태로 찍히게
@@ -548,7 +616,7 @@ function renderAll(){
   $('#grand').innerHTML=`
     <div class="g"><span class="gl">${esc(tx('grossB2B'))}</span><span class="gv">${yen(stayT+transT)}</span></div>
     ${extraT?`<div class="g"><span class="gl">${esc(tx('extraTotal'))}</span><span class="gv" style="color:${extraT<0?'#ff9d8a':'#9be08a'}">${extraT<0?'- ':'+ '}${yen(Math.abs(extraT))}</span></div>`:''}
-    ${ACCOMSEL.size?`<div class="g" style="max-width:300px"><span class="gl no-print" style="font-size:12px;font-weight:700;opacity:1">${esc(tx('dedHidden'))}</span><span class="gl print-only" style="font-size:12px;font-weight:700;opacity:1;margin-bottom:0">${esc(L.ja.dedHidden)}</span></div>`:`<div class="g"><span class="gl">${esc(tx('dedTotal'))}</span><span class="gv" style="color:#ff9d8a">- ${yen(dedT)}</span></div>
+    ${ACCOMSEL.size?`<div class="g" style="max-width:330px" data-pv="11"><span class="gl no-print" style="font-size:13px;font-weight:600;opacity:1" data-pv="12">${esc(tx('dedHidden'))}</span><span class="gl print-only" style="font-size:13px;font-weight:600;opacity:1;margin-bottom:0" data-pv="12">${esc(L.ja.dedHidden)}</span></div>`:`<div class="g"><span class="gl">${esc(tx('dedTotal'))}</span><span class="gv" style="color:var(--border2)" data-pv="13">- ${yen(dedT)}</span></div>
     <div class="g"><span class="gl">${esc(tx('net'))}</span><span class="gv net">${yen(totalT-dedT)}</span></div>`}
     <div class="g"><span class="gl">${esc(tx('lodgeTrans'))}</span><span class="gv" style="font-size:14px">${yen(stayT)} / ${yen(transT)}</span></div>
     <div class="g"><span class="gl">${esc(tx('cntPax'))}</span><span class="gv" style="font-size:14px">${tx('cntPaxV')(rows.length,paxT)}</span></div>`;
@@ -571,11 +639,11 @@ function renderAll(){
     html+=`<tr>
       <td class="c">${i+1}</td><td class="mono">${esc(r.eventNo)}</td><td class="c">${esc(r.status)}</td><td class="mono">${esc(r.memberType)}</td>
       <td class="rep" style="font-weight:600">${esc(r.repName)}</td><td class="mono">${esc(r.engName)}</td>
-      <td class="mono nw">${dayCell(r.dep)}</td><td class="mono nw">${dayCell(r.arr)}</td><td class="c">${r.nights}</td><td class="c">${r.pax}${r.paxWarn?`<br><span style="font-size:9px;font-weight:800;color:var(--err)" title="${esc(tx('paxWarnTitle'))}">⚠${esc(tx('paxWarnV')(r.paxWarn.pcnt,r.paxWarn.bpax))}</span>`:''}</td>
-      <td class="c">${esc(accomL(r.accom))}</td><td style="font-size:10.5px">${esc(saleL(r.roomType))}</td>
-      <td class="num">${r.segs?`<span style="font-size:10px;font-weight:700">${esc(segTxt(r.segs))}</span>`:(r.rate?yen(r.rate):(r.rateWarn?`<span style="font-size:9px;font-weight:800;color:var(--err)">⚠${esc(tx('rateWarn'))}</span>`:'-'))}${r.chk?`<br><span style="font-size:9px;font-weight:800;color:var(--err)" title="${esc(tx('chkT'))}">⚠${esc(tx(r.chk==='segSum'?'chkSum':'chkCombo'))}</span>`:''}${r.full?`<br><span style="font-size:9px;font-weight:800;color:var(--accent2)">${esc(tx('fullRemit'))}</span>`:''}</td><td class="num">${r.stay?yen(r.stay):'-'}</td><td class="num">${r.transport?yen(r.transport):'-'}</td>
-      <td class="num" style="${r.extra<0?'color:var(--err)':(r.extra>0?'color:#2f7d4f':'')}">${r.extra?((r.extra<0?'- ':'+ ')+yen(Math.abs(r.extra))):'-'}</td>
-      <td class="num" style="font-weight:700;color:var(--accent2)">${r.total?yen(r.total):'-'}</td>
+      <td class="mono nw">${dayCell(r.dep)}</td><td class="mono nw">${dayCell(r.arr)}</td><td class="c">${r.nights}</td><td class="c">${r.pax}${r.paxWarn?`<br><span style="font-size:11px;font-weight:600;color:var(--warn)" data-pv="14" title="${esc(tx('paxWarnTitle'))}">⚠${esc(tx('paxWarnV')(r.paxWarn.pcnt,r.paxWarn.bpax))}</span>`:''}</td>
+      <td class="c">${esc(accomL(r.accom))}</td><td style="font-size:12px" data-pv="15">${esc(saleL(r.roomType))}</td>
+      <td class="num">${r.segs?`<span style="font-size:11px;font-weight:600" data-pv="16">${esc(segTxt(r.segs))}</span>`:(r.rate?yen(r.rate):(r.rateWarn?`<span style="font-size:11px;font-weight:600;color:var(--warn)" data-pv="14">⚠${esc(tx('rateWarn'))}</span>`:'-'))}${r.chk?`<br><span style="font-size:11px;font-weight:600;color:var(--warn)" data-pv="14" title="${esc(tx('chkT'))}">⚠${esc(tx(r.chk==='segSum'?'chkSum':'chkCombo'))}</span>`:''}${r.full?`<br><span style="font-size:11px;font-weight:600;color:var(--text2)" data-pv="17">${esc(tx('fullRemit'))}</span>`:''}</td><td class="num">${r.stay?yen(r.stay):'-'}</td><td class="num">${r.transport?yen(r.transport):'-'}</td>
+      <td class="num" style="${r.extra<0?'color:var(--minus)':(r.extra>0?'color:var(--ok)':'')}">${r.extra?((r.extra<0?'- ':'+ ')+yen(Math.abs(r.extra))):'-'}</td>
+      <td class="num" style="font-weight:600;color:var(--text2)" data-pv="7">${r.total?yen(r.total):'-'}</td>
       <td><input class="rem" value="${esc(r.remark)}" data-seq="${r.seq}" placeholder="${esc(tx('remarkPh'))}"><span class="rem-p">${esc(r.remark)}</span><span class="so-whoat no-print" data-who="settle_remarks|${r.seq}"></span></td>
     </tr>`;
   });
@@ -629,7 +697,7 @@ async function updateDed(id,field,val){
 }
 async function removeDed(id){
   const d0=DEDS.find(x=>String(x.id)===String(id));
-  if(d0 && (Number(d0.amount)||d0.label||d0.target) && !confirm(tx('delConfirm'))) return;   // 내용이 있는 줄은 확인 뒤 삭제(빈 줄은 바로)
+  if(d0 && (Number(d0.amount)||d0.label||d0.target) && !await __so_confirm(tx('delConfirm'))) return;   // 내용이 있는 줄은 확인 뒤 삭제(빈 줄은 바로)
   try{ const {data:hit,error}=await supa.from('settle_deductions').delete().eq('id',id).select('id'); if(error)throw error; if(!hit||!hit.length) throw new Error(tx('notSaved'));
     DEDS=DEDS.filter(x=>String(x.id)!==String(id)); renderAll(); }
   catch(e){ toast(tx('delFail')+': '+e.message,'err'); }
@@ -648,8 +716,8 @@ function onExSearch(){
   if(!q){ box.style.display='none'; return; }
   const seen=new Set(); const matches=ROWS.filter(r=>{ if(seen.has(r.seq))return false; seen.add(r.seq);
     return (String(r.eventNo||'')+' '+String(r.repName||'')).toLowerCase().includes(q); }).slice(0,30);
-  if(!matches.length){ box.innerHTML=`<div style="padding:10px 12px;color:var(--muted);font-size:12px">${esc(tx('noMatch'))}</div>`; box.style.display='block'; return; }
-  box.innerHTML=matches.map(r=>`<div class="ex-pick" data-seq="${r.seq}" style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><b>${esc(r.repName||'')}</b> <span class="mono" style="color:var(--muted)">#${esc(r.eventNo)}</span> · ${esc(accomL(r.accom))} · ${esc(r.dep)}~${esc(r.arr)}</div>`).join('');
+  if(!matches.length){ box.innerHTML=`<div style="padding:10px 12px;color:var(--muted);font-size:13px" data-pv="18">${esc(tx('noMatch'))}</div>`; box.style.display='block'; return; }
+  box.innerHTML=matches.map(r=>`<div class="ex-pick" data-seq="${r.seq}" style="padding:8px 12px;cursor:pointer;font-size:14px;border-bottom:1px solid var(--border)" data-pv="19"><b>${esc(r.repName||'')}</b> <span class="mono" style="color:var(--muted)">#${esc(r.eventNo)}</span> · ${esc(accomL(r.accom))} · ${esc(r.dep)}~${esc(r.arr)}</div>`).join('');
   box.style.display='block';
   box.querySelectorAll('.ex-pick').forEach(el=>el.addEventListener('click',()=>{ addExtra(Number(el.dataset.seq)); box.style.display='none'; $('#ex-search').value=''; }));
 }
@@ -661,12 +729,12 @@ function renderPrepaid(){
   const el=$('#ex-prepaid'); if(!el) return;
   const list=PREPAID.filter(p=>teamOf(p.event_seq)); const todo=list.filter(p=>!prepaidHas(p.event_seq));
   if(!list.length || LOADERR){ el.innerHTML=''; return; }
-  el.innerHTML=`<div style="border:1px dashed var(--border);border-radius:9px;padding:8px 10px;margin-bottom:8px;font-size:12.5px">
+  el.innerHTML=`<div style="border:1px dashed var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px" data-pv="20">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(tx('ppH')(list.length))}</b><span class="cnt">${esc(tx('ppHint'))}</span><span style="flex:1"></span>
       ${todo.length>1?`<button type="button" class="btn ghost sm" id="pp-all">${esc(tx('ppAll')(todo.length))}</button>`:''}</div>
     ${list.map(p=>`<div style="display:flex;gap:8px;align-items:center;margin-top:5px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(extraTeamLabel(p.event_seq))}</span>
       <span class="cnt">${esc(tx('ppNights')(p.n,p.nights))}</span><b style="font-family:var(--mono)">¥${p.amount.toLocaleString()}</b>
-      ${prepaidHas(p.event_seq)?`<span class="cnt" style="color:var(--ok);font-weight:700">${esc(tx('ppDone'))}</span>`:`<button type="button" class="btn ghost sm" data-pp="${p.event_seq}">${esc(tx('ppGet'))}</button>`}</div>`).join('')}</div>`;
+      ${prepaidHas(p.event_seq)?`<span class="cnt" style="color:var(--ok);font-weight:600" data-pv="21">${esc(tx('ppDone'))}</span>`:`<button type="button" class="btn ghost sm" data-pp="${p.event_seq}">${esc(tx('ppGet'))}</button>`}</div>`).join('')}</div>`;
   el.querySelectorAll('[data-pp]').forEach(b=>b.addEventListener('click',()=>prepaidPull([Number(b.dataset.pp)])));
   const all=el.querySelector('#pp-all'); if(all) all.addEventListener('click',()=>prepaidPull(todo.map(p=>p.event_seq)));
 }
@@ -689,7 +757,7 @@ function renderExtras(){
   if(!EXLIST.length){ el.innerHTML=`<div class="cnt${LOADERR?'':' none-p'}" style="color:var(--muted);padding:6px 0">${esc(tx(LOADERR?'loadFail':'extraEmpty'))}</div>`; return; }
   el.innerHTML=`<div class="ex-grid"><div class="hd">${esc(tx('exColTeam'))}</div><div class="hd">${esc(tx('exColType'))}</div><div class="hd">${esc(tx('exColSign'))}</div><div class="hd">${esc(tx('exColAmt'))}</div><div class="hd">${esc(tx('exColNote'))}</div><div></div></div>`
     + EXLIST.map(x=>`<div class="ex-grid" data-id="${x.id}">
-        <div class="ex-team" title="${esc(extraTeamLabel(x.event_seq))}" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(extraTeamLabel(x.event_seq))}</div>
+        <div class="ex-team" title="${esc(extraTeamLabel(x.event_seq))}" style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-pv="18">${esc(extraTeamLabel(x.event_seq))}</div>
         <select data-f="etype">${EXTRA_TYPES.map(t=>`<option value="${esc(t)}" ${x.etype===t?'selected':''}>${esc(tx('exTypes')[t]||t)}</option>`).join('')}</select>
         <select data-f="is_add"><option value="1" ${x.is_add?'selected':''}>${esc(tx('signAdd'))}</option><option value="0" ${!x.is_add?'selected':''}>${esc(tx('signSub'))}</option></select>
         <input data-f="amount" type="text" value="${esc(x.amount||'')}" style="text-align:right;font-family:var(--mono)">
@@ -720,7 +788,7 @@ async function updateExtra(id,field,val){
 }
 async function removeExtra(id){
   const x0=EXLIST.find(e=>String(e.id)===String(id));
-  if(x0 && (Number(x0.amount)||x0.note) && !confirm(tx('delConfirm'))) return;   // 내용이 있는 줄은 확인 뒤 삭제(빈 줄은 바로)
+  if(x0 && (Number(x0.amount)||x0.note) && !await __so_confirm(tx('delConfirm'))) return;   // 내용이 있는 줄은 확인 뒤 삭제(빈 줄은 바로)
   try{ const {data:hit,error}=await supa.from('settle_extras').delete().eq('id',id).select('id'); if(error)throw error; if(!hit||!hit.length) throw new Error(tx('notSaved'));
     EXLIST=EXLIST.filter(e=>String(e.id)!==String(id)); recomputeExtras(); renderAll(); }
   catch(e){ toast(tx('delFail')+': '+e.message,'err'); }
