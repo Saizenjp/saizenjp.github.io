@@ -286,6 +286,8 @@
     if (/야마나미|돔하우스|관내별장|소보별장|아소별장/.test(s)) return '야마나미리조트';
     return '';   // 미해당 = 타 리조트(스가다이라·14hills·벳푸·시로사토·미야자키 등) → 운영 원장 제외
   }
+  // 현지예약(일본 현지에서 직접 받은 예약) — 엠클릭 상품명에 「현지예약」이 들어 있다(「시즈노야도 현지예약」·「야마나미 현지예약」…). 화면의 「현지예약」 표시와 방배정 제외가 같은 판정을 쓴다.
+  function isLocalBooking(name) { return /현지\s*예약/.test(String(name == null ? '' : name)); }
   // 판매구분(sale type) — 상품명 → 어느 객실 풀로 가는지의 단일 진실원.
   //  room.html 자동배정 라우팅(guessSaleType)·일별 체류 현황의 미배정 구역(needGroup)·現地精算表 룸타입 표기(settle_merit)가 같은 판정을 쓴다.
   //  2026 상품명: 「… 호텔 트윈 숙박」「… 호텔 소형트윈 숙박」「… 돔하우스 (숙박)」「… 관내별장 숙박」「여행사 …」(=돔하우스, Min 2026-08).
@@ -298,7 +300,7 @@
   function saleTypeFromProduct(name, accom) {
     var s = String(name == null ? '' : name);
     var ac = (accom == null || accom === undefined) ? accomFromProduct(s) : String(accom);
-    if (/현지\s*예약/.test(s)) return '현지예약';
+    if (isLocalBooking(s)) return '현지예약';
     if (ac === '야마나미리조트') {
       if (/소형\s*트윈/.test(s)) return '호텔 소형트윈';
       if (/돔\s*하우스|돔\s*스테이|ドーム|여행사/.test(s)) return '돔하우스';
@@ -3825,6 +3827,7 @@
     b2bSegments: b2bSegments,
     b2bFees: b2bFees,
     accomFromProduct: accomFromProduct,
+    isLocalBooking: isLocalBooking,
     saleTypeFromProduct: saleTypeFromProduct,
     roomTypeSingles: roomTypeSingles, roomTypeAnnex: roomTypeAnnex, ROOMTYPE_ANNEX_RE: ROOMTYPE_ANNEX_RE, ROOMTYPE_FROM: ROOMTYPE_FROM, roomTypeOn: roomTypeOn, compactRequest: compactRequest, compactSplit: compactSplit,
     PARTNER_BRANDS: PARTNER_BRANDS,

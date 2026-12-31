@@ -194,7 +194,7 @@
   .cxbox .row:first-of-type{border-top:0}
   @media screen and (max-width:640px){ .dctrl{flex-wrap:wrap} }   /* 휴대폰 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.9">
 </head>
 <body data-so-area="cart">
 <div class="topbar so-bar">
@@ -224,8 +224,8 @@
 </div>
 
 <div id="toast"></div>
-<script src="../assets/saizen-core.js?v=142"></script><!-- 라운딩 일정·출발지 판정 단일 진실원 -->
-<script src="../assets/saizen-ops.js?v=59.8"></script>
+<script src="../assets/saizen-core.js?v=143"></script><!-- 라운딩 일정·출발지 판정 단일 진실원 -->
+<script src="../assets/saizen-ops.js?v=59.9"></script>
 <script>
 const $=s=>document.querySelector(s);
 
@@ -611,7 +611,7 @@ async function load(){
     await loadUnits();
     // 2) 그 날짜에 체류 중인 팀(입국<=날짜<=귀국) — 라운딩 여부는 규칙으로 거른다
     const bs=await paged((a,b)=>supa.from('bookings')
-      .select('event_seq,event_no,rep_name,dep_date,arr_date,origin,airline,pax,remark,remark_local,team_label')
+      .select('event_seq,event_no,rep_name,dep_date,arr_date,origin,airline,pax,remark,remark_local,team_label,product_name')
       .lte('dep_date',DATE).gte('arr_date',DATE).neq('status','대기').order('event_seq').range(a,b));
     if(bs.error) throw bs.error;
     // ⚠ 위 조회는 arr_date 가 null 이면 걸리지 않는다(귀국일 인식 실패 등) → 통째로 사라진다.
@@ -723,7 +723,7 @@ async function load(){
         }
       }
       ROWS.push({
-        seq:b.event_seq, no:b.event_no||'', date:DATE, tag:GT[b.event_seq]||g.team_tag||g.group_code||'', rep:b.rep_name||'', accom,
+        seq:b.event_seq, no:b.event_no||'', date:DATE, tag:GT[b.event_seq]||g.team_tag||g.group_code||'', rep:b.rep_name||'', local:SZCore.isLocalBooking(b.product_name), accom,
         pax:g.pax||b.pax||0, dep:b.dep_date, arr:b.arr_date, isPus,
         elec:_elecKind==='sure', elecKind:_elecKind, remarkLocal:_remarkAll, remarkF:_remarkF,
         grp:(TG[b.event_seq]||b.team_label||''),        // 팀 묶음(手配書 묶기 또는 비고 「팀:」)
@@ -1150,7 +1150,7 @@ function renderRecheck(){
     <div style="font-size:13px;font-weight:800;color:#7a5a16;margin-bottom:3px">${tx('chkTitle')} <span class="cnt" style="color:#8a6410">${esc(tx('chkCnt')(list.length))}</span></div>
     <div style="font-size:11.5px;color:var(--text2);margin-bottom:8px;line-height:1.55">${tx('chkDesc')}</div>
     ${list.map(r=>`<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin-bottom:5px;font-size:12.5px">
-      <span class="tag">${esc(r.tag)}</span><b>${esc(r.rep)}</b>
+      <span class="tag">${esc(r.tag)}</span><b>${esc(r.rep)}</b>${__so_localTag(r.local)}
       <span class="cnt">${r.pax}${esc(tx('paxUnit'))} · ${esc(accomL(r.accom))}</span>
       <span style="color:#8a2a1c;background:#fbeeeb;border:1px solid #e3bdb4;border-radius:6px;padding:2px 8px">${esc(r.remarkLocal||'')}</span>
       <button class="btn xs ghost" type="button" data-disp="${r.seq}" style="margin-left:auto">${esc(tx('dispBtn'))}</button>
@@ -1201,7 +1201,7 @@ function renderTable(){
       +`<span class="btns"><button class="btn xs ghost noprint" type="button" data-disp="${r.seq}" title="${esc(tx('dispT'))}">${esc(tx('dispBtn'))}</button>`
       +`<button class="btn xs ghost noprint" type="button" data-cx="${i}" title="${esc(tx('cxT'))}" style="color:var(--err);border-color:#e3bdb4">${esc(tx('cxBtn'))}</button>`
       +(r.cx?`<span class="bdg no" title="${esc(tx('thCx'))}">${esc(tx('thCx'))} ${r.cx}</span>`:'')+`</span></div></td>
-      <td class="l">${esc(r.rep)}<span hidden>${esc(r.no)}</span></td>
+      <td class="l">${esc(r.rep)}${__so_localTag(r.local)}<span hidden>${esc(r.no)}</span></td>
       <td class="l">${esc(accomL(r.accom))}</td>
       <td class="wr">${r.pax}${r.earlyN?`<span class="bdg no" title="${esc(tx('paxEarlyT')(r.earlyN))}">${esc(tx('paxEarly')(r.earlyN))}</span>`:''}`
       +`${r.mismatch?`<span class="bdg no mm" title="${esc(tx('mmT')(r.pax,r.mismatch.cur,r.mismatch.rule)+' '+tx(r.mismatch.past?'mmPastT':'mmManualT'))}">${esc(tx('mmBadge')(r.mismatch.cur,r.mismatch.rule))}</span>`
@@ -1399,7 +1399,7 @@ async function loadMonth(){
     }
     const b=ymBounds(YM);
     const bs=await paged((a,z)=>supa.from('bookings')
-      .select('event_seq,rep_name,dep_date,arr_date,origin,airline,pax,remark,remark_local')
+      .select('event_seq,rep_name,dep_date,arr_date,origin,airline,pax,remark,remark_local,product_name')
       .lte('dep_date',b.to).gte('arr_date',b.from).neq('status','대기').order('event_seq').range(a,z));
     if(bs.error) throw bs.error;
     const seqs=(bs.data||[]).map(x=>x.event_seq);
@@ -1437,7 +1437,7 @@ async function loadMonth(){
       const pax=g.pax||bk.pax||0;
       const _rmk=[bk.remark_local,bk.remark];   // 일별 목록과 같은 판정 — 비고·현지비고 둘 다, 칸마다 따로 본다
       const elec=SZCore.wantsElectricCart(_rmk);
-      const t={ seq:bk.event_seq, tag:GTM[bk.event_seq]||g.team_tag||g.group_code||'', rep:bk.rep_name||'', accom, pax, elec,
+      const t={ seq:bk.event_seq, tag:GTM[bk.event_seq]||g.team_tag||g.group_code||'', rep:bk.rep_name||'', local:SZCore.isLocalBooking(bk.product_name), accom, pax, elec,
                 days:rows.map(r=>r.date), planned:{}, saved:{}, missing:[],
                 // 요금 대상 대수(입국일·귀국일 무료분 제외) · 무료 대수
                 billable:{}, freeQty:0 };
@@ -1536,7 +1536,7 @@ function renderMonth(){
     const cd=Object.values(all).reduce((n,v)=>n+v,0);
     return `<tr>
       <td class="l"><span class="tag">${esc(t.tag)}</span></td>
-      <td class="l">${esc(t.rep)}</td>
+      <td class="l">${esc(t.rep)}${__so_localTag(t.local)}</td>
       <td class="l">${esc(accomL(t.accom))}</td>
       <td>${t.pax}</td>
       <td>${t.elec?`<span class="bdg ok">${esc(tx('kindElec'))}</span>`:`<span class="bdg">${esc(tx('kindGas'))}</span>`}</td>

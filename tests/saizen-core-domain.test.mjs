@@ -715,3 +715,8 @@ test('roomNoLabel: 방 번호 표시 — 저장값은 옛 글자, 화면은 호 
   assert.equal(f(null, 'ko'), '');
   assert.equal(f('소보 3호'), 'HINOKI 3');
 });
+
+test('isLocalBooking: 상품명에 「현지예약」이 있으면 현지예약 — 화면 표시와 방배정 제외가 같은 판정', () => {
+  for (const n of ['시즈노야도 현지예약', '간지호텔 현지예약', '야마나미 현지예약', '야마나미 호텔 현지예약', '야마나미 현지 예약']) assert.equal(SZ.isLocalBooking(n), true, n);
+  for (const n of ['시즈노야도 료칸 야마나미CC 3박', '호텔 숙박 야마나미CC 3박', '현지 여행사 블럭', '', null, undefined, false]) assert.equal(SZ.isLocalBooking(n), false, String(n));
+});

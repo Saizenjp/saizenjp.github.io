@@ -293,7 +293,7 @@
   .empty-hint{font-size:13px;color:var(--muted);text-align:center;padding:30px 0}
   @media screen and (max-width:1100px){ table.daytbl{display:block;overflow-x:auto} table.daytbl td{white-space:nowrap} }   /* 태블릿·휴대폰 — 옆으로 밀어 본다 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.9">
 </head>
 <body data-so-area="pos_front pos_golf pos_restaurant">
 <script>(function(){ var o=new URLSearchParams(location.search).get('outlet')||''; var M={front:'pos_front',golf:'pos_golf',restaurant:'pos_restaurant'}; if(M[o]) document.body.setAttribute('data-so-area',M[o]); })();</script>
@@ -488,8 +488,8 @@
   </div>
 </div>
 
-<script src="../assets/saizen-core.js?v=142"></script>
-<script src="../assets/saizen-ops.js?v=59.8"></script>
+<script src="../assets/saizen-core.js?v=143"></script>
+<script src="../assets/saizen-ops.js?v=59.9"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 간이 POS(주문 입력)  · docs 정산명세(04) Phase 2
@@ -763,12 +763,12 @@ async function loadTeams(){
   const d=$('#date-pick').value||isoToday(); state.date=d; $('#date-pick').value=d;
   loadCustRemote();   /* 손님 화면에 이미 떠 있는 계산서 확인(새로고침 전·다른 기기에서 띄운 것) — 목록 로드를 기다리게 하지 않는다 */
   const {data,error}=await supa.from('guests')
-    .select('event_seq,team_tag,group_code,accom,pax,session_ym,bookings!inner(event_no,rep_name,dep_date,arr_date)')
+    .select('event_seq,team_tag,group_code,accom,pax,session_ym,bookings!inner(event_no,rep_name,dep_date,arr_date,product_name)')
     .lte('bookings.dep_date',d).gt('bookings.arr_date',d).neq('bookings.status','대기');
   if(error){toast(tx('teamLoadFail')(error.message),'err');return;}
   state.teams=(data||[]).map(x=>({
     event_seq:x.event_seq, team_tag:x.team_tag, group_code:x.group_code, accom:x.accom, pax:x.pax,
-    session_ym:x.session_ym||ymOf(d), rep:x.bookings?.rep_name||'', event_no:x.bookings?.event_no||'',
+    session_ym:x.session_ym||ymOf(d), rep:x.bookings?.rep_name||'', local:SZCore.isLocalBooking(x.bookings?.product_name), event_no:x.bookings?.event_no||'',
     checkin:(x.bookings?.dep_date||''),
   })).sort((a,b)=>(a.accom||'').localeCompare(b.accom||'')||(a.rep||'').localeCompare(b.rep||''));
   // 당일 손님(워크인)은 bookings 에 없다 — walkins 를 같은 모양으로 붙인다(settle.html 과 같은 방식). 표가 없거나 읽기 실패면 건너뛴다.
@@ -1002,7 +1002,7 @@ function teamCardEl(tm){
   const b=document.createElement('button'); b.type='button'; b.className='team-btn'+(act?' active-team':'');
   if(!act) b.style.borderLeftColor=col;   // 숙소색 좌측 보더(주문중은 골드 유지)
   b.innerHTML=`<div class="ttag">${teamTag(tm)}${act?`<span class="tactive">${t('po_active')}</span>`:''}</div>
-    <div class="trep">${escP(repL(tm))}</div>
+    <div class="trep">${escP(repL(tm))}${__so_localTag(tm.local)}</div>
     <div class="tmeta"><span class="tac" style="background:${col}1f;color:${col}">${escP(accomL(tm.accom))}</span> · ${tm.pax}${t('po_cntPpl')} · #${teamNo(tm)}${tm.checkin?` · <span class="tdate">${fmtMD(tm.checkin)} ${t('po_checkin')}</span>`:''}</div>
     ${room?`<div class="troom" style="color:${col}">${room}</div>`:`<div class="tnoroom">${tx('unassigned')}</div>`}`;
   b.addEventListener('click',()=>confirmTeam(tm));   // 수기 선택 → "이 팀 맞습니까?" 확인(오과금 방지)
@@ -1039,7 +1039,7 @@ function renderTeams(){
         const isMem=posIsMember(m);
         const btn=document.createElement('button'); btn.type='button'; btn.className='mhit';
         btn.innerHTML=`<span class="mh-name">${escP(pn(m.name_kr,m.name_en)||'-')}${isMem?`<span class="mh-mem">${tx('member')}</span>`:''}</span>`
-          +`<span class="mh-team">${teamTag(tm)} · ${escP(pn(tm.rep,''))} · #${teamNo(tm)}${tm.accom?(' · '+escP(accomL(tm.accom))):''}${roomLabel(tm.event_seq)?(' · '+roomLabel(tm.event_seq)):''}</span>`;
+          +`<span class="mh-team">${teamTag(tm)} · ${escP(pn(tm.rep,''))}${__so_localTag(tm.local)} · #${teamNo(tm)}${tm.accom?(' · '+escP(accomL(tm.accom))):''}${roomLabel(tm.event_seq)?(' · '+roomLabel(tm.event_seq)):''}</span>`;
         btn.addEventListener('click',()=>confirmTeam(tm));
         wrap.appendChild(btn);
       });
@@ -1913,10 +1913,10 @@ async function teamBySeq(seq){
   if(tm) return tm;
   try{
     const {data:g}=await supa.from('guests')
-      .select('event_seq,team_tag,group_code,accom,pax,session_ym,bookings!inner(event_no,rep_name,dep_date,arr_date)')
+      .select('event_seq,team_tag,group_code,accom,pax,session_ym,bookings!inner(event_no,rep_name,dep_date,arr_date,product_name)')
       .eq('event_seq',seq).neq('bookings.status','대기').limit(1);
     if(g&&g.length){ const x=g[0]; return {event_seq:x.event_seq,team_tag:x.team_tag,group_code:x.group_code,accom:x.accom,pax:x.pax,
-      session_ym:x.session_ym||ymOf(state.date||isoToday()),rep:x.bookings?.rep_name||'',event_no:x.bookings?.event_no||'',checkin:x.bookings?.dep_date||''}; }
+      session_ym:x.session_ym||ymOf(state.date||isoToday()),rep:x.bookings?.rep_name||'',local:SZCore.isLocalBooking(x.bookings?.product_name),event_no:x.bookings?.event_no||'',checkin:x.bookings?.dep_date||''}; }
     const {data:wk}=await supa.from('walkins').select('event_seq,walk_date,name,pax').eq('event_seq',seq).limit(1);   // 예약에 없으면 당일 손님(워크인)
     if(wk&&wk.length) return walkinTeam(wk[0]);
   }catch(e){}
@@ -1937,7 +1937,7 @@ function qrFind(v){
   if(!teams.length) return 0;
   teams.slice(0,12).forEach(tm=>{
     const b=document.createElement('button'); b.type='button'; b.className='qrhit';
-    b.innerHTML=`<b>${teamTag(tm)}</b> ${escP(pn(tm.rep,''))}`
+    b.innerHTML=`<b>${teamTag(tm)}</b> ${escP(pn(tm.rep,''))}${__so_localTag(tm.local)}`
       +`<span>${escP(accomL(tm.accom))} · ${tm.pax}${t('po_cntPpl')}${roomLabel(tm.event_seq)?(' · '+roomLabel(tm.event_seq)):''}</span>`;
     b.addEventListener('click',()=>{ closeScan(); confirmTeam(tm); });
     box.appendChild(b);

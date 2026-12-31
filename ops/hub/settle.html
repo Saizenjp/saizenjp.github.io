@@ -169,7 +169,7 @@
   @keyframes popUp{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
   @media screen and (max-width:900px){ .stage{grid-template-columns:minmax(0,1fr)} #detail{overflow-x:auto} }   /* 명세표가 칸 밖으로 잘려 금액이 안 보이던 것 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.9">
 </head>
 <body data-so-area="settle_onsite">
 <div class="topbar so-bar">
@@ -231,8 +231,8 @@
 <div id="toast"></div>
 
 <script src="../assets/qrcode-generator.js?v=1"></script>
-<script src="../assets/saizen-core.js?v=142"></script>
-<script src="../assets/saizen-ops.js?v=59.8"></script>
+<script src="../assets/saizen-core.js?v=143"></script>
+<script src="../assets/saizen-ops.js?v=59.9"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════
 //  SaiZen Hub — 현장 정산(folio) 모듈  · docs 정산명세(04) Phase 1
@@ -494,7 +494,7 @@ async function loadSession(){
       state.walkinName=state.walkinName||{}; state.walkinName[w.event_seq]=w.name||'';
     });
   }catch(e){ /* 120 미적용이면 조용히 건너뛴다 */ }
-  state.noBySeq={}; state.bookings.forEach(b=>{ state.noBySeq[b.event_seq]=b.event_no||''; });
+  state.noBySeq={}; state.localSeq={}; state.bookings.forEach(b=>{ state.noBySeq[b.event_seq]=b.event_no||''; if(SZCore.isLocalBooking(b.product_name)) state.localSeq[b.event_seq]=true; });
   // 숙소·태그(guests)
   const gres=await pagedQuery(()=>supa.from('guests').select('event_seq,accom,team_tag,group_code').eq('session_ym',ym));
   state.accomBySeq={}; state.tagBySeq={};
@@ -588,13 +588,14 @@ function tagOrig(seq, snap){
 }
 function tagUni(seq, snap){ return ((state.uni||{})[seq]) || tagOrig(seq, snap); }
 function tagShow(seq, snap){ const u=(state.uni||{})[seq]; const o=tagOrig(seq,snap); return u? (u+' ('+o+')') : o; }
+function localTag(seq){ return __so_localTag(!!(state.localSeq||{})[seq]); }   // 「현지예약」 — 팀 카드에만(개인 카드는 묶음 머리글에 한 번)
 function pendingCard(b){
   const card=document.createElement('div'); card.className='folio-card';
   const tag=tagShow(b.event_seq);
   const rl=roomLabelS(b.event_seq);
   card.title=tx('cardHint');
   card.innerHTML=`
-    <div class="fh"><span class="ftag">${esc(tag)}</span><span class="frep">${esc(b.rep_name||'')}</span></div>
+    <div class="fh"><span class="ftag">${esc(tag)}</span><span class="frep">${esc(b.rep_name||'')}</span>${localTag(b.event_seq)}</div>
     <div class="fmeta">${esc(accomL(state.accomBySeq[b.event_seq]||''))}${rl?' · '+esc(rl):''} · ${b.arr_date?SZCore.mdWd(b.arr_date,lang()):''} ${tx('checkout')} · ${tx('chargeCount0')}</div>
     <div class="fbal zero">${tx('balanceLabel')} ${yen(0)}</div>`;
   card.addEventListener('click',async()=>{ await ensureFolioAndSelect(b.event_seq); if(state.selId&&window.__so_toDetail) __so_toDetail($('#detail')); });
@@ -628,7 +629,7 @@ function renderTeamFolios(box, seq, list){
   grp.innerHTML=`
     <div class="fg-head">
       <span class="fg-tag">${esc(tag)}</span>
-      <span class="fg-rep">${esc(teamF.rep_name||'')}</span>
+      <span class="fg-rep">${esc(teamF.rep_name||'')}</span>${localTag(seq)}
       <span class="fg-split">${tx('splitN')} ${members.length}${tx('personUnit')}</span>
       <span class="fg-bal ${gCls}">${tx('teamTotalBal')} ${yen(gBal)}</span>
     </div>`;
@@ -653,7 +654,7 @@ function folioCard(f){
        <span class="sbadge s-${f.status}">${statusLabel(f.status)}</span>
        <span class="sbadge s-member">${tx('personBadge')}</span>`
     : `<span class="ftag">${esc(tag)}</span>
-       <span class="frep">${esc(f.rep_name||'')}</span>
+       <span class="frep">${esc(f.rep_name||'')}</span>${localTag(f.event_seq)}
        <span class="sbadge s-${f.status}">${statusLabel(f.status)}</span>`;
   const rl=(!isMember)?roomLabelS(f.event_seq):'';
   card.innerHTML=`

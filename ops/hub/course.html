@@ -269,7 +269,7 @@
   .issuebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fdecea;border:1px solid #e8a39b;color:#8a2a22;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:13px;font-weight:700}
   @media screen and (max-width:640px){ .ckpanel h3{flex-wrap:wrap} .cnt.warnc{white-space:nowrap} }   /* 휴대폰 */
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.9">
 </head>
 <body data-so-area="course">
 <div class="topbar so-bar">
@@ -298,8 +298,8 @@
 <div id="gsel-bar"></div>
 <div id="toast"></div>
 
-<script src="../assets/saizen-core.js?v=142"></script>
-<script src="../assets/saizen-ops.js?v=59.8"></script>
+<script src="../assets/saizen-core.js?v=143"></script>
+<script src="../assets/saizen-ops.js?v=59.9"></script>
 <script>
 const $=s=>document.querySelector(s);
 // 코스 3개 = 같은 시간대에 동시 출발(현장 게시판과 같은 배열 순서)
@@ -1020,7 +1020,7 @@ async function load(){
     const {start,end}=monthBounds(ym);
     const bs=[]; { let from=0;
       // 귀국일이 그 달 1일인 팀도 읽는다(gte) — 부산편은 귀국일 오전에 라운딩한다. gt 면 그 라운딩이 어느 달 화면에도 안 잡힌다.
-      for(;;){ const {data,error}=await supa.from('bookings').select('event_seq,event_no,dep_date,arr_date,rep_name,origin')
+      for(;;){ const {data,error}=await supa.from('bookings').select('event_seq,event_no,dep_date,arr_date,rep_name,origin,product_name')
           .lte('dep_date',end).gte('arr_date',start).neq('status','대기').order('event_seq').range(from,from+999);
         if(error)throw error; if(stale()) return; bs.push(...(data||[])); if(!data||data.length<1000) break; from+=1000; } }
     EVNO={}; (bs||[]).forEach(b=>{ const no=String(b.event_no||'').trim(); if(no) EVNO[b.event_seq]=no; });
@@ -1055,7 +1055,7 @@ async function load(){
     const teams=(bs||[]).map(b=>{ const g=gmap[b.event_seq]||{};
       return { seq:b.event_seq, dep:dstr(b.dep_date), arr:dstr(b.arr_date), accom:g.accom||'',
         tag:GT[b.event_seq]||(SZCore.tagStripSeq?SZCore.tagStripSeq(g.team_tag||g.group_code||''):(g.team_tag||g.group_code||'')),
-        rep:b.rep_name||'', isPus: oriMap[b.event_seq]!=null?oriMap[b.event_seq]:SZCore.isPus(b.origin,''),
+        rep:b.rep_name||'', local:SZCore.isLocalBooking(b.product_name), isPus: oriMap[b.event_seq]!=null?oriMap[b.event_seq]:SZCore.isPus(b.origin,''),
         pax: cnt[b.event_seq]||0 };
     }).filter(t=>t.pax>0);
     // 당일 골프 손님(워크인, SQL 123) — 숙박 예약에 없으므로 따로 읽어 같은 모양으로 붙인다.
@@ -2255,7 +2255,7 @@ function _render(){
   const unHTML = un.length? un.map(t=>{
     const rest=paxOn(DATESEL,t)-(placed[t.seq]||0);   // 불참자는 빼고 센다(Min 2026-08)
     return `<span class="un" data-seq="${t.seq}"><b>${esc(t.tag||evL(t.seq))}</b>`
-      +`<small>${esc(pn(t.rep,''))} · ${rest}${tx('person')} · ${holesOn(t,DATESEL)}${tx('holesU')}</small>`
+      +`<small>${esc(pn(t.rep,''))}${__so_localTag(t.local)} · ${rest}${tx('person')} · ${holesOn(t,DATESEL)}${tx('holesU')}</small>`
       +`${isLate(t)?`<span class="lateb" title="${esc(tx('lateT'))}">${tx('late')}</span>`:''}`
       +`<button type="button" class="skipb" data-skip="${t.seq}">${tx('excl')}</button></span>`;
   }).join('') : `<span class="cnt" style="color:var(--muted)">${tx('allSet')}</span>`;
@@ -2273,7 +2273,7 @@ function _render(){
     const done=BOARD.filter(x=>String(x.seq)===String(seq)).reduce((n,x)=>n+((x.members||[]).length),0);
     return `<div class="ckrow">
       <div class="ck-hd"><span class="ck-tag">${esc(g0.tag||evL(seq))}</span>
-        <span class="ck-rep">${esc(pn(g0.rep,''))}${esc(tx('teamOf'))}</span>
+        <span class="ck-rep">${esc(pn(g0.rep,''))}${esc(tx('teamOf'))}</span>${__so_localTag(!!(TEAMS.find(t=>String(t.seq)===seq)||{}).local)}
         <span class="ck-pax">${teamPax(seq)}${tx('person')}</span>
         <span class="ck-st">${tx('memCnt',done,teamPax(seq))}</span>
         <button type="button" class="ckok" data-okseq="${seq}">${tx('chkOk')}</button></div>
@@ -2289,7 +2289,7 @@ function _render(){
     </div>`;
   }).join('') : `<span class="cnt" style="color:var(--muted)">${tx('chkNone')}</span>`;
   const skHTML = skipped.length? skipped.map(t=>
-    `<span class="un off"><b>${esc(t.tag||evL(t.seq))}</b><small>${esc(pn(t.rep,''))} · ${t.pax}${tx('person')}</small>`
+    `<span class="un off"><b>${esc(t.tag||evL(t.seq))}</b><small>${esc(pn(t.rep,''))}${__so_localTag(t.local)} · ${t.pax}${tx('person')}</small>`
     +`<button type="button" class="skipb on" data-skip="${t.seq}">${tx('incl')}</button></span>`).join('')
     : `<span class="cnt" style="color:var(--muted)">${tx('exclNone')}</span>`;
 

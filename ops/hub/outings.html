@@ -12,7 +12,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Yamanami 운영 관리 · 신청제 행사</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script src="../assets/saizen-core.js?v=142"></script>
+<script src="../assets/saizen-core.js?v=143"></script>
 <style>
   /* ── 공통 chrome (docs/ops-page-skeleton.html 정본 — 통째 복사) ── */
   :root{
@@ -109,7 +109,7 @@
   .golfnote{font-size:12px;color:var(--text2);background:var(--accentSoft);border-left:4px solid var(--accent);border-radius:8px;padding:8px 12px;margin-bottom:10px;word-break:keep-all}
   .rsum{font-size:12.5px;color:var(--text2);font-weight:700;margin-bottom:8px}
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.8">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=59.9">
 </head>
 <body data-so-area="outings">
 <div class="topbar so-bar">
@@ -182,7 +182,7 @@
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="../assets/saizen-ops.js?v=59.8"></script>
+<script src="../assets/saizen-ops.js?v=59.9"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -274,7 +274,7 @@ let EXTRA={};
 async function loadStay(d){
   d=d||D;   // 조회에 쓰는 날짜를 고정 — 읽는 사이 전역 D 가 바뀌어도 섞이지 않게
   if(STAY_D===d) return;
-  const {data:bs,error}=await supa.from('bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,pax,status').lte('dep_date',d).gt('arr_date',d).neq('status','대기').order('dep_date').order('event_seq'); if(error) throw error;
+  const {data:bs,error}=await supa.from('bookings').select('event_seq,event_no,rep_name,dep_date,arr_date,pax,status,product_name').lte('dep_date',d).gt('arr_date',d).neq('status','대기').order('dep_date').order('event_seq'); if(error) throw error;
   const seqs=(bs||[]).map(b=>b.event_seq);
   const gs=seqs.length?await fetchIn('guests','event_seq,accom,team_tag,group_code','event_seq',seqs):[];
   const gm=seqs.length?await fetchIn('guest_members','id,event_seq,name_kr,name_en,seq_in_team,is_rep,member_grade,member_class,member_div','event_seq',seqs):[];
@@ -282,7 +282,7 @@ async function loadStay(d){
   const G={}; gs.forEach(g=>{ G[g.event_seq]=g; });
   if(d!==D) return;   // 읽는 사이 날짜가 바뀌었으면 버린다 — 앞 날짜 명단이 새 날짜 것으로 굳지 않게
   STAY=(bs||[]).map(b=>{ const g=G[b.event_seq]||{}; const members=gm.filter(m=>m.event_seq===b.event_seq).sort((a,c)=>(a.seq_in_team||99)-(c.seq_in_team||99)).map(m=>({...m,abs:ABS[String(m.id)]}));
-    return {seq:b.event_seq, no:String(b.event_no||''), rep:b.rep_name||'', tag:g.team_tag||g.group_code||'', accom:g.accom||'', pax:b.pax||0, members}; });
+    return {seq:b.event_seq, no:String(b.event_no||''), rep:b.rep_name||'', local:SZCore.isLocalBooking(b.product_name), tag:g.team_tag||g.group_code||'', accom:g.accom||'', pax:b.pax||0, members}; });
   STAY_D=d;
 }
 function memberById(id){ for(const t of STAY){ const m=t.members.find(x=>String(x.id)===String(id)); if(m) return {...m,team:t}; } const e=EXTRA[String(id)]; return e?{...e,team:null}:null; }
@@ -308,7 +308,7 @@ function renderSign(sel){
   const rows=SIGN.filter(s=>s.outing_id===sel.id); $('#n-sign').textContent=rows.length;
   const byTeam={}; rows.forEach(s=>{ (byTeam[s.event_seq]=byTeam[s.event_seq]||[]).push(s); });
   const html=Object.keys(byTeam).map(seq=>{ const t=teamOfSeq(seq); const ms=byTeam[seq].map(s=>({s, m:memberById(s.member_id)}));
-    return `<div class="team" data-seq="${esc(seq)}"><div class="th"><span class="tag">${esc(t?t.tag:'')}</span><span class="rep">${esc(t?pn(t.rep):'#'+seq)}</span><span class="acc">${esc(t?accomL(t.accom):'')}</span><span class="n">${ms.length}${lang()==='ja'?'名':lang()==='en'?'':'명'}${t?` / ${t.pax}`:''}</span></div>
+    return `<div class="team" data-seq="${esc(seq)}"><div class="th"><span class="tag">${esc(t?t.tag:'')}</span><span class="rep">${esc(t?pn(t.rep):'#'+seq)}</span>${__so_localTag(!!(t&&t.local))}<span class="acc">${esc(t?accomL(t.accom):'')}</span><span class="n">${ms.length}${lang()==='ja'?'名':lang()==='en'?'':'명'}${t?` / ${t.pax}`:''}</span></div>
       <div class="chips">${ms.map(({s,m})=>`<span class="mchip" data-mid="${esc(s.member_id)}">${esc(m?(m.name_kr||m.name_en||'?'):'?')}${m&&m.name_en?`<small>${esc(m.name_en)}</small>`:''}${s.signed_by==='QR'?`<small style="color:var(--accent2);font-weight:800" title="QR">QR</small>`:''}<button type="button" class="b-unsign" title="${esc(tx('signRemoved'))}">✕</button></span>`).join('')}</div></div>`; }).join('');
   box.innerHTML=`<div class="rsum">${esc(titleOf(sel))} · ${esc(tx('cnt',rows.length,sel.capacity||0))}</div>`+(html||`<div class="empty">${esc(tx('noSign'))}</div>`)
     +`<div class="acts"><button type="button" class="btn sm" id="btn-pick">${esc(tx('addSign'))}</button></div><div id="pickbox"></div>`;
@@ -321,7 +321,7 @@ function renderPick(sel){
   const q=PQ.trim().toLowerCase();
   const teams=STAY.filter(t=>!q||[t.tag,t.rep,t.no,t.accom,...t.members.map(m=>(m.name_kr||'')+' '+(m.name_en||''))].join(' ').toLowerCase().includes(q));
   box.innerHTML=`<div class="pick"><div class="ph"><b>${esc(tx('staying'))}</b> <span class="hint">${STAY.length}</span><input class="inp" id="pq" placeholder="${esc(tx('search'))}" value="${esc(PQ)}" autocomplete="off"><button type="button" class="btn sm ghost" id="btn-pick-qr" title="${esc(tx('qrHint'))}">${esc(tx('qrBtn'))}</button><button type="button" class="btn sm" id="btn-pick-save">${esc(tx('pickSave',0))}</button><button type="button" class="btn sm ghost" id="btn-pick-close">${esc(tx('pickCancel'))}</button></div>
-    <div id="pfac"></div><div class="list">${teams.length?teams.map(t=>`<div class="team" data-seq="${esc(t.seq)}" data-ac="${esc(t.accom)}"><div class="th"><span class="tag">${esc(t.tag)}</span><span class="rep">${esc(pn(t.rep))}</span><span class="acc">${esc(accomL(t.accom))}</span><span class="n">${t.members.length} / ${t.pax}</span></div>
+    <div id="pfac"></div><div class="list">${teams.length?teams.map(t=>`<div class="team" data-seq="${esc(t.seq)}" data-ac="${esc(t.accom)}"><div class="th"><span class="tag">${esc(t.tag)}</span><span class="rep">${esc(pn(t.rep))}</span>${__so_localTag(t.local)}<span class="acc">${esc(accomL(t.accom))}</span><span class="n">${t.members.length} / ${t.pax}</span></div>
       <div class="chips">${t.members.map(m=>{ const done=signed.has(String(m.id)); const abs=!done&&m.abs; const mem=(window.SZCore&&SZCore.isMember)?SZCore.isMember(m):false;
         return `<label class="pm${done?' done':''}${abs?' abs':''}" title="${abs?esc(tx('absOther')+': '+m.abs):''}"><input type="checkbox" class="pm-chk" value="${esc(m.id)}" data-seq="${esc(t.seq)}" ${done?'checked disabled':''}> ${esc(m.name_kr||m.name_en||'?')}${mem?` <small>${esc(tx('member'))}</small>`:''}${done?` <small>${esc(tx('done'))}</small>`:''}</label>`; }).join('')}</div></div>`).join(''):`<div class="empty">${esc(tx('noStay'))}</div>`}</div></div>`;
   const pq=$('#pq'); if(pq){ pq.addEventListener('input',()=>{ PQ=pq.value; const at=pq.selectionStart; renderPick(sel); const n=$('#pq'); if(n){ n.focus(); try{ n.setSelectionRange(at,at); }catch(e){} } }); }
