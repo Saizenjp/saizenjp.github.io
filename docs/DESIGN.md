@@ -140,7 +140,11 @@ components: [topbar/so-bar, navhome, pill, btn(+ghost/sm/connected), inp, chip, 
 | lg | 14px | 팝업 창 |
 
 ## Components
-- **topbar / .so-bar** — 로고(홈링크) + 부제 + spacer + `.so-controls`(언어 토글·후리가나) + 상태 pill. 헤어라인+올리브 인셋.
+- **공통 껍데기(전 화면 하나)** — `mountShell()`(saizen-ops.js)이 붙인다. 화면마다 따로 만들지 않는다.
+  - 왼쪽 메뉴 `.so-side`: 232px, 접으면 64px(아이콘만, 누르면 옆에 목록), 900px 이하는 서랍. 폭은 `--sideW` — 왼쪽에 붙는 고정 부품은 `left:var(--sideW)` 를 쓴다. 선택 = `accentSoft` 바탕 + `accentDeep` 글자.
+  - 메뉴 목록은 `SO_MENU` = 홈의 전체 메뉴와 같은 목록(테스트가 지킨다). 보이는 것은 홈과 같은 권한 규칙(`SZCore.areaAllowed`)과 개인 숨김 설정을 따른다.
+  - 손님 화면(bill · pos_customer · signage · `?tv=1`)에는 붙지 않는다. 종이에도 나오지 않는다.
+- **topbar / .so-bar** — 화면 이름(16px) + spacer + 메뉴 찾기 + 물음표(이 페이지 설명, 안 읽은 수정은 N) + `.so-controls`(계정·언어·후리가나) + 연결 상태 pill. 로고·홈 링크는 왼쪽 메뉴가 있으면 숨는다.
 - **.navhome** — ghost 링크 버튼(회색 보더).
 - **.pill** — 상태칩(99px). `.ok`(녹) · `.err`(적). 연결 상태 표시.
 - **.btn** — 주요=올리브 채움/흰 글자. `.ghost`=흰 바탕·회색 테두리(새로고침·이동·보조). `.danger`=삭제(회색 테두리 — 빨강은 미수 전용). `.sm`·`.xs` 크기.

@@ -122,7 +122,7 @@
       ix_cInvShizuCd: '志津の宿の備品・アメニティ・リネンの在庫と仕入',
       ix_calOpen: '月·年カレンダー →', ix_stayNow: '現在の滞在', ix_ciToday: '本日チェックイン', ix_coToday: '本日チェックアウト',
       ix_regData: '登録済データ', ix_mqPh: 'メニューを探す(例: 夕食、精算)', ix_mqN: '件', ix_mqNone: '見つかりません', ix_regLast: '最終登録', ix_regOldN: '取り直す月 {n}', ix_auditNeed: '要確認 {n}', ix_auditAt: '{t} 時点の検収 — 検収画面を開くと最新に変わります', ix_regOldD: '{n}日前', ix_regOldH: '{n}時間前', ix_regOldT: '今月以降の月で、最後の取込から24時間以上たっています — エムクリックのファイルを取り直してください', ix_regMore: 'さらに表示', ix_regMoreUnit: 'か月', ix_teamUnit: 'チーム', ix_pplUnit: '名',
-      ix_wxTitle: '時間別天気', ix_wxYama: 'やまなみ(阿蘇)', ix_wxKuma: '熊本市内', ix_wxNow: '今', ix_wxHour: '時', ix_wxTmr: '明日',
+      ix_wxTag: r('天気','てんき'), ix_wxMore: r('時間別','じかんべつ')+' ▾', ix_wxYama: 'やまなみ', ix_wxKuma: r('熊本','くまもと'), ix_wxHour: '時', ix_wxTmr: '明日', ix_wxUntil: '{h}まで{w}', ix_wxThen: '、その'+r('後','ご')+'{w}', ix_wxFrom: '{h}から{w}', ix_wxAll: '{w}が'+r('続','つづ')+'く', ix_wxDry: r('雨','あめ')+'の'+r('予報','よほう')+'なし', ix_wxPop: '降水',
       ix_wxNone: '天気を読み込めませんでした。', ix_wxProvider: '提供: Open-Meteo',
 
 
@@ -451,7 +451,7 @@
       so_auditH: '🕘 変更履歴 — 誰が·いつ·何を変えたか',
       so_auditLoad: '読み込み中…', so_auditEmpty: '変更履歴はありません。', so_auditMore: 'さらに表示', so_auditFail: '履歴を取得できませんでした: ', so_auditLogin: 'ログイン後に利用できます。',
       so_ncH: '出発直前のキャンセル', so_ncSub: '出発14日以内にキャンセルされた予約です。印刷済みの名札・ルームキー・手配書、カート・夕食・ゴルフの手配を確認してください。', so_ncTeam: 'チーム全体', so_ncPer: '一部', so_ncPax: '名', so_ncDep: '出発', so_ncRoom: '部屋', so_ncAt: 'キャンセル', so_ncOk: '確認しました', so_ncOkT: '確認すると、このアカウントではどの画面にも出なくなります。新しいキャンセルが入るとまた出ます。',
-      so_auditIns: '登録', so_auditUpd: '修正', so_auditDel: '削除', so_askOk: 'OK', so_askNo: 'キャンセル', so_jpgLib: 'JPG変換の部品を読み込めませんでした(ネットワークを確認)', so_piiH: 'ダウンロードしたファイルは必ず削除してください', so_piiB: 'この文書にはお客様の個人情報(氏名·生年月日·旅券など)が含まれています。保存したJPG·PDF·エクセルファイルは、送付·使用後すぐにPCのダウンロードフォルダとごみ箱から削除してください。メッセンジャーやメールに上げた写しも、用が済んだら削除してください。', so_piiOk: '確認しました', so_piiNo: 'キャンセル', so_auditFresh: 'まだ見ていない変更(他の人が直したもの)',
+      so_auditIns: '登録', so_auditUpd: '修正', so_auditDel: '削除', so_askOk: 'OK', so_askNo: 'キャンセル', sh_menu: 'メニュー', sh_home: 'ホーム', sh_find: 'メニューを探す', sh_fold: r('折','お')+'りたたむ', sh_unfold: r('広','ひろ')+'げる', sh_recent: r('最近','さいきん')+r('使','つか')+'った'+'メニュー', sh_all: r('全','すべ')+'てのメニュー', so_jpgLib: 'JPG変換の部品を読み込めませんでした(ネットワークを確認)', so_piiH: 'ダウンロードしたファイルは必ず削除してください', so_piiB: 'この文書にはお客様の個人情報(氏名·生年月日·旅券など)が含まれています。保存したJPG·PDF·エクセルファイルは、送付·使用後すぐにPCのダウンロードフォルダとごみ箱から削除してください。メッセンジャーやメールに上げた写しも、用が済んだら削除してください。', so_piiOk: '確認しました', so_piiNo: 'キャンセル', so_auditFresh: 'まだ見ていない変更(他の人が直したもの)',
       me_cat: r('区分','くぶん'),
       me_grp: r('大分類','だいぶんるい'),
       me_sub: r('小分類','しょうぶんるい'),
@@ -552,7 +552,7 @@
       ix_cInvShizuCd: '시즈노야도 비품·어메니티·린넨 재고와 사입',
       ix_calOpen: '월·연 캘린더 →', ix_stayNow: '지금 체류', ix_ciToday: '오늘 체크인', ix_coToday: '오늘 체크아웃',
       ix_regData: '등록된 데이터', ix_mqPh: '메뉴 찾기 (예: 석식, 정산)', ix_mqN: '개', ix_mqNone: '맞는 메뉴가 없습니다', ix_regLast: '마지막 등록', ix_regOldN: '다시 받을 달 {n}', ix_auditNeed: '확인 필요 {n}', ix_auditAt: '{t} 기준 검수 — 검수 화면을 열면 최신으로 바뀝니다', ix_regOldD: '{n}일 전', ix_regOldH: '{n}시간 전', ix_regOldT: '이번 달 이후의 달인데 마지막 등록에서 24시간이 넘었습니다 — 엠클릭 파일을 다시 받아 올려 주세요', ix_regMore: '더 보기', ix_regMoreUnit: '개월', ix_teamUnit: '팀', ix_pplUnit: '명',
-      ix_wxTitle: '시간별 날씨', ix_wxYama: '야마나미(아소)', ix_wxKuma: '구마모토 시내', ix_wxNow: '지금', ix_wxHour: '시', ix_wxTmr: '내일',
+      ix_wxTag: '날씨', ix_wxMore: '시간별 ▾', ix_wxYama: '야마나미', ix_wxKuma: '구마모토', ix_wxHour: '시', ix_wxTmr: '내일', ix_wxUntil: '{h}까지 {w}', ix_wxThen: ', 이후 {w}', ix_wxFrom: '{h}부터 {w}', ix_wxAll: '계속 {w}', ix_wxDry: '비 소식 없음', ix_wxPop: '강수',
       ix_wxNone: '날씨를 불러오지 못했습니다.', ix_wxProvider: '제공: Open-Meteo',
 
 
@@ -877,7 +877,7 @@
       so_auditH: '🕘 변경 이력 — 누가·언제·무엇을 바꿨는지',
       so_auditLoad: '불러오는 중…', so_auditEmpty: '변경 이력이 없습니다.', so_auditMore: '더 보기', so_auditFail: '이력을 불러오지 못했습니다: ', so_auditLogin: '로그인 후 이용 가능합니다.',
       so_ncH: '출발 임박 취소', so_ncSub: '출발 14일 안쪽에 취소된 예약입니다. 이미 뽑은 네임택·룸키·수배서와 카트·석식·골프 준비를 확인하세요.', so_ncTeam: '팀 전체', so_ncPer: '일부', so_ncPax: '명', so_ncDep: '출발', so_ncRoom: '방', so_ncAt: '취소', so_ncOk: '확인했습니다', so_ncOkT: '확인하면 이 계정에서는 어느 화면에도 나오지 않습니다. 새 취소가 들어오면 다시 나옵니다.',
-      so_auditIns: '등록', so_auditUpd: '수정', so_auditDel: '삭제', so_askOk: '확인', so_askNo: '취소', so_jpgLib: 'JPG 변환 부품을 불러오지 못했습니다(네트워크 확인)', so_piiH: '내려받은 파일은 꼭 삭제해 주세요', so_piiB: '이 문서에는 손님 개인정보(이름·생년월일·여권 등)가 들어 있습니다. 저장한 JPG·PDF·엑셀 파일은 보내거나 쓴 뒤 바로 PC의 다운로드 폴더와 휴지통에서 삭제해 주세요. 메신저·메일에 올린 사본도 필요가 끝나면 지워 주세요.', so_piiOk: '확인했습니다', so_piiNo: '취소', so_auditFresh: '아직 안 본 수정(다른 사람이 고친 것)',
+      so_auditIns: '등록', so_auditUpd: '수정', so_auditDel: '삭제', so_askOk: '확인', so_askNo: '취소', sh_menu: '메뉴', sh_home: '홈', sh_find: '메뉴 찾기', sh_fold: '메뉴 접기', sh_unfold: '메뉴 펼치기', sh_recent: '최근 사용', sh_all: '전체 메뉴', so_jpgLib: 'JPG 변환 부품을 불러오지 못했습니다(네트워크 확인)', so_piiH: '내려받은 파일은 꼭 삭제해 주세요', so_piiB: '이 문서에는 손님 개인정보(이름·생년월일·여권 등)가 들어 있습니다. 저장한 JPG·PDF·엑셀 파일은 보내거나 쓴 뒤 바로 PC의 다운로드 폴더와 휴지통에서 삭제해 주세요. 메신저·메일에 올린 사본도 필요가 끝나면 지워 주세요.', so_piiOk: '확인했습니다', so_piiNo: '취소', so_auditFresh: '아직 안 본 수정(다른 사람이 고친 것)',
       me_cat: '정산 구분',
       me_grp: '큰 구분',
       me_sub: '소분류',
@@ -980,7 +980,7 @@
       ix_cInvFnbCd: 'Stock and purchasing for food, drinks, liquor and kitchen supplies',
       ix_calOpen: 'Month/Year calendar →', ix_stayNow: 'Staying now', ix_ciToday: 'Check-in today', ix_coToday: 'Check-out today',
       ix_regData: 'Registered data', ix_mqPh: 'Find a menu (e.g. dinner, settle)', ix_mqN: ' found', ix_mqNone: 'No matching menu', ix_regLast: 'last upload', ix_regOldN: '{n} month(s) to refresh', ix_auditNeed: 'Check {n}', ix_auditAt: 'Audit as of {t} — opening the audit screen refreshes it', ix_regOldD: '{n}d ago', ix_regOldH: '{n}h ago', ix_regOldT: 'A current or future month last imported more than 24 hours ago — download the M-Click files again and upload', ix_regMore: 'Show more', ix_regMoreUnit: ' months', ix_teamUnit: ' teams', ix_pplUnit: ' ppl',
-      ix_wxTitle: 'Hourly weather', ix_wxYama: 'Yamanami (Aso)', ix_wxKuma: 'Kumamoto city', ix_wxNow: 'Now', ix_wxHour: ':00', ix_wxTmr: 'Tomorrow',
+      ix_wxTag: 'Weather', ix_wxMore: 'By hour ▾', ix_wxYama: 'Yamanami', ix_wxKuma: 'Kumamoto', ix_wxHour: ':00', ix_wxTmr: 'tomorrow', ix_wxUntil: '{w} until {h}', ix_wxThen: ', then {w}', ix_wxFrom: '{w} from {h}', ix_wxAll: '{w} all day', ix_wxDry: 'no rain expected', ix_wxPop: 'rain',
       ix_wxNone: 'Could not load the weather.', ix_wxProvider: 'Source: Open-Meteo',
 
 
@@ -1307,7 +1307,7 @@
       so_auditH: '🕘 Change history — who changed what, when',
       so_auditLoad: 'Loading…', so_auditEmpty: 'No change history.', so_auditMore: 'Show more', so_auditFail: 'Could not load the history: ', so_auditLogin: 'Available after sign-in.',
       so_ncH: 'Late cancellations', so_ncSub: 'Cancelled within 14 days of departure. Check name tags, room keys and sheets already printed, and the cart, dinner and golf arrangements.', so_ncTeam: 'whole team', so_ncPer: 'part of team', so_ncPax: ' pax', so_ncDep: 'departs', so_ncRoom: 'rooms', so_ncAt: 'cancelled', so_ncOk: 'Got it', so_ncOkT: 'Once confirmed, this is hidden on every screen for this account. It comes back when a new cancellation arrives.',
-      so_auditIns: 'Added', so_auditUpd: 'Edited', so_auditDel: 'Deleted', so_askOk: 'OK', so_askNo: 'Cancel', so_jpgLib: 'Could not load the JPG converter (check the network)', so_piiH: 'Delete downloaded files afterwards', so_piiB: 'This document contains guests\u2019 personal data (names, dates of birth, passports). Once a saved JPG, PDF or Excel file has been sent or used, delete it right away from the Downloads folder and the trash. Delete copies sent by messenger or email when no longer needed.', so_piiOk: 'Understood', so_piiNo: 'Cancel', so_auditFresh: 'Not seen yet (changed by someone else)',
+      so_auditIns: 'Added', so_auditUpd: 'Edited', so_auditDel: 'Deleted', so_askOk: 'OK', so_askNo: 'Cancel', sh_menu: 'Menu', sh_home: 'Home', sh_find: 'Find a menu', sh_fold: 'Collapse menu', sh_unfold: 'Expand menu', sh_recent: 'Recently used', sh_all: 'All menus', so_jpgLib: 'Could not load the JPG converter (check the network)', so_piiH: 'Delete downloaded files afterwards', so_piiB: 'This document contains guests\u2019 personal data (names, dates of birth, passports). Once a saved JPG, PDF or Excel file has been sent or used, delete it right away from the Downloads folder and the trash. Delete copies sent by messenger or email when no longer needed.', so_piiOk: 'Understood', so_piiNo: 'Cancel', so_auditFresh: 'Not seen yet (changed by someone else)',
       me_cat: 'Billing category',
       me_grp: 'Group',
       me_sub: 'Sub',
@@ -2653,7 +2653,7 @@
     window.scrollTo(0, Math.max(0, y + top - off - 8));
     var b = document.createElement('button'); b.id = 'so-backlist'; b.type = 'button';
     b.textContent = '\u2191 ' + (({ ja: '一覧へ', ko: '목록으로', en: 'Back to list' })[LANG] || '목록으로');
-    b.style.cssText = 'position:fixed;left:14px;bottom:18px;z-index:60;font-family:inherit;font-size:14px;font-weight:600;color:var(--surface);background:var(--accent);border:0;border-radius:99px;padding:11px 17px;box-shadow:var(--shadowPop);cursor:pointer';
+    b.style.cssText = 'position:fixed;left:calc(var(--sideW) + 14px);bottom:18px;z-index:60;font-family:inherit;font-size:14px;font-weight:600;color:var(--surface);background:var(--accent);border:0;border-radius:99px;padding:11px 17px;box-shadow:var(--shadowPop);cursor:pointer';
     b.onclick = function () { b.remove(); window.scrollTo(0, y); };
     document.body.appendChild(b);
   };
@@ -3184,15 +3184,6 @@
   function helpSeenVer(file){ try { return +(localStorage.getItem('so_help_seen_' + file) || SO_HELP_BASE); } catch (e) { return SO_HELP_BASE; } }
   function helpIsNew(file){ return helpSeenVer(file) < helpVer(file); }
   function markHelpSeen(file){ try { localStorage.setItem('so_help_seen_' + file, String(helpVer(file))); } catch (e) {} }
-  function ensureHelpBadgeCss(){
-    if (document.getElementById('so-help-badge-css')) return;
-    var s = document.createElement('style'); s.id = 'so-help-badge-css';
-    s.textContent = '.page-help .ph-date{margin-left:10px;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.page-help .ph-new{display:inline-block;margin-left:8px;background:var(--text2);color:var(--surface);font-size:11px;font-weight:600;line-height:1.4;border-radius:99px;padding:0 7px;vertical-align:middle;box-shadow:var(--shadowPop);animation:sohelppulse 1.25s ease-in-out infinite}'
-      + '@keyframes sohelppulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.14);opacity:.75}}';
-    document.head.appendChild(s);
-  }
-  //  같은 파일을 두 용도로 쓰는 화면은 용도별 설명을 따로 둔다(Min 2026-12-11 「시내 현황표에 왜 야마나미가 기재되어 있는지」):
-  //   월간 숙박 현황표 = 주소에 ?brand= 가 있으면 'staychart.html?brand' 항목. 그 항목이 없으면 파일 이름 항목.
   function helpKey() {
     var file = (location.pathname.split('/').pop() || '').toLowerCase();
     try { if (/[?&]brand=/.test(location.search) && SO_HELP[file + '?brand']) return file + '?brand'; } catch (e) {}
@@ -3210,10 +3201,7 @@
   function helpWinCss(){
     if (document.getElementById('so-helpwin-css')) return;
     var s = document.createElement('style'); s.id = 'so-helpwin-css';
-    s.textContent = '.page-help .ph-open{all:unset;display:flex;align-items:center;gap:0;cursor:pointer;padding:11px 16px;font-weight:600;font-size:14px;color:var(--text);width:100%;box-sizing:border-box}'
-      + '.page-help .ph-open:hover{background:var(--surface2)} .page-help .ph-open:focus-visible{outline:2px solid var(--border2);outline-offset:-2px}'
-      + '.page-help .ph-open .ph-go{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted)}'
-      + '.so-helpwin{position:fixed;top:88px;right:20px;width:484px;height:min(70vh,704px);min-width:308px;min-height:176px;max-width:calc(100vw - 18px);max-height:calc(100vh - 18px);resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--border2);border-radius:8px;box-shadow:var(--shadowPop);z-index:9000}'
+    s.textContent = '.so-helpwin{position:fixed;top:88px;right:20px;width:484px;height:min(70vh,704px);min-width:308px;min-height:176px;max-width:calc(100vw - 18px);max-height:calc(100vh - 18px);resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--border2);border-radius:8px;box-shadow:var(--shadowPop);z-index:9000}'
       + '.so-helpwin .hw-head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-bottom:1px solid var(--border);background:var(--surface2);cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}'
       + '.so-helpwin .hw-title{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .so-helpwin .hw-date{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}'
       + '.so-helpwin .hw-sp{flex:1} .so-helpwin .hw-btn{border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}'
@@ -3230,7 +3218,7 @@
   function hwClamp(w){ var r = w.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, z = hwZ(w);
     var l = Math.min(Math.max(8, r.left), Math.max(8, vw - Math.min(r.width, vw - 16) - 8)), t = Math.min(Math.max(8, r.top), Math.max(8, vh - 60));
     w.style.left = (l / z) + 'px'; w.style.top = (t / z) + 'px'; w.style.right = 'auto'; }
-  function hwText(k){ return ({ win: { ja: '新しいウィンドウ', ko: '새 창', en: 'New window' }, close: { ja: '閉じる', ko: '닫기', en: 'Close' }, open: { ja: '開く', ko: '열기', en: 'Open' },
+  function hwText(k){ return ({ win: { ja: '新しいウィンドウ', ko: '새 창', en: 'New window' }, close: { ja: '閉じる', ko: '닫기', en: 'Close' },
       blocked: { ja: 'ポップアップがブロックされました — このサイトのポップアップを許可してください', ko: '팝업이 차단되었습니다 — 이 사이트의 팝업을 허용해 주세요', en: 'Popup blocked — allow popups for this site' } })[k][LANG] || ''; }
   function closeHelpWin(){ var w = document.getElementById('so-helpwin'); if (w) { hwSave(w); w.remove(); } }
   function openHelpWin(){
@@ -3263,59 +3251,169 @@
       };
     }
     fillHelpWin();
-    markHelpSeen(file); var b = document.querySelector('.page-help .ph-new'); if (b) b.style.display = 'none';
+    markHelpSeen(file); var b = document.querySelector('.so-help-ic .ph-new'); if (b) b.style.display = 'none';
   }
   function fillHelpWin(){ var w = document.getElementById('so-helpwin'); if (!w) return; var file = helpKey();
     w.setAttribute('aria-label', helpSummaryLabel()); w.querySelector('.hw-title').textContent = helpSummaryLabel(); w.querySelector('.hw-date').textContent = helpDateLabel(file);
     w.querySelector('[data-hw="win"]').textContent = hwText('win'); w.querySelector('[data-hw="close"]').title = hwText('close'); w.querySelector('.ph-body').innerHTML = helpBodyFor(file); }
   global.__so_openHelp = openHelpWin;
   // 언어 토글 시 설명서 줄과 떠 있는 창을 현재 언어로 교체.
+  function helpTitle(file) { return helpSummaryLabel().replace(/^\S+\s/, '') + (helpDateLabel(file) ? ' (' + helpDateLabel(file) + ')' : ''); }
   function renderHelp() {
-    var d = document.querySelector('.page-help[data-so-help]');
-    if (!d) return;
-    var file = helpKey();
-    var lab = d.querySelector('.ph-label');
-    if (lab) lab.textContent = helpSummaryLabel();      // 라벨만 교체 → N 배지 보존
-    var dt = d.querySelector('.ph-date'); if (dt) dt.textContent = helpDateLabel(file);
-    var go = d.querySelector('.ph-go'); if (go) go.textContent = hwText('open') + ' ↗';
+    var b = document.querySelector('.so-help-ic'); if (!b) return;
+    b.title = helpTitle(helpKey()); b.setAttribute('aria-label', b.title);   // 라벨만 교체 → N 배지 보존
     fillHelpWin();
   }
+  //  설명서 단추 — 전에는 본문 위에 긴 막대로 있었다. 상단 바의 물음표로 옮겼다(Min 2026-12-31). 고친 뒤 안 읽었으면 N(회색 — 빨강은 할 일이 있는 숫자에만).
   function mountHelp() {
     try {
-      var file = helpKey();
-      if (!SO_HELP[file]) return;
-      if (document.querySelector('.page-help[data-so-help]')) return;  // 중복 방지
-      ensureHelpBadgeCss(); helpWinCss();
-      var isNew = helpIsNew(file);
-      var d = document.createElement('div');
-      d.className = 'page-help';
-      d.setAttribute('data-so-help', '1');
-      d.innerHTML = '<button type="button" class="ph-open" aria-haspopup="dialog"><span class="ph-label">' + helpSummaryLabel() + '</span>'
-        + '<span class="ph-date">' + helpDateLabel(file) + '</span>'
-        + '<span class="ph-new"' + (isNew ? '' : ' style="display:none"') + '>N</span><span class="ph-go">' + hwText('open') + ' ↗</span></button>';
+      var file = helpKey(), ctl = document.querySelector('.topbar .so-controls'); if (!SO_HELP[file] || !ctl || document.querySelector('.so-help-ic') || shOff()) return;
+      helpWinCss();
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'so-tb-ic so-help-ic'; b.setAttribute('aria-haspopup', 'dialog');
+      b.innerHTML = icSvg('help') + '<span class="ph-new"' + (helpIsNew(file) ? '' : ' style="display:none"') + '>N</span>'; b.title = helpTitle(file); b.setAttribute('aria-label', b.title);
       // 누르면 떠 있는 창(열람 처리 → N 배지 제거). 이미 떠 있으면 닫는다.
-      d.querySelector('.ph-open').addEventListener('click', function(){ if (document.getElementById('so-helpwin')) closeHelpWin(); else openHelpWin(); });
-      var conn = document.querySelector('.conn');
-      var anchor = conn || document.querySelector('.topbar, .so-bar');
-      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(d, anchor.nextSibling);
-      else document.body.insertBefore(d, document.body.firstChild);
+      b.addEventListener('click', function(){ if (document.getElementById('so-helpwin')) closeHelpWin(); else openHelpWin(); });
+      ctl.parentNode.insertBefore(b, ctl);
     } catch (e) {}
   }
 
-  // ── 본문 위아래의 줄을 본문 폭에 맞춘다(Min 2026-12-23 「다른 화면도 비율 이상한 곳」) ──
-  //   본문은 가운데 정렬인데 설명 줄·이력 줄·날짜 줄만 화면 끝까지 늘어나 있어 넓은 화면에서 어긋나 보였다.
-  //   본문(.wrap · main · [data-so-main])에 최대 폭이 있는 화면만. 카드 모양(모서리가 둥근 것)은 폭을, 띠 모양은 안쪽 여백을 맞춘다. 좁은 화면에서는 전과 같다.
+  // ══ 공통 껍데기 — 왼쪽 메뉴 + 상단 바(메뉴 찾기·도움말) ══ (Min 2026-12-31 UI 개선 2단계)
+  //  메뉴 목록 = 홈(index.html)의 묶음·카드와 같은 순서·주소·권한 키. 홈에 카드를 넣거나 빼면 여기도 같이(tests/shell-menu.test.mjs 가 어긋나면 막는다).
+  //   [묶음 제목 키, 아이콘, [[주소, 권한 키(공백 = OR · 빈칸 = 마스터 전용), 제목 키], …]]
+  //  권한 판정은 홈 카드·페이지 가드와 같은 규칙(SZCore.areaAllowed) — 권한 없는 메뉴는 목록에도 찾기에도 나오지 않는다. 개인이 숨긴 메뉴(홈 「메뉴 설정」)도 뺀다.
+  //  손님 화면(계산 확인·계산대 태블릿·안내 모니터·코스 모니터)과 로그인 전에는 붙이지 않는다.
+  var SO_MENU = [
+    ['ix_g1H', 'upload', [['hub/step1.html', 'step1', 'ix_c1H'], ['hub/roster_gap.html', 'roster_gap', 'ix_cRoster'], ['hub/groupcodes.html', 'groupcodes', 'ix_cGroup']]],
+    ['ix_dBoard', 'clip', [['hub/board.html', 'board', 'ix_cBoard'], ['hub/booking_status.html', 'house', 'ix_cBkStat']]],
+    ['ix_g3H', 'print', [['hub/dispatch.html', 'dispatch', 'ix_cDispatchH'], ['hub/nametag.html', 'nametag', 'ix_cNametagH'], ['hub/keyslip.html', 'keyslip', 'ix_cKeyslipH'], ['hub/aircover.html', 'aircover', 'ix_cAircoverH'], ['hub/dinner.html', 'dinner', 'ix_cDinnerH'], ['hub/transfer.html', 'transfer frontdesk', 'ix_cTransferH'], ['hub/qrcards.html', 'qrcards', 'ix_cQrCardsH'], ['hub/notice.html', 'notice', 'ix_cNoticeH']]],
+    ['ix_dFront', 'bed', [['hub/room.html', 'room_assign', 'ix_c2H'], ['hub/occupancy.html', 'occupancy', 'ix_cOccupH'], ['hub/staychart.html', 'staychart', 'ix_cStayChartH'], ['hub/housekeeping.html', 'housekeeping', 'ix_cHkH'], ['hub/frontdesk.html', 'frontdesk', 'ix_cFrontH'], ['hub/outings.html', 'outings', 'ix_cOutingH'], ['hub/pos.html?outlet=front', 'pos_front', 'ix_posFront'], ['hub/pos_customer.html', 'pos_customer', 'ix_cPosCustH'], ['hub/pos.html?outlet=golf', 'pos_golf', 'ix_posGolf'], ['hub/settle.html', 'settle_onsite', 'ix_c5H'], ['hub/settle_joint.html', 'settle_joint', 'ix_cJointH'], ['hub/settle_merit.html', 'settle_merit', 'ix_cSettleMeritH'], ['hub/settle_report.html', 'settle_report', 'ix_cSettleRepH']]],
+    ['ix_dFnb', 'meal', [['hub/pos.html?outlet=restaurant', 'pos_restaurant', 'ix_posRest'], ['hub/kitchen.html', 'kds', 'ix_c7H'], ['hub/kitchen.html?view=front', 'kds_front', 'ix_kdsBar'], ['hub/menu.html', 'menu', 'ix_c8H']]],
+    ['ix_dGolf', 'flag', [['hub/cart.html', 'cart', 'ix_cCartH'], ['hub/course.html', 'course', 'ix_cCourseH']]],
+    ['ix_gSign', 'monitor', [['hub/signage.html?screen=lobby', 'signage', 'ix_cSignEv1H'], ['hub/signage.html?screen=lobby', 'signage', 'ix_cSignEv2H'], ['hub/signage.html?screen=guide', 'signage', 'ix_cSignGuideH'], ['hub/signage.html?screen=course', 'signage', 'ix_cSignageCourseH'], ['hub/signage.html?screen=office', 'signage', 'ix_cSignageOfficeH']]],
+    ['ix_gInv', 'bag', [['hub/inventory.html?dept=fnb', 'inv_fnb', 'ix_cInvFnbH'], ['hub/inventory.html?dept=room', 'inv_room', 'ix_cInvRoomH'], ['hub/inventory.html?dept=hk', 'inv_hk', 'ix_cInvHkH'], ['hub/inventory.html?dept=golf', 'inv_golf', 'ix_cInvGolfH'], ['hub/inventory.html?dept=proshop', 'inv_proshop', 'ix_cInvProshopH'], ['hub/inventory.html?dept=front', 'inv_front', 'ix_cInvFrontH'], ['hub/inventory.html?dept=shizu', 'inv_shizu', 'ix_cInvShizuH']]],
+    ['ix_gMgmt', 'chart', [['hub/stats.html', 'stats_mgmt staycal', 'ix_cStatsH'], ['hub/sales.html', 'sales_fnb sales_front sales_golf sales_proshop settle', 'ix_cSalesH'], ['hub/visitor_stats.html', 'report', 'ix_cVisitorH'], ['hub/watchlist.html', 'watch', 'ix_cWatch']]],
+    ['ix_dPartner', 'spa', [['hub/shizu.html', 'shizu_sheet', 'ix_cShizuH']]],
+    ['ix_gGanji', 'hotel', [['hub/shizu.html?lodge=ganji', 'ganji_sheet', 'ix_cGanjiH']]],
+    ['ix_gSub', 'bus', [['hub/partner_ops.html', 'partner_kumamoto_ops partner_trial_ops', 'ix_cSubOpsH'], ['hub/staychart.html?brand=kumamoto', 'partner_kumamoto_chart', 'ix_cSubKumaH'], ['hub/staychart.html?brand=trial', 'partner_trial_chart', 'ix_cSubTrialH']]],
+    ['ix_gMy', 'place', [['hub/malaysia_import.html', 'partner_malaysia_import', 'ix_cMyRegH'], ['hub/partner_ops.html?brand=malaysia', 'partner_malaysia_ops', 'ix_cMyOpsH'], ['hub/staychart.html?brand=malaysia', 'partner_malaysia_chart', 'ix_cMyStayH']]],
+    ['ix_gAdmin', 'gear', [['hub/admin.html', '', 'ix_cAdmin'], ['hub/audit.html', '', 'ix_cAudit']]]
+  ];
+  var SH = { acc: null, uid: '_', items: [] };
+  var shHub = /\/hub\/[^\/]*$/.test(location.pathname), shFile = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  function shOff() { return /^(bill|pos_customer|signage)\.html$/.test(shFile) || /[?&]tv=1/.test(location.search) || (function () { try { return global.self !== global.top; } catch (e) { return true; } })(); }
+  function shUrl(h) { return shHub ? '../' + h : h; }
+  function shLs(k) { try { var o = JSON.parse(localStorage.getItem(k) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; } }
+  function shMine(k) { var l = shLs(k)[SH.uid]; return Array.isArray(l) ? l.filter(function (x) { return typeof x === 'string'; }) : []; }
+  function shPutMine(k, l) { var o = shLs(k); o[SH.uid] = l; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
+  function shGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function shSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function shCan(acc, area) {
+    if (acc.role === 'admin') return true; if (!area) return false;
+    var ks = area.split(/\s+/); if (global.SZCore && SZCore.areaAllowed) return !!SZCore.areaAllowed(acc, ks);
+    var w = acc.areas || [], r = acc.read_areas || []; return ks.some(function (k) { return w.indexOf(k) >= 0 || r.indexOf(k) >= 0; });
+  }
+  //  지금 화면의 메뉴 — 주소가 같고 물음표 값도 맞는 것. 값이 없으면 같은 파일의 첫 메뉴
+  function shCurrent() {
+    var q = new URLSearchParams(location.search), best = null, bs = -99, same = null;
+    SO_MENU.forEach(function (g) { g[2].forEach(function (m) { var p = m[0].split('?'), s = 0; if (p[0].split('/').pop() !== shFile) return; same = same || m;
+      if (p[1]) new URLSearchParams(p[1]).forEach(function (v, k) { s += q.get(k) === v ? 2 : q.has(k) ? -50 : -1; }); if (s > bs && s > -50) { best = m; bs = s; } }); });
+    return best || same;
+  }
+  function shList() {   // 볼 수 있는 메뉴만 [{g, m}]
+    var hid = shMine('saizen_home_hide'), out = [];
+    SO_MENU.forEach(function (g) { g[2].forEach(function (m) { if (shCan(SH.acc, m[1]) && hid.indexOf(m[2]) < 0) out.push({ g: g, m: m }); }); }); return out;
+  }
+  function shLink(m, cur, cls) { var out = /signage\.html/.test(m[0]);
+    return '<a class="ss-i' + (cls || '') + (cur ? ' on' : '') + '" href="' + shUrl(m[0]) + '"' + (cur ? ' aria-current="page"' : '') + (out ? ' target="_blank" rel="noopener"' : '') + ' data-k="' + m[2] + '"><span data-i18n="' + m[2] + '">' + t(m[2]) + '</span></a>'; }
+  function shGroup(id, key, icon, items, cur, open, on) {
+    return '<div class="ss-g' + (open ? ' open' : '') + (on ? ' has' : '') + '" data-g="' + id + '"><button type="button" class="ss-gh" aria-expanded="' + !!open + '">' + icSvg(icon) + '<span data-i18n="' + key + '">' + t(key) + '</span>' + icSvg('down').replace('so-ic', 'so-ic ss-cv') + '</button>'
+      + '<div class="ss-gl"><b class="ss-ft" data-i18n="' + key + '">' + t(key) + '</b>' + items.map(function (m) { return shLink(m, m === cur); }).join('') + '</div></div>'; }
+  function shMode() { var v = shGet('saizen_side'); return v === 'min' || v === 'full' ? v : (global.innerWidth < 1280 ? 'min' : 'full'); }
+  function shApplyMode() { var h = document.documentElement; h.classList.add('so-shell'); h.classList.toggle('so-shell-min', shMode() === 'min'); }
+  function shRender() {
+    if (!SH.acc || shOff()) return; shApplyMode();
+    var list = SH.items = shList(), cur = shCurrent(), pins = shMine('saizen_home_pin'), openSet = shLs('saizen_side_open').l || [], s = document.getElementById('so-side'), first = !s;
+    if (first) { s = document.createElement('aside'); s.id = 'so-side'; s.className = 'so-side'; s.setAttribute('data-i18n-label', 'sh_menu'); document.body.insertBefore(s, document.body.firstChild); }
+    var nav = s.querySelector('.ss-nav'), top = nav ? nav.scrollTop : 0, home = shFile === 'index.html' || shFile === '';
+    var html = '<a class="ss-logo" href="' + shUrl('index.html') + '"><img src="' + (shHub ? '../../' : '../') + 'assets/logo-saizen-horizontal.svg" alt="SaiZen"></a><nav class="ss-nav">'
+      + '<a class="ss-i ss-home' + (home ? ' on' : '') + '" href="' + shUrl('index.html') + '"' + (home ? ' aria-current="page"' : '') + '>' + icSvg('home') + '<span data-i18n="sh_home">' + t('sh_home') + '</span></a>';
+    var fav = pins.map(function (k) { return list.filter(function (x) { return x.m[2] === k; })[0]; }).filter(Boolean).map(function (x) { return x.m; });
+    if (fav.length) html += shGroup('fav', 'ix_hmMine', 'star', fav, null, openSet.indexOf('fav') >= 0 || (home && openSet.indexOf('-fav') < 0), false);
+    SO_MENU.forEach(function (g) { var it = list.filter(function (x) { return x.g === g; }).map(function (x) { return x.m; }); if (!it.length) return; var has = it.indexOf(cur) >= 0; html += shGroup(g[0], g[0], g[1], it, cur, has ? openSet.indexOf('-' + g[0]) < 0 : openSet.indexOf(g[0]) >= 0, has); });
+    html += '</nav><button type="button" class="ss-fold">' + icSvg('left') + '<span data-i18n="sh_fold">' + t('sh_fold') + '</span></button>';
+    s.innerHTML = html; s.setAttribute('aria-label', stripRuby(t('sh_menu'))); shFoldLabel();
+    nav = s.querySelector('.ss-nav'); nav.scrollTop = top; if (first) { var o = nav.querySelector('.ss-gl .on'); if (o && o.offsetTop > nav.clientHeight - 40) nav.scrollTop = o.offsetTop - nav.clientHeight / 2; }
+    if (!s._w) { s._w = 1; s.addEventListener('click', shClick); }
+    shTop();
+  }
+  function shFoldLabel() { var b = document.querySelector('#so-side .ss-fold'); if (!b) return; var k = shMode() === 'min' ? 'sh_unfold' : 'sh_fold', x = b.querySelector('span'); x.setAttribute('data-i18n', k); x.innerHTML = t(k); b.title = stripRuby(t(k)); b.setAttribute('aria-label', b.title);
+    Array.prototype.forEach.call(document.querySelectorAll('#so-side .ss-gh'), function (h) { if (shMode() === 'min') h.title = h.querySelector('span').textContent.replace(/\s+/g, ' ').trim(); else h.removeAttribute('title'); }); }
+  function shFlyClose() { Array.prototype.forEach.call(document.querySelectorAll('#so-side .ss-g.fly'), function (g) { g.classList.remove('fly'); g.querySelector('.ss-gh').setAttribute('aria-expanded', 'false'); }); }
+  function shDrawer(on) { document.documentElement.classList.toggle('so-drawer', !!on); var b = document.getElementById('so-burger'); if (b) b.setAttribute('aria-expanded', !!on); }
+  function shClick(e) {
+    var b = e.target.closest('.ss-fold'); if (b) { shFlyClose(); shSet('saizen_side', shMode() === 'min' ? 'full' : 'min'); shApplyMode(); shFoldLabel(); setTimeout(function () { try { global.dispatchEvent(new Event('resize')); } catch (x) {} }, 200); return; }
+    b = e.target.closest('.ss-gh'); if (!b) { if (e.target.closest('a')) shDrawer(false); return; }
+    var g = b.parentNode, id = g.getAttribute('data-g');
+    if (document.documentElement.classList.contains('so-shell-min') && !document.documentElement.classList.contains('so-drawer')) {   // 접힌 메뉴 — 아이콘을 누르면 옆에 목록이 뜬다
+      var was = g.classList.contains('fly'); shFlyClose(); if (was) return; g.classList.add('fly'); b.setAttribute('aria-expanded', 'true');
+      var l = g.querySelector('.ss-gl'), r = b.getBoundingClientRect(); l.style.top = Math.max(8, Math.min(r.top, global.innerHeight - l.offsetHeight - 8)) + 'px'; return; }
+    var on = g.classList.toggle('open'); b.setAttribute('aria-expanded', on); var set = (shLs('saizen_side_open').l || []).filter(function (x) { return x !== id && x !== '-' + id; }); set.push(on ? id : '-' + id); shSet('saizen_side_open', JSON.stringify({ l: set }));
+  }
+  document.addEventListener('mousedown', function (e) { if (!e.target.closest) return; if (!e.target.closest('#so-side')) { shFlyClose(); if (document.documentElement.classList.contains('so-drawer') && !e.target.closest('#so-burger')) shDrawer(false); } if (!e.target.closest('.so-mq')) shMqClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (document.querySelector('#so-side .fly')) { shFlyClose(); e.stopPropagation(); } else if (document.documentElement.classList.contains('so-drawer')) { shDrawer(false); e.stopPropagation(); } }, true);
+
+  //  상단 바 — 화면마다 있는 띠에 메뉴 단추(좁은 화면)와 메뉴 찾기를 넣는다. 계정·언어·연결 상태는 그 띠의 것을 그대로 쓴다
+  function shTop() {
+    var tb = document.querySelector('.topbar'); if (!tb || document.getElementById('so-burger')) return; var ctl = tb.querySelector('.so-controls');
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'so-burger'; b.className = 'so-tb-ic so-burger'; b.setAttribute('aria-expanded', 'false'); b.innerHTML = icSvg('menu'); b.title = stripRuby(t('sh_menu')); b.setAttribute('aria-label', b.title); b.onclick = function () { shDrawer(!document.documentElement.classList.contains('so-drawer')); };
+    tb.insertBefore(b, tb.firstChild); if (!ctl) return;
+    var w = document.createElement('div'); w.className = 'so-mq'; w.innerHTML = icSvg('search') + '<input type="search" id="so-mq" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="so-mq-l" data-i18n-ph="sh_find"><div id="so-mq-l" class="so-mq-l" role="listbox" hidden></div>';
+    var before = tb.querySelector('.so-help-ic') || ctl; before.parentNode.insertBefore(w, before); var i = w.querySelector('input'); i.placeholder = stripRuby(t('sh_find')); i.setAttribute('aria-label', i.placeholder);
+    i.addEventListener('input', shMq); i.addEventListener('focus', shMq);
+    i.addEventListener('keydown', function (e) { if (e.isComposing) return; var l = document.getElementById('so-mq-l'), a = l.querySelectorAll('a'), n = Array.prototype.indexOf.call(a, l.querySelector('.cur'));
+      if (e.key === 'Escape') { i.value = ''; shMqClose(); e.stopPropagation(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!a.length) return; e.preventDefault(); if (n >= 0) a[n].classList.remove('cur'); n = (n + (e.key === 'ArrowDown' ? 1 : -1) + a.length) % a.length; a[n].classList.add('cur'); a[n].scrollIntoView({ block: 'nearest' }); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (i.value.trim() && a.length) a[n < 0 ? 0 : n].click(); } });
+  }
+  //  이름은 세 언어로, 묶음 이름과 설명까지 찾는다(일본어 화면에서 「정산」을 쳐도 나온다)
+  function shHay(x) { if (x.h) return x.h; var ks = [x.m[2], x.m[2].replace(/H$/, '') + 'Cd', x.g[0]], s = ''; ['ja', 'ko', 'en'].forEach(function (L) { ks.forEach(function (k) { var v = I18N[L] && I18N[L][k]; if (typeof v === 'string') s += ' ' + stripRuby(v); }); }); return (x.h = s.replace(/\s+/g, '').toLowerCase()); }
+  function shMqClose() { var l = document.getElementById('so-mq-l'), i = document.getElementById('so-mq'); if (l) l.hidden = true; if (i) i.setAttribute('aria-expanded', 'false'); }
+  function shMq() {
+    var i = document.getElementById('so-mq'), l = document.getElementById('so-mq-l'), q = i.value.replace(/\s+/g, '').toLowerCase(); if (!q) { shMqClose(); return; }
+    var nm = function (x) { return stripRuby(t(x.m[2])).replace(/\s+/g, '').toLowerCase(); }, hit = SH.items.filter(function (x) { return shHay(x).indexOf(q) >= 0; }).sort(function (a, b) { return (nm(b).indexOf(q) >= 0) - (nm(a).indexOf(q) >= 0); });
+    l.innerHTML = hit.length ? hit.map(function (x) { return shLink(x.m, false, ' so-mq-i').replace('</a>', '<small>' + t(x.g[0]) + '</small></a>').replace('<a ', '<a role="option" '); }).join('') : '<p>' + t('ix_mqNone') + '</p>'; l.hidden = false; i.setAttribute('aria-expanded', 'true');
+  }
+  //  최근 사용 — 연 화면을 사람마다(이 기기에) 8개까지. 홈이 보여 준다
+  function shRecent() { var c = shCurrent(); if (!c || !shCan(SH.acc, c[1])) return; var l = shMine('saizen_recent').filter(function (k) { return k !== c[2]; }); l.unshift(c[2]); shPutMine('saizen_recent', l.slice(0, 8)); }
+  global.__so_shell = { menu: SO_MENU, refresh: function () { shRender(); }, link: function (m) { return shUrl(m[0]); }, recent: function () { var list = SH.acc ? shList() : []; return shMine('saizen_recent').map(function (k) { return list.filter(function (x) { return x.m[2] === k; })[0]; }).filter(Boolean).map(function (x) { return x.m; }); } };
+  function shStop() { SH.acc = null; shSet('saizen_shell', null); var s = document.getElementById('so-side'); if (s) s.remove(); document.documentElement.classList.remove('so-shell', 'so-shell-min', 'so-drawer'); Array.prototype.forEach.call(document.querySelectorAll('#so-burger,.so-mq'), function (e) { e.remove(); }); }
+  function mountShell() {
+    if (shOff() || !authClient()) return;
+    //  지난번 계정의 권한으로 먼저 그려 화면이 밀리지 않게 하고, 권한을 받아 오면 맞춘다(저장하는 것은 역할과 영역 이름뿐)
+    var c = shLs('saizen_shell'); if (c.uid && c.acc) { SH.uid = c.uid; SH.acc = c.acc; try { shRender(); } catch (e) {} }
+    meAccess().then(function (acc) {
+      if (acc && acc._err) return;                                  // 못 읽음 — 그려 둔 것 그대로
+      var none = acc && acc.role !== 'admin' && !(acc.areas || []).length && !(acc.read_areas || []).length;
+      if (!acc || acc.active === false || none) { shStop(); return; }
+      return authClient().auth.getSession().then(function (r) {
+        var u = r && r.data && r.data.session && r.data.session.user; SH.uid = (u && u.id) || '_'; SH.acc = { role: acc.role, areas: acc.areas || [], read_areas: acc.read_areas || [] };
+        shSet('saizen_shell', JSON.stringify({ uid: SH.uid, acc: SH.acc })); shRecent(); shRender();
+        if (shFile === 'index.html' || shFile === '' || SH.uid === '_') return;   // 홈은 스스로 받는다(hmPull)
+        try { if (sessionStorage.getItem('so_prefs') === SH.uid || shMine('saizen_home_dirty').length) return; sessionStorage.setItem('so_prefs', SH.uid); } catch (e) { return; }
+        return authClient().from('user_menu_prefs').select('pins,hides').eq('user_id', SH.uid).maybeSingle().then(function (p) { if (!p || p.error || !p.data) return; shPutMine('saizen_home_pin', p.data.pins || []); shPutMine('saizen_home_hide', p.data.hides || []); shRender(); });
+      });
+    }).catch(function () {});
+  }
+
   function fitBars() {
     try {
       var c = document.querySelector('[data-so-main]') || document.querySelector('body > .wrap') || document.querySelector('body > main'); if (!c) return;
       var cs = getComputedStyle(c), mw = parseFloat(cs.maxWidth); if (!(mw > 600) || /%/.test(cs.maxWidth)) return;
       var w = mw - (cs.boxSizing === 'border-box' ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0);
       var fit = function(e){ e.style.width = 'calc(100% - 40px)'; e.style.maxWidth = w + 'px'; e.style.marginLeft = 'auto'; e.style.marginRight = 'auto'; e.style.boxSizing = 'border-box'; };
-      var inC = c.querySelector('.page-help[data-so-help]'); if (inC) inC.style.margin = '14px 0';   /* 본문 안에 들어간 설명 줄(데이터 등록) — 좌우 여백이 두 번 들어가지 않게 */
       Array.prototype.forEach.call(document.body.children, function(e){
         if (e === c || e.contains(c) || /^(SCRIPT|STYLE|LINK|TEMPLATE|FOOTER)$/.test(e.tagName) || e.matches('.topbar,.so-bar,.conn,footer')) return;
         var s = getComputedStyle(e); if (s.position === 'fixed' || s.position === 'absolute') return;
-        if (e.matches('.page-help,.so-audit') || (parseFloat(s.borderTopLeftRadius) || 0) > 3) fit(e);
+        if (e.matches('.so-audit') || (parseFloat(s.borderTopLeftRadius) || 0) > 3) fit(e);
         else if (c.compareDocumentPosition(e) & 2 && e.matches('.datebar,.accombar,.ctrlbar')) { e.style.paddingLeft = e.style.paddingRight = 'max(20px, calc((100% - ' + w + 'px) / 2))'; } });
     } catch (e) {}
   }
@@ -3518,7 +3616,7 @@
   function boot() {
     mountHead();
     if (handleAuthRedirect()) { applyLang(); return; }   // 초대/재설정 모드면 비번 설정만
-    mountAuth(); mountFooter(); mountNet(); applyLang(); guardPage(); mountConnToggle(); mountHelp(); mountToTop(); mountAudit(); mountNearCancel(); fitBars(); mountUpdateCheck(); mountEscClose();
+    mountHelp(); mountShell(); mountAuth(); mountFooter(); mountNet(); applyLang(); guardPage(); mountConnToggle(); mountToTop(); mountAudit(); mountNearCancel(); fitBars(); mountUpdateCheck(); mountEscClose();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

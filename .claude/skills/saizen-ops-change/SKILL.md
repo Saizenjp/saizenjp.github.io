@@ -48,7 +48,7 @@ description: SaiZen Yamanami 운영 시스템(/ops/)에서 새 섹션(페이지)
    - 직전 재시드 파일 찾기: `grep -l "insert into public.area_tree" ops/hub/sql/*.sql | sort -V | tail -1`
 3. `tests/saizen-core-areas.test.mjs` 의 「SQL seed 와 AREA_TREE 가 같다」 테스트를 새 파일 이름과 새 개수로 고친다.
 4. `ops/hub/admin.html` — 메뉴 이름은 적지 않는다 — `MENU` 표가 홈 카드 이름을 그대로 쓴다. `a_<키>` 는 묶음(부모) 이름에만 3개 언어. 새 부모 키·단일 키면 `DEPTS` 에 넣고 `ac_<키>`(여는 카드 안내)·필요하면 `dg_*` 그룹 라벨도 3개 언어. 자식 줄은 `AREA_TREE` 에서 자동으로 그려진다.
-5. 랜딩 `ops/index.html` 카드에 `data-area="키"`, 카드 제목·설명 `ix_*` 를 saizen-ops.js 전역 사전 3개 언어에.
+5. 랜딩 `ops/index.html` 카드에 `data-area="키"`, 카드 제목·설명 `ix_*` 를 saizen-ops.js 전역 사전 3개 언어에. **왼쪽 메뉴 `SO_MENU`(saizen-ops.js)에도 같은 순서로** 넣는다 — 두 목록이 다르면 `tests/shell-menu.test.mjs` 가 멈춘다.
 6. 페이지 `<body data-so-area="키">`.
 
 ## 4. Supabase SQL / RLS

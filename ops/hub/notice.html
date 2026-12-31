@@ -10,15 +10,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600&family=Noto+Serif+JP:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<link rel="stylesheet" media="screen" href="../assets/saizen-ops.css?v=60.3"><!-- 화면에만. 종이(미리보기 인쇄)는 아래 규칙만 쓴다 -->
 <style>
   :root{
     /* 산출물(용지) 토큰 — 변경 금지 */
     --ink:#111111; --line:#111111; --muted:#6b6b6b; --paper:#ffffff;
     /* 편집 UI 토큰(화면 전용) */
-    --ui-bg:#f3f4f2; --ui-surface:#ffffff; --ui-border:#d9ddd4; --ui-border2:#c3c9ba;
-    --ui-text:#242a22; --ui-text2:#5c6356; --ui-muted:#8b917f;
-    --ui-accent:#647548; --ui-accentDeep:#4F5E38; --ui-soft:#e6ecdd;
-    --ui-accent2:#9a7322;   /* 인쇄 안내의 강조 글자 */
+    --ui-bg:var(--bg); --ui-surface:var(--surface); --ui-border:var(--border); --ui-border2:var(--border2);
+    --ui-text:var(--text); --ui-text2:var(--text2); --ui-muted:var(--text2);
+    --ui-accent:var(--accent); --ui-accentDeep:var(--accentDeep); --ui-soft:var(--accentSoft);
+    --ui-accent2:var(--text);   /* 인쇄 안내의 강조 글자 */
     --ui-sans:'Pretendard','Apple SD Gothic Neo',system-ui,sans-serif;
   }
   *{box-sizing:border-box}
@@ -28,15 +30,12 @@
 
   /* ── 앱 레이아웃 ── */
   .app{display:flex;flex-direction:column;height:100vh}
+  .app .topbar{flex:none}
   .toolbar{flex:none;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
     background:var(--ui-surface);border-bottom:1px solid var(--ui-border);
-    box-shadow:0 1px 3px rgba(0,0,0,.05);padding:11px 20px}
-  .toolbar .home{font-size:13px;font-weight:700;color:var(--ui-accent);text-decoration:none;white-space:nowrap}
-  .toolbar .home:hover{color:var(--ui-accentDeep)}
-  .toolbar .brand{font-weight:800;font-size:15px;letter-spacing:-.01em;color:var(--ui-accentDeep)}
-  .toolbar .brand small{display:block;font-size:10.5px;font-weight:600;color:var(--ui-muted);letter-spacing:.04em}
+    padding:9px 22px}
   .toolbar .spacer{flex:1}
-  .seg-toggle{display:inline-flex;border:1px solid var(--ui-border2);border-radius:9px;overflow:hidden;background:var(--ui-surface)}
+  .seg-toggle{display:inline-flex;border:1px solid var(--ui-border2);border-radius:8px;overflow:hidden;background:var(--ui-surface)}
   .seg-toggle button{border:0;background:transparent;font-family:inherit;font-size:13px;font-weight:700;
     color:var(--ui-text2);padding:7px 15px;cursor:pointer}
   .seg-toggle button.on{background:var(--ui-accent);color:#fff}
@@ -134,7 +133,7 @@
   /* ── 인쇄: 용지(.page)만 실제 크기로 ── */
   @media print{
     html,body{height:auto;background:#fff}
-    .toolbar,.editor,.print-hint{display:none!important}
+    .topbar,.toolbar,.editor,.print-hint,body>:not(.app){display:none!important}   /* 공통 껍데기(왼쪽 메뉴·상단 바·창)는 종이에 나오지 않는다 */
     .app,.body{display:block;height:auto}
     .preview{display:block;overflow:visible;background:#fff}
     .stage{display:block;padding:0;min-height:0;overflow:visible}
@@ -146,16 +145,26 @@
 <body>
 <div class="app">
 
+  <div class="topbar so-bar">
+    <a class="so-logo" href="../index.html" title="홈 / ホーム"><img class="so-logo-img" src="../../assets/logo-saizen-horizontal.svg" alt="SaiZen"></a>
+    <span class="step" id="t-brand">안내문 제작기</span>
+    <a class="navhome" id="t-home" href="../index.html" title="홈 / ホーム">← 홈</a>
+    <div class="grow so-spacer"></div>
+    <div class="so-controls">
+      <div class="so-lang">
+        <button id="so-lang-ja" onclick="__so_setLang('ja')">日本語</button>
+        <button id="so-lang-ko" onclick="__so_setLang('ko')">한국어</button>
+        <button id="so-lang-en" onclick="__so_setLang('en')">EN</button>
+      </div>
+    </div>
+  </div>
   <header class="toolbar">
-    <a class="home" id="t-home" href="../index.html" title="홈 / ホーム">← 홈</a>
-    <div class="brand"><span id="t-brand">안내문 제작기</span><small id="t-sub">야마나미 리조트 · 현장 안내문</small></div>
-    <div class="spacer"></div>
     <div class="seg-toggle" id="paper-toggle" role="group" aria-label="용지 크기">
       <button type="button" data-paper="a4">A4</button>
       <button type="button" data-paper="b5">B5</button>
     </div>
     <div class="print-hint" id="t-printhint">인쇄 대화상자에서 <b>용지=선택 크기</b>, <b>여백=없음</b>으로 설정하세요.</div>
-    <button class="btn" id="btn-print" type="button">🖨 인쇄 / PDF 저장</button>
+    <button class="btn" id="btn-print" type="button">인쇄 / PDF 저장</button>
   </header>
 
   <div class="body">
@@ -233,6 +242,8 @@
 
 <style id="page-size">@page{size:182mm 257mm;margin:0}</style>
 
+<script src="../assets/saizen-core.js?v=143"></script>
+<script src="../assets/saizen-ops.js?v=60.3"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -262,7 +273,7 @@ const LS_KEY = "notice_builder_v1";
    *Html 로 끝나는 키만 태그(<b>·<code>·<span class="hint">)를 담고 innerHTML 로 넣는다 — 전부 이 파일 안의 고정 문구. */
 const UI = {
   ja:{ home:"← ホーム", brand:"案内文作成", sub:"やまなみリゾート · 現場用の案内文", paperAria:"用紙サイズ",
-    printHintHtml:"印刷ダイアログで<b>用紙=選択したサイズ</b>、<b>余白=なし</b>に設定してください。", print:"🖨 印刷 / PDF保存",
+    printHintHtml:"印刷ダイアログで<b>用紙=選択したサイズ</b>、<b>余白=なし</b>に設定してください。", print:"印刷 / PDF保存",
     gPreset:"プリセット", gLabel:"上部ラベル", lKo:"韓国語", lJp:"日本語", gBody:"本文",
     lBodyKoHtml:'韓国語の本文 <span class="hint">— 改行はそのまま · <code>**強調**</code> で太字</span>',
     lBodyJpHtml:'日本語の本文 <span class="hint">— 改行はそのまま</span>',
@@ -270,7 +281,7 @@ const UI = {
     pn:{ table:"テーブル / お片付け", cart:"カートのご利用案内", quiet:"お静かに / マナー", recycle:"分別 / ゴミ" },
     presetAsk:"入力した文面がプリセットの文面に置き換わります(元に戻せません)。よろしいですか?" },
   ko:{ home:"← 홈", brand:"안내문 제작기", sub:"야마나미 리조트 · 현장 안내문", paperAria:"용지 크기",
-    printHintHtml:"인쇄 대화상자에서 <b>용지=선택 크기</b>, <b>여백=없음</b>으로 설정하세요.", print:"🖨 인쇄 / PDF 저장",
+    printHintHtml:"인쇄 대화상자에서 <b>용지=선택 크기</b>, <b>여백=없음</b>으로 설정하세요.", print:"인쇄 / PDF 저장",
     gPreset:"프리셋", gLabel:"상단 라벨", lKo:"한국어", lJp:"일본어", gBody:"본문",
     lBodyKoHtml:'한국어 본문 <span class="hint">— 줄바꿈 유지 · <code>**강조**</code> 굵게</span>',
     lBodyJpHtml:'일본어 본문 <span class="hint">— 줄바꿈 유지</span>',
@@ -278,7 +289,7 @@ const UI = {
     pn:{ table:"테이블 / 자리 정리", cart:"카트 이용 안내", quiet:"정숙 / 매너", recycle:"분리수거 / 쓰레기" },
     presetAsk:"직접 쓴 문구가 프리셋 문구로 바뀝니다(되돌릴 수 없음). 계속할까요?" },
   en:{ home:"← Home", brand:"Notice builder", sub:"Yamanami Resort · on-site notices", paperAria:"Paper size",
-    printHintHtml:"In the print dialog set <b>Paper = the selected size</b> and <b>Margins = None</b>.", print:"🖨 Print / Save as PDF",
+    printHintHtml:"In the print dialog set <b>Paper = the selected size</b> and <b>Margins = None</b>.", print:"Print / Save as PDF",
     gPreset:"Presets", gLabel:"Top label", lKo:"Korean", lJp:"Japanese", gBody:"Body text",
     lBodyKoHtml:'Korean text <span class="hint">— line breaks are kept · <code>**bold**</code> for bold</span>',
     lBodyJpHtml:'Japanese text <span class="hint">— line breaks are kept</span>',
@@ -400,11 +411,12 @@ function applyStatic(){
   Object.keys(T).forEach(id => { const e = document.getElementById(id); if(e) e.textContent = tx(T[id]); });
   const H = { "t-printhint":"printHintHtml", "t-lBodyKo":"lBodyKoHtml", "t-lBodyJp":"lBodyJpHtml" };
   Object.keys(H).forEach(id => { const e = document.getElementById(id); if(e) e.innerHTML = tx(H[id]); });
-  $("#btn-print").textContent = tx("print");
+  $("#btn-print").innerHTML = __so_ic("print") + " " + tx("print");
   $("#paper-toggle").setAttribute("aria-label", tx("paperAria"));
   renderPresets();
 }
 // 다른 탭(홈)에서 화면 언어를 바꾸면 따라 바꾼다
+window.onSaizenLangChange = applyStatic;
 window.addEventListener("storage", e => { if(e.key === "saizen_lang") applyStatic(); });
 
 /* ── 이벤트 ── */
