@@ -111,7 +111,7 @@
   /* 휴대폰 — 한 줄에 다섯 칸은 못 들어간다: 두 칸씩 접고 ✕ 는 끝에 */
   @media screen and (max-width:640px){ .ded-grid,.ex-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:7px 0;border-top:1px solid var(--border)} .ded-grid .hd,.ex-grid .hd{display:none} .ded-grid:has(>.hd),.ex-grid:has(>.hd){display:none} .ex-grid .ex-team{grid-column:1/-1} .ded-grid .ded-x,.ex-grid .ded-x{justify-self:start;padding:6px 16px} }
 </style>
-<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.0">
+<link rel="stylesheet" href="../assets/saizen-ops.css?v=60.1">
 </head>
 <body data-so-area="settle_merit">
 <div class="topbar so-bar">
@@ -142,12 +142,13 @@
 
 <div id="toast"></div>
 <script src="../assets/saizen-core.js?v=143"></script>
-<script src="../assets/saizen-ops.js?v=60.0"></script>
+<script src="../assets/saizen-ops.js?v=60.1"></script>
 <script>
 const $=s=>document.querySelector(s);
 let supa=null, YM=null, ROWS=[], ACCOMSEL=new Set(), DEDS=[], EXTRAS={}, EXLIST=[];
 let PREPAID=[];   // 방배정에서 「메리트 선납」으로 기록된 싱글차지(팀별 합) — 가산/차감에 두 번 입력하지 않게 후보로 보여 준다
 let SKIP=[];   // 정산에서 뺀 줄(객실만 잡아 둔 예약 — SZCore.settleSkip)
+let LOCAL=[];  // 현지예약 팀(SZCore.isLocalBooking) — 현장이 직접 받은 예약이라 메리트에 청구하지 않는다(Min 2026-12-31). 합계·명세·인쇄·엑셀에서 빼고 표 아래에 따로 적는다
 let WAITN=0, WAITPAX=0;   // 청구에서 제외한 대기 예약(팀·인원)
 let LOADERR=false;         // 이 달 자료를 못 읽었다 — 표·차감을 비우고 표 자리에 「로드 실패 + 다시 불러오기」
 const ACCOM_ORDER=['간지호텔','시즈노야도 료칸','쿠주힐즈','야마나미리조트'];
@@ -176,6 +177,7 @@ const L={
     cntN:n=>n+'件', cntPaxN:(c,p)=>c+'件 / '+p+'名', detailNoData:'データなし',
     skipExcl:l=>`⚠ 精算対象外(部屋の確保のみ): ${l}`, skipN:n=>`${n}泊`,
     waitExcl:(n,p)=>`⚠ 待機予約 ${n}件(${p}名)は請求から除外`,
+    localExcl:(n,p)=>`現地予約 ${n}件(${p}名)は請求から除外`, localH:(n,p)=>`メリットへの請求対象外 — 現地予約 ${n}件 · ${p}名`, localHint:'現地で直接受けた予約なので、上の合計・印刷・Excel には入りません。', localPrt:(n,p)=>`※ 現地予約 ${n}件（${p}名）はメリットツアーへの請求対象外のため、この精算表に含めていません。`, localOff:'請求対象外',
     grossB2B:'総売上(B2B)', dedTotal:'控除合計', net:'精算額(Net)', dedHidden:'施設を選択中は控除・精算額を表示しません', lodgeTrans:'宿泊 / 送迎', cntPax:'件数 / 人数',
     cntPaxV:(c,p)=>c+'件 / '+p+'名',
     dedEmpty:'控除項目がありません。[＋ 項目追加]を押して追加してください。',
@@ -205,6 +207,7 @@ const L={
     cntN:n=>n+'건', cntPaxN:(c,p)=>c+'건 / '+p+'명', detailNoData:'데이터 없음',
     skipExcl:l=>`⚠ 정산 제외(객실만 잡아 둔 예약): ${l}`, skipN:n=>`${n}박`,
     waitExcl:(n,p)=>`⚠ 대기 예약 ${n}팀(${p}명)은 청구에서 제외`,
+    localExcl:(n,p)=>`현지예약 ${n}팀(${p}명)은 청구에서 제외`, localH:(n,p)=>`메리트 청구 제외 — 현지예약 ${n}팀 · ${p}명`, localHint:'현지에서 직접 받은 예약이라 위 합계와 인쇄·엑셀에 들어가지 않습니다.', localPrt:(n,p)=>`※ 현지예약 ${n}팀(${p}명)은 메리트투어 청구 대상이 아니어서 이 정산표에 넣지 않았습니다.`, localOff:'청구 제외',
     grossB2B:'총 매출(B2B)', dedTotal:'차감 합계', net:'정산액(Net)', dedHidden:'숙소를 고른 동안에는 차감·정산액을 표시하지 않습니다', lodgeTrans:'숙박 / 송영', cntPax:'건수 / 인원',
     cntPaxV:(c,p)=>c+'건 / '+p+'명',
     dedEmpty:'차감 항목이 없습니다. [＋ 항목 추가]를 눌러 추가하세요.',
@@ -233,6 +236,7 @@ const L={
     cntN:n=>n+' items', cntPaxN:(c,p)=>c+' items / '+p+' ppl', detailNoData:'No data',
     skipExcl:l=>`⚠ Left out (room block only): ${l}`, skipN:n=>`${n} nights`,
     waitExcl:(n,p)=>`⚠ ${n} waitlisted (${p} ppl) excluded from billing`,
+    localExcl:(n,p)=>`${n} local bookings (${p} ppl) excluded from billing`, localH:(n,p)=>`Not billed to Merit — ${n} local bookings · ${p} ppl`, localHint:'Booked directly on site, so they are not in the totals above, the printout or the Excel file.', localPrt:(n,p)=>`※ ${n} local bookings (${p} ppl) are not billed to Merit Tour and are not included in this sheet.`, localOff:'not billed',
     grossB2B:'Gross (B2B)', dedTotal:'Deduction total', net:'Net', dedHidden:'Deductions and Net are not shown while a lodging is selected', lodgeTrans:'Lodging / Transfer', cntPax:'Items / Pax',
     cntPaxV:(c,p)=>c+' items / '+p+' ppl',
     dedEmpty:'No deductions. Press [＋ Add item] to add.',
@@ -358,6 +362,7 @@ function renderUI(){
       <h3>${esc(tx('panelSummary'))}</h3>
       <div id="boxes" class="boxes"></div>
       <div class="grand" id="grand"></div>
+      <div class="print-only" id="local-prt" style="margin:8px 0 0;font-size:11px"></div>
     </div>
     <div class="panel">
       <h3>${esc(tx('panelDed'))} <span class="cnt">${esc(tx('dedHint'))}</span></h3>
@@ -378,7 +383,8 @@ function renderUI(){
       <div class="no-print" style="margin:0 0 9px"><input class="inp" id="list-q" type="search" autocomplete="off"
         placeholder="${esc(tx('listSearchPh'))}" style="width:100%;max-width:420px"></div>
       <div style="overflow:auto"><table class="list" id="list"><thead></thead><tbody></tbody></table></div>
-    </div>`;
+    </div>
+    <div class="panel no-print" id="local-box" style="display:none"></div>`;
     // 긴 명세표는 눈으로 못 찾는다 — 공용 행 검색(재렌더돼도 자동 재적용)
   if(window.__so_rowSearch) __so_rowSearch('#list-q','#list tbody','tr',{count:'#list-qc',label:n=>tx('listHit')(n),skip:'tr.sec,tr.tot',onFilter:q=>{ document.querySelectorAll('#list tbody tr.sec,#list tbody tr.tot').forEach(r=>{ r.style.display=q?'none':''; }); }});
 $('#ym-prev').addEventListener('click',()=>{YM=shiftYM(YM,-1);load();});
@@ -424,7 +430,7 @@ async function load(){
     WAITN=(bsAll||[]).length-bs.length;
     WAITPAX=(bsAll||[]).filter(b=>String(b.status||'').trim()==='대기').reduce((n,b)=>n+(Number(b.pax)||0),0);
     const seqs=bs.map(b=>b.event_seq);
-    if(!seqs.length){ SKIP=[]; LOADERR=false; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; $('#stat').textContent=tx('noMonthData'); ACCOMSEL.clear(); renderAccomChips(); renderAll(); return; }
+    if(!seqs.length){ SKIP=[]; LOCAL=[]; LOADERR=false; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; $('#stat').textContent=tx('noMonthData'); ACCOMSEL.clear(); renderAccomChips(); renderAll(); return; }
     // guests(accom), passengers(실제 인원·英文名), settle_remarks(비고)
     const GMAP={}, PCNT={}, ENG={}, REM={};
     for(let i=0;i<seqs.length;i+=200){
@@ -497,18 +503,30 @@ async function load(){
         rate, rateWarn, full, segs, chk, stay, transport, extra, total:stay+transport+extra, remark:REM[b.event_seq]||'' };
     }).filter(r=>r.accom);
     SKIP=ROWS.filter(r=>SZCore.settleSkip&&SZCore.settleSkip(r.nights)); if(SKIP.length) ROWS=ROWS.filter(r=>!SKIP.includes(r)).map((r,i)=>({...r,no:i+1}));
+    LOCAL=ROWS.filter(r=>r.local); if(LOCAL.length) ROWS=ROWS.filter(r=>!r.local).map((r,i)=>({...r,no:i+1}));
     ACCOMSEL.clear();
     $('#stat').textContent=tx('cntN')(ROWS.length)
-      + (WAITN? ' · '+tx('waitExcl')(WAITN,WAITPAX) : '') + (SKIP.length? ' · '+tx('skipExcl')(SKIP.map(r=>'#'+r.eventNo+' '+tx('skipN')(r.nights)).join(', ')) : '');
+      + (LOCAL.length? ' · '+tx('localExcl')(LOCAL.length,paxSum(LOCAL)) : '') + (WAITN? ' · '+tx('waitExcl')(WAITN,WAITPAX) : '') + (SKIP.length? ' · '+tx('skipExcl')(SKIP.map(r=>'#'+r.eventNo+' '+tx('skipN')(r.nights)).join(', ')) : '');
     renderAccomChips(); renderAll();
   }catch(e){ if(stale())return;
     //  못 읽은 달의 화면에 앞 달 표·차감을 남기지 않는다(달 이름만 바뀌고 표는 앞 달이면 잘못 읽는다)
-    LOADERR=true; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; WAITN=0; WAITPAX=0; SKIP=[]; ACCOMSEL.clear(); renderAccomChips(); renderAll();
+    LOADERR=true; ROWS=[]; DEDS=[]; EXTRAS={}; EXLIST=[]; WAITN=0; WAITPAX=0; SKIP=[]; LOCAL=[]; ACCOMSEL.clear(); renderAccomChips(); renderAll();
     $('#stat').textContent=tx('loadFail'); toast(tx('loadFail')+': '+((e&&e.message)||e),'err'); }
 }
 
 function segTxt(segs,lg){ const D=lg?(L[lg]||L.ja):null; const A=D?D.segAcc:tx('segAcc'), N=D?D.segN:tx('segN'); return segs.map(x=>(A&&A[x.accom]||x.accom)+' '+x.nights+N).join(' · '); }
 function visibleRows(){ return ROWS.filter(r=>ACCOMSEL.size===0||ACCOMSEL.has(r.accom)); }
+function visibleLocal(){ return LOCAL.filter(r=>ACCOMSEL.size===0||ACCOMSEL.has(r.accom)).sort((a,b)=>accIdx(a.accom)-accIdx(b.accom)||(a.dep||'').localeCompare(b.dep||'')); }
+function paxSum(rows){ return rows.reduce((s,r)=>s+r.pax,0); }
+//  청구에서 뺀 현지예약 — 금액 없이 팀만 적는다(메리트 명단과 대조할 때 어디로 갔는지 보이게). 화면 전용이고, 종이에는 요약 아래 한 줄만 나온다.
+function renderLocal(){
+  const el=$('#local-box'), pr=$('#local-prt'), l=visibleLocal(), n=l.length, p=paxSum(l);
+  if(pr) pr.textContent=n?tx('localPrt')(n,p):'';
+  if(!el) return; el.style.display=n?'':'none'; if(!n){ el.innerHTML=''; return; }
+  const H=tx('hdrs'), C=[1,4,6,7,8,9,10];
+  el.innerHTML=`<h3>${esc(tx('localH')(n,p))}</h3><div class="cnt" style="margin-bottom:8px;font-weight:500">${esc(tx('localHint'))}</div>
+    <div style="overflow:auto"><table class="list" id="local-list"><thead><tr>${C.map(i=>`<th>${esc(H[i])}</th>`).join('')}</tr></thead><tbody>${l.map(r=>`<tr><td class="mono">${esc(r.eventNo)}</td><td style="font-weight:600">${esc(r.repName)}</td><td class="mono nw">${dayCell(r.dep)}</td><td class="mono nw">${dayCell(r.arr)}</td><td class="c">${r.nights}</td><td class="c">${r.pax}</td><td class="c">${esc(accomL(r.accom))}</td></tr>`).join('')}</tbody></table></div>`;
+}
 
 function renderAll(){
   const rows=visibleRows();
@@ -534,7 +552,7 @@ function renderAll(){
     <div class="g"><span class="gl">${esc(tx('net'))}</span><span class="gv net">${yen(totalT-dedT)}</span></div>`}
     <div class="g"><span class="gl">${esc(tx('lodgeTrans'))}</span><span class="gv" style="font-size:14px">${yen(stayT)} / ${yen(transT)}</span></div>
     <div class="g"><span class="gl">${esc(tx('cntPax'))}</span><span class="gv" style="font-size:14px">${tx('cntPaxV')(rows.length,paxT)}</span></div>`;
-  renderDeds(); renderExtras();
+  renderDeds(); renderExtras(); renderLocal();
   /* 차감은 숙소로 나뉘지 않는다 — 숙소를 고른 동안에는 인쇄에 차감 항목 패널을 넣지 않는다(화면의 입력 패널은 그대로) */
   { const dr=$('#ded-rows'), dp=dr&&dr.closest('.panel'); if(dp) dp.classList.toggle('no-print',ACCOMSEL.size>0); }
   // 명세 테이블
@@ -552,7 +570,7 @@ function renderAll(){
       html+=`<tr class="sec"><td colspan="${HDRS.length}">${esc(tx('secLine')(accomL(r.accom),g.length,g.reduce((a,x)=>a+x.pax,0),yen(g.reduce((a,x)=>a+x.total,0))))}</td></tr>`; }
     html+=`<tr>
       <td class="c">${i+1}</td><td class="mono">${esc(r.eventNo)}</td><td class="c">${esc(r.status)}</td><td class="mono">${esc(r.memberType)}</td>
-      <td class="rep" style="font-weight:600">${esc(r.repName)}${__so_localTag(r.local)}</td><td class="mono">${esc(r.engName)}</td>
+      <td class="rep" style="font-weight:600">${esc(r.repName)}</td><td class="mono">${esc(r.engName)}</td>
       <td class="mono nw">${dayCell(r.dep)}</td><td class="mono nw">${dayCell(r.arr)}</td><td class="c">${r.nights}</td><td class="c">${r.pax}${r.paxWarn?`<br><span style="font-size:9px;font-weight:800;color:var(--err)" title="${esc(tx('paxWarnTitle'))}">⚠${esc(tx('paxWarnV')(r.paxWarn.pcnt,r.paxWarn.bpax))}</span>`:''}</td>
       <td class="c">${esc(accomL(r.accom))}</td><td style="font-size:10.5px">${esc(saleL(r.roomType))}</td>
       <td class="num">${r.segs?`<span style="font-size:10px;font-weight:700">${esc(segTxt(r.segs))}</span>`:(r.rate?yen(r.rate):(r.rateWarn?`<span style="font-size:9px;font-weight:800;color:var(--err)">⚠${esc(tx('rateWarn'))}</span>`:'-'))}${r.chk?`<br><span style="font-size:9px;font-weight:800;color:var(--err)" title="${esc(tx('chkT'))}">⚠${esc(tx(r.chk==='segSum'?'chkSum':'chkCombo'))}</span>`:''}${r.full?`<br><span style="font-size:9px;font-weight:800;color:var(--accent2)">${esc(tx('fullRemit'))}</span>`:''}</td><td class="num">${r.stay?yen(r.stay):'-'}</td><td class="num">${r.transport?yen(r.transport):'-'}</td>
@@ -619,7 +637,8 @@ async function removeDed(id){
 
 // ── 팀별 가산/차감(기타) CRUD (settle_extras) — 행사번호·대표고객 검색 후 팀에 붙임 ──
 function teamOf(seq){ return ROWS.find(r=>r.seq===seq)||null; }
-function extraTeamLabel(seq){ const t=teamOf(seq); return t?`${t.repName||''} · #${t.eventNo||seq}`:('#'+seq); }
+function extraTeamLabel(seq){ const t=teamOf(seq); if(t) return `${t.repName||''} · #${t.eventNo||seq}`;
+  const x=LOCAL.concat(SKIP).find(r=>r.seq===seq); return x?`${x.repName||''} · #${x.eventNo||seq} (${tx('localOff')})`:('#'+seq); }   // 청구에서 뺀 팀에 남은 줄은 합계에 안 들어간다 — 그 사실을 이름 옆에 적는다
 function recomputeExtras(){
   EXTRAS={}; EXLIST.forEach(x=>{(EXTRAS[x.event_seq]=EXTRAS[x.event_seq]||[]).push(x);});
   ROWS.forEach(r=>{ r.extra=(EXTRAS[r.seq]||[]).reduce((s,x)=>s+(x.is_add?1:-1)*(Number(x.amount)||0),0); r.total=r.stay+r.transport+r.extra; });
@@ -630,7 +649,7 @@ function onExSearch(){
   const seen=new Set(); const matches=ROWS.filter(r=>{ if(seen.has(r.seq))return false; seen.add(r.seq);
     return (String(r.eventNo||'')+' '+String(r.repName||'')).toLowerCase().includes(q); }).slice(0,30);
   if(!matches.length){ box.innerHTML=`<div style="padding:10px 12px;color:var(--muted);font-size:12px">${esc(tx('noMatch'))}</div>`; box.style.display='block'; return; }
-  box.innerHTML=matches.map(r=>`<div class="ex-pick" data-seq="${r.seq}" style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><b>${esc(r.repName||'')}</b>${__so_localTag(r.local)} <span class="mono" style="color:var(--muted)">#${esc(r.eventNo)}</span> · ${esc(accomL(r.accom))} · ${esc(r.dep)}~${esc(r.arr)}</div>`).join('');
+  box.innerHTML=matches.map(r=>`<div class="ex-pick" data-seq="${r.seq}" style="padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)"><b>${esc(r.repName||'')}</b> <span class="mono" style="color:var(--muted)">#${esc(r.eventNo)}</span> · ${esc(accomL(r.accom))} · ${esc(r.dep)}~${esc(r.arr)}</div>`).join('');
   box.style.display='block';
   box.querySelectorAll('.ex-pick').forEach(el=>el.addEventListener('click',()=>{ addExtra(Number(el.dataset.seq)); box.style.display='none'; $('#ex-search').value=''; }));
 }
@@ -751,6 +770,7 @@ async function downloadXlsx(){
   if(ACCOMSEL.size){ xlmSection(ws1,r,L.ja.dedHidden,COL); }
   else { xlmTotalRow(ws1,r,['控除 合計','','','','',-dedT]); r++;
     xlmTotalRow(ws1,r,['精算額(Net)','','','','',grossT-dedT]); }
+  { const loc=visibleLocal(); if(loc.length){ r+=2; xlmSection(ws1,r,L.ja.localPrt(loc.length,paxSum(loc)),COL); ws1.getCell(r,1).font={size:9,color:{argb:XLM.FG},name:'Meiryo'}; ws1.getCell(r,1).alignment={horizontal:'left',vertical:'middle',wrapText:true,indent:1}; ws1.getRow(r).height=28; } }   // 청구에서 뺀 현지예약(파일은 일본어 고정)
   // 시트2: 精算明細
   const COL2=18; const ws2=wb.addWorksheet('精算明細',{views:[{state:'frozen',ySplit:2}],pageSetup:A4L});
   xlColWidths(ws2,[5,12,8,10,14,22,11,11,6,6,24,16,14,12,12,12,13,26]); ws2.pageSetup.printTitlesRow='1:2'; ws2.headerFooter={oddFooter:'&C&P / &N'};
