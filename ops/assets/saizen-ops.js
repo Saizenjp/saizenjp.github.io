@@ -3328,18 +3328,21 @@
   function shGroup(id, key, icon, items, cur, open, on) {
     return '<div class="ss-g' + (open ? ' open' : '') + (on ? ' has' : '') + '" data-g="' + id + '"><button type="button" class="ss-gh" aria-expanded="' + !!open + '">' + icSvg(icon) + '<span data-i18n="' + key + '">' + t(key) + '</span>' + icSvg('down').replace('so-ic', 'so-ic ss-cv') + '</button>'
       + '<div class="ss-gl"><b class="ss-ft" data-i18n="' + key + '">' + t(key) + '</b>' + items.map(function (m) { return shLink(m, m === cur); }).join('') + '</div></div>'; }
-  function shMode() { var v = shGet('saizen_side'); return v === 'min' || v === 'full' ? v : (global.innerWidth < 1280 ? 'min' : 'full'); }
+  //  폰 = 화면의 짧은 쪽이 600px 미만(가로로 돌리거나 「데스크톱 사이트」로 열어도 폰). 폰은 메뉴 묶음이 펼쳐진 것이 기본(Min 2027-01-03) — 접은 묶음만 따로 기억한다
+  function shPhone() { var c = global.screen || {}; return Math.min(c.width || 9999, c.height || 9999) < 600; }
+  var SHO = shPhone() ? 'saizen_side_open_m' : 'saizen_side_open';
+  function shMode() { var v = shGet('saizen_side'); return v === 'min' || v === 'full' ? v : (global.innerWidth < 1280 && !shPhone() ? 'min' : 'full'); }
   function shApplyMode() { var h = document.documentElement; h.classList.add('so-shell'); h.classList.toggle('so-shell-min', shMode() === 'min'); }
   function shRender() {
     if (!SH.acc || shOff()) return; shApplyMode();
-    var list = SH.items = shList(), cur = shCurrent(), pins = shMine('saizen_home_pin'), openSet = shLs('saizen_side_open').l || [], s = document.getElementById('so-side'), first = !s;
+    var list = SH.items = shList(), cur = shCurrent(), pins = shMine('saizen_home_pin'), openSet = shLs(SHO).l || [], all = shPhone(), s = document.getElementById('so-side'), first = !s;
     if (first) { s = document.createElement('aside'); s.id = 'so-side'; s.className = 'so-side'; s.setAttribute('data-i18n-label', 'sh_menu'); document.body.insertBefore(s, document.body.firstChild); }
     var nav = s.querySelector('.ss-nav'), top = nav ? nav.scrollTop : 0, home = shFile === 'index.html' || shFile === '';
     var html = '<a class="ss-logo" href="' + shUrl('index.html') + '"><img src="' + (shHub ? '../../' : '../') + 'assets/logo-saizen-horizontal.svg" alt="SaiZen"></a><nav class="ss-nav">'
       + '<a class="ss-i ss-home' + (home ? ' on' : '') + '" href="' + shUrl('index.html') + '"' + (home ? ' aria-current="page"' : '') + '>' + icSvg('home') + '<span data-i18n="sh_home">' + t('sh_home') + '</span></a>';
     var fav = pins.map(function (k) { return list.filter(function (x) { return x.m[2] === k; })[0]; }).filter(Boolean).map(function (x) { return x.m; });
-    if (fav.length) html += shGroup('fav', 'ix_hmMine', 'star', fav, null, openSet.indexOf('fav') >= 0 || (home && openSet.indexOf('-fav') < 0), false);
-    SO_MENU.forEach(function (g) { var it = list.filter(function (x) { return x.g === g; }).map(function (x) { return x.m; }); if (!it.length) return; var has = it.indexOf(cur) >= 0; html += shGroup(g[0], g[0], g[1], it, cur, has ? openSet.indexOf('-' + g[0]) < 0 : openSet.indexOf(g[0]) >= 0, has); });
+    if (fav.length) html += shGroup('fav', 'ix_hmMine', 'star', fav, null, openSet.indexOf('fav') >= 0 || ((home || all) && openSet.indexOf('-fav') < 0), false);
+    SO_MENU.forEach(function (g) { var it = list.filter(function (x) { return x.g === g; }).map(function (x) { return x.m; }); if (!it.length) return; var has = it.indexOf(cur) >= 0; html += shGroup(g[0], g[0], g[1], it, cur, has || all ? openSet.indexOf('-' + g[0]) < 0 : openSet.indexOf(g[0]) >= 0, has); });
     html += '</nav><button type="button" class="ss-fold">' + icSvg('left') + '<span data-i18n="sh_fold">' + t('sh_fold') + '</span></button>';
     s.innerHTML = html; s.setAttribute('aria-label', stripRuby(t('sh_menu'))); shFoldLabel();
     nav = s.querySelector('.ss-nav'); nav.scrollTop = top; if (first) { var o = nav.querySelector('.ss-gl .on'); if (o && o.offsetTop > nav.clientHeight - 40) nav.scrollTop = o.offsetTop - nav.clientHeight / 2; }
@@ -3357,7 +3360,7 @@
     if (document.documentElement.classList.contains('so-shell-min') && !document.documentElement.classList.contains('so-drawer')) {   // 접힌 메뉴 — 아이콘을 누르면 옆에 목록이 뜬다
       var was = g.classList.contains('fly'); shFlyClose(); if (was) return; g.classList.add('fly'); b.setAttribute('aria-expanded', 'true');
       var l = g.querySelector('.ss-gl'), r = b.getBoundingClientRect(); l.style.top = Math.max(8, Math.min(r.top, global.innerHeight - l.offsetHeight - 8)) + 'px'; return; }
-    var on = g.classList.toggle('open'); b.setAttribute('aria-expanded', on); var set = (shLs('saizen_side_open').l || []).filter(function (x) { return x !== id && x !== '-' + id; }); set.push(on ? id : '-' + id); shSet('saizen_side_open', JSON.stringify({ l: set }));
+    var on = g.classList.toggle('open'); b.setAttribute('aria-expanded', on); var set = (shLs(SHO).l || []).filter(function (x) { return x !== id && x !== '-' + id; }); set.push(on ? id : '-' + id); shSet(SHO, JSON.stringify({ l: set }));
   }
   document.addEventListener('mousedown', function (e) { if (!e.target.closest) return; if (!e.target.closest('#so-side')) { shFlyClose(); if (document.documentElement.classList.contains('so-drawer') && !e.target.closest('#so-burger')) shDrawer(false); } if (!e.target.closest('.so-mq')) shMqClose(); });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (document.querySelector('#so-side .fly')) { shFlyClose(); e.stopPropagation(); } else if (document.documentElement.classList.contains('so-drawer')) { shDrawer(false); e.stopPropagation(); } }, true);
@@ -3384,7 +3387,7 @@
   }
   //  최근 사용 — 연 화면을 사람마다(이 기기에) 8개까지. 홈이 보여 준다
   function shRecent() { var c = shCurrent(); if (!c || !shCan(SH.acc, c[1])) return; var l = shMine('saizen_recent').filter(function (k) { return k !== c[2]; }); l.unshift(c[2]); shPutMine('saizen_recent', l.slice(0, 8)); }
-  global.__so_shell = { menu: SO_MENU, refresh: function () { shRender(); }, link: function (m) { return shUrl(m[0]); }, recent: function () { var list = SH.acc ? shList() : []; return shMine('saizen_recent').map(function (k) { return list.filter(function (x) { return x.m[2] === k; })[0]; }).filter(Boolean).map(function (x) { return x.m; }); } };
+  global.__so_shell = { menu: SO_MENU, phone: shPhone, refresh: function () { shRender(); }, link: function (m) { return shUrl(m[0]); }, recent: function () { var list = SH.acc ? shList() : []; return shMine('saizen_recent').map(function (k) { return list.filter(function (x) { return x.m[2] === k; })[0]; }).filter(Boolean).map(function (x) { return x.m; }); } };
   function shStop() { SH.acc = null; shSet('saizen_shell', null); var s = document.getElementById('so-side'); if (s) s.remove(); document.documentElement.classList.remove('so-shell', 'so-shell-min', 'so-drawer'); Array.prototype.forEach.call(document.querySelectorAll('#so-burger,.so-mq'), function (e) { e.remove(); }); }
   function mountShell() {
     if (shOff() || !authClient()) return;
